@@ -2,15 +2,14 @@ import { useEffect, useState, type FormEvent } from 'react';
 import { Database, Download, FlaskConical, GitBranch, Play, RefreshCw } from 'lucide-react';
 import { Background, Controls, MarkerType, ReactFlow, type Edge, type Node } from '@xyflow/react';
 import { Bar, BarChart, CartesianGrid, Legend, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
-import '@xyflow/react/dist/style.css';
 import {
   countLabel, date, Empty, go, label, LinkButton, LoadMore, Loading, message, money, Notice, num, Page, Panel, pct, post, RetryNotice, ReviewForm, Status, useDetail, usePagedList,
   type Auditor, type Dataset, type Policy, type Run, type RunDetail, type User,
 } from './shared';
 import { Metric } from './operations';
 
-const palette = ['#8be2b0', '#82a7f4', '#dfb773', '#c392ec'];
-const chartStyle = { background: '#171e1a', border: '1px solid #34423a', borderRadius: 8, color: '#e3ebe6' };
+const palette = ['var(--primary)', 'var(--accent)', 'var(--warning)', '#c392ec'];
+const chartStyle = { background: 'var(--panel-2)', border: '1px solid var(--border-strong)', borderRadius: 8, color: 'var(--text)' };
 const strategies = [
   ['cost_plus', 'Cost plus'],
   ['scarcity', 'Scarcity responsive'],
@@ -92,18 +91,18 @@ export function Research({ datasets, policies, runs, onChange }: { datasets: Dat
 
 function AuditGraph({ audit, pickRound }: { audit: Auditor; pickRound: (round: number) => void }) {
   const nodes: Node[] = audit.states.map((state, index) => ({ id: state, position: { x: 65 + index % 2 * 210, y: 50 + Math.floor(index / 2) * 115 },
-    data: { label: label(state) }, style: { background: '#1e3027', color: '#d4f6df', border: '1px solid #416952', borderRadius: 8, width: 150 } }));
+    data: { label: label(state) }, style: { background: 'var(--border-strong)', color: 'var(--text)', border: '1px solid var(--border-strong)', borderRadius: 8, width: 150 } }));
   const pairs = new Map<string, Edge>();
   audit.transitions.filter(edge => edge.from !== edge.to).forEach(edge => {
     const key = edge.from + '-' + edge.to;
     if (!pairs.has(key)) pairs.set(key, { id: key, source: edge.from, target: edge.to, label: edge.action, data: { round: edge.rounds[0] },
-      markerEnd: { type: MarkerType.ArrowClosed, color: '#82cda1' }, style: { stroke: '#82cda1' },
-      labelStyle: { fill: '#b7c9bf' }, labelBgStyle: { fill: '#171e1a' } });
+      markerEnd: { type: MarkerType.ArrowClosed, color: 'var(--primary)' }, style: { stroke: 'var(--primary)' },
+      labelStyle: { fill: 'var(--muted)' }, labelBgStyle: { fill: 'var(--panel-2)' } });
   });
   return <div className="flow">
     <ReactFlow nodes={nodes} edges={Array.from(pairs.values())} nodesDraggable={false} nodesConnectable={false}
       onEdgeClick={(_, edge) => pickRound(Number(edge.data?.round ?? 0))} fitView fitViewOptions={{ padding: .28 }} colorMode="dark" minZoom={.35}>
-      <Background gap={22} color="#33443a" /><Controls showInteractive={false} />
+      <Background gap={22} color="var(--border-strong)" /><Controls showInteractive={false} />
     </ReactFlow>
   </div>;
 }
@@ -141,8 +140,8 @@ export function ResearchResult({ id, user }: { id: string; user: User }) {
           {run.artifact_id && <a className="button secondary" href={'/api/v1/artifacts/' + run.artifact_id}><Download size={15} /> Evidence</a>}</div>}>
         <div className="result-grid">
           <div className="chart"><ResponsiveContainer width="100%" height="100%"><BarChart data={chart} margin={{ top: 10, right: 10, left: -15, bottom: 10 }}>
-            <CartesianGrid vertical={false} stroke="#29372f" /><XAxis dataKey="arm" stroke="#9caca2" tick={{ fontSize: 11 }} interval={0} /><YAxis stroke="#9caca2" tick={{ fontSize: 11 }} />
-            <Tooltip contentStyle={chartStyle} cursor={{ fill: '#222f28' }} /><Bar dataKey="completed" name="Completed jobs" fill={palette[0]} radius={[5, 5, 0, 0]} isAnimationActive={false} />
+            <CartesianGrid vertical={false} stroke="var(--border-strong)" /><XAxis dataKey="arm" stroke="var(--muted)" tick={{ fontSize: 11 }} interval={0} /><YAxis stroke="var(--muted)" tick={{ fontSize: 11 }} />
+            <Tooltip contentStyle={chartStyle} cursor={{ fill: 'var(--border-strong)' }} /><Bar dataKey="completed" name="Completed jobs" fill={palette[0]} radius={[5, 5, 0, 0]} isAnimationActive={false} />
           </BarChart></ResponsiveContainer></div>
           <div className="table-wrap"><table><thead><tr><th>Scheduler</th><th>On time</th><th>Wait p95</th><th>g CO₂</th><th>Violations</th></tr></thead>
             <tbody>{Object.entries(result.summary).map(([arm, metrics]) => <tr key={arm}><td>{label(arm)}</td><td>{pct(metrics.on_time_rate)}</td>
@@ -155,7 +154,7 @@ export function ResearchResult({ id, user }: { id: string; user: User }) {
       <div className="overview-grid">
         <Panel title="Grid signal and schedule" subtitle={'First seed ' + episode.seed + ' · GB historical replay'}>
           <div className="chart"><ResponsiveContainer width="100%" height="100%"><LineChart data={episode.timeline} margin={{ top: 10, right: 12, left: -10, bottom: 0 }}>
-            <CartesianGrid vertical={false} stroke="#29372f" /><XAxis dataKey="round" stroke="#9caca2" tick={{ fontSize: 11 }} /><YAxis stroke="#9caca2" tick={{ fontSize: 11 }} />
+            <CartesianGrid vertical={false} stroke="var(--border-strong)" /><XAxis dataKey="round" stroke="var(--muted)" tick={{ fontSize: 11 }} /><YAxis stroke="var(--muted)" tick={{ fontSize: 11 }} />
             <Tooltip contentStyle={chartStyle} /><Legend /><Line dataKey="actual" stroke={palette[0]} dot={false} name="Published actual g CO₂/kWh" isAnimationActive={false} />
             <Line dataKey="forecast" stroke={palette[1]} dot={false} name="Planning signal" isAnimationActive={false} />
           </LineChart></ResponsiveContainer></div>
@@ -165,7 +164,7 @@ export function ResearchResult({ id, user }: { id: string; user: User }) {
         </Panel>
         <Panel title="Market offers" subtitle={'Posted at round ' + round + ' · credits per GPU-hour'}>
           <div className="chart price-chart"><ResponsiveContainer width="100%" height="100%"><LineChart data={priceLines} margin={{ top: 8, right: 12, left: -12, bottom: 4 }}>
-            <CartesianGrid vertical={false} stroke="#29372f" /><XAxis dataKey="round" stroke="#9caca2" tick={{ fontSize: 10 }} /><YAxis stroke="#9caca2" tick={{ fontSize: 10 }} />
+            <CartesianGrid vertical={false} stroke="var(--border-strong)" /><XAxis dataKey="round" stroke="var(--muted)" tick={{ fontSize: 10 }} /><YAxis stroke="var(--muted)" tick={{ fontSize: 10 }} />
             <Tooltip contentStyle={chartStyle} />{episode.audits.map((item, index) => <Line key={item.provider} dataKey={item.provider}
               name={label(item.provider)} stroke={palette[index % palette.length]} dot={false} isAnimationActive={false} />)}
           </LineChart></ResponsiveContainer></div>

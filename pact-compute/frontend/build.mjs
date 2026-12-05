@@ -5,6 +5,8 @@ await mkdir('dist/assets', { recursive: true });
 const result = await build({
   entryPoints: { console: 'src/main.tsx' },
   bundle: true,
+  splitting: true,
+  chunkNames: 'chunks/[name]-[hash]',
   outdir: 'dist/assets',
   entryNames: '[name]-[hash]',
   metafile: true,

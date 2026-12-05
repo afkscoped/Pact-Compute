@@ -27,8 +27,8 @@ type Study = {
   scope: string[];
 };
 
-const colors = ['#9ee8b7', '#87adf4', '#ddb67b'];
-const tooltip = { background: '#17211a', border: '1px solid #385344', borderRadius: 8, color: '#e8f0eb' };
+const colors = ['var(--primary)', 'var(--accent)', 'var(--warning)'];
+const tooltip = { background: 'var(--panel-2)', border: '1px solid var(--border-strong)', borderRadius: 8, color: 'var(--text)' };
 const guides: [Topic, string][] = [['workspace', 'Workspace guide'], ['contract', 'Contract to protocol'],
   ['pricing', 'Pricing and automata'], ['allocation', 'Sustainable allocation']];
 const names: Record<string, string> = {
@@ -53,7 +53,7 @@ function EvidenceGraph({ edges }: { edges: EdgeRow[] }) {
   const states = Array.from(new Set(most.flatMap(row => [row.from, row.to])));
   const graphNodes: Node[] = states.map((name, index) => ({ id: name, data: { label: name },
     position: { x: index % 3 * 230, y: Math.floor(index / 3) * 110 },
-    style: { width: 174, background: '#203529', color: '#def2e4', border: '1px solid #466954', borderRadius: 8 } }));
+    style: { width: 174, background: 'var(--border-strong)', color: 'var(--text)', border: '1px solid var(--border-strong)', borderRadius: 8 } }));
   const pairs = new Set<string>();
   const graphEdges: Edge[] = [];
   for (const row of most) {
@@ -61,13 +61,13 @@ function EvidenceGraph({ edges }: { edges: EdgeRow[] }) {
     if (row.from === row.to || pairs.has(key)) continue;
     pairs.add(key);
     graphEdges.push({ id: key, source: row.from, target: row.to, label: row.action + ' · ' + row.count,
-      markerEnd: { type: MarkerType.ArrowClosed, color: '#83c9a0' }, style: { stroke: '#83c9a0' },
-      labelStyle: { fill: '#dbe9df' }, labelBgStyle: { fill: '#17211a' }, data: { row } });
+      markerEnd: { type: MarkerType.ArrowClosed, color: 'var(--primary)' }, style: { stroke: 'var(--primary)' },
+      labelStyle: { fill: 'var(--text)' }, labelBgStyle: { fill: 'var(--panel-2)' }, data: { row } });
   }
   return <div className="stack">
     <div className="flow evidence-flow"><ReactFlow nodes={graphNodes} edges={graphEdges} fitView
       nodesDraggable={false} nodesConnectable={false} colorMode="dark" onEdgeClick={(_, edge) => setPicked(edge.data?.row as EdgeRow)}>
-      <Background color="#2c4134" gap={24} /><Controls showInteractive={false} />
+      <Background color="var(--border-strong)" gap={24} /><Controls showInteractive={false} />
     </ReactFlow></div>
     {picked && <div className="step-inspection"><div><small>Source context</small><strong>{picked.from}</strong></div><ArrowRight size={17} />
       <div><small>Destination context</small><strong>{picked.to}</strong></div><span>{picked.action} · {picked.count} observations</span></div>}
@@ -94,7 +94,7 @@ function PricingEvidence({ study }: { study: Study }) {
     <div className="content-grid">
       <Panel title="Training progress" subtitle={study.pricing.training.episodes + ' episodes · realized seller margin'}>
         <div className="chart"><ResponsiveContainer width="100%" height="100%"><LineChart data={training} margin={{ top: 8, right: 12, left: 4, bottom: 3 }}>
-          <CartesianGrid stroke="#29382e" vertical={false} /><XAxis dataKey="episode" stroke="#9caea3" /><YAxis stroke="#9caea3" />
+          <CartesianGrid stroke="var(--border-strong)" vertical={false} /><XAxis dataKey="episode" stroke="var(--muted)" /><YAxis stroke="var(--muted)" />
           <Tooltip contentStyle={tooltip} /><Legend /><Line dataKey="sellerOne" name="Seller 1" stroke={colors[0]} dot={false} isAnimationActive={false} />
           <Line dataKey="sellerTwo" name="Seller 2" stroke={colors[1]} dot={false} isAnimationActive={false} />
         </LineChart></ResponsiveContainer></div>
@@ -114,9 +114,9 @@ function PricingEvidence({ study }: { study: Study }) {
         <label>Test scenario<select value={scenario} onChange={event => { setScenario(event.target.value); setTick(0); }}>
           {study.pricing.examples.map(item => <option key={item.regime} value={item.regime}>{label(item.regime)}</option>)}</select></label>
         <div className="chart"><ResponsiveContainer width="100%" height="100%"><LineChart data={trajectory} margin={{ top: 8, right: 12, left: 1, bottom: 3 }}>
-          <CartesianGrid stroke="#29382e" vertical={false} /><XAxis dataKey="round" stroke="#9caea3" /><YAxis stroke="#9caea3" />
-          <Tooltip contentStyle={tooltip} /><Legend /><ReferenceLine x={tick} stroke="#e4eee7" />
-          {selected?.intervention.rounds.map(round => <ReferenceLine key={round} x={round} stroke="#a0b8a7" strokeDasharray="4 4" />)}
+          <CartesianGrid stroke="var(--border-strong)" vertical={false} /><XAxis dataKey="round" stroke="var(--muted)" /><YAxis stroke="var(--muted)" />
+          <Tooltip contentStyle={tooltip} /><Legend /><ReferenceLine x={tick} stroke="var(--text)" />
+          {selected?.intervention.rounds.map(round => <ReferenceLine key={round} x={round} stroke="var(--muted)" strokeDasharray="4 4" />)}
           {(['sham', 'cut', 'raise'] as const).map((name, index) => <Line key={name} dataKey={name} name={label(name)} stroke={colors[index]} dot={false} isAnimationActive={false} />)}
         </LineChart></ResponsiveContainer></div>
         {!!trajectory.length && <label>Inspect round {tick}<input type="range" value={tick} min={0} max={trajectory.length - 1} onChange={event => setTick(Number(event.target.value))} /></label>}
@@ -146,7 +146,7 @@ function AllocationEvidence({ study }: { study: Study }) {
     <div className="content-grid">
       <Panel title="Held-out runtime estimates" subtitle="Actual target is the successful-pod lifecycle proxy.">
         <div className="chart"><ResponsiveContainer width="100%" height="100%"><LineChart data={observations}>
-          <CartesianGrid stroke="#29382e" vertical={false} /><XAxis dataKey="observation" stroke="#9caea3" /><YAxis stroke="#9caea3" />
+          <CartesianGrid stroke="var(--border-strong)" vertical={false} /><XAxis dataKey="observation" stroke="var(--muted)" /><YAxis stroke="var(--muted)" />
           <Tooltip contentStyle={tooltip} /><Legend /><Line dataKey="actual_proxy_s" name="Observed proxy (s)" stroke={colors[0]} dot={false} isAnimationActive={false} />
           <Line dataKey="calibrated_group_bound" name="Calibrated bound (s)" stroke={colors[1]} dot={false} isAnimationActive={false} />
           <Line dataKey="training_median" name="Training median (s)" stroke={colors[2]} dot={false} isAnimationActive={false} />
@@ -156,8 +156,8 @@ function AllocationEvidence({ study }: { study: Study }) {
         <label>Runtime planning model<select value={mode} onChange={event => setMode(event.target.value)}>
           <option value="median">Median duration</option><option value="calibrated">Calibrated upper bound</option></select></label>
         <div className="chart"><ResponsiveContainer width="100%" height="100%"><BarChart data={trade}>
-          <CartesianGrid stroke="#29382e" vertical={false} /><XAxis dataKey="arm" stroke="#9caea3" tick={{ fontSize: 10 }} />
-          <YAxis stroke="#9caea3" /><Tooltip contentStyle={tooltip} /><Bar dataKey="carbon_g" name="Estimated g CO₂" fill={colors[0]} isAnimationActive={false} />
+          <CartesianGrid stroke="var(--border-strong)" vertical={false} /><XAxis dataKey="arm" stroke="var(--muted)" tick={{ fontSize: 10 }} />
+          <YAxis stroke="var(--muted)" /><Tooltip contentStyle={tooltip} /><Bar dataKey="carbon_g" name="Estimated g CO₂" fill={colors[0]} isAnimationActive={false} />
         </BarChart></ResponsiveContainer></div>
       </Panel>
     </div>

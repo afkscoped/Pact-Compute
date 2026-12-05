@@ -1,15 +1,46 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState, type FormEvent } from 'react';
 import { createRoot } from 'react-dom/client';
-import { Activity, ArrowRight, BookOpen, CalendarCheck, Cpu, Database, FileCheck2, FlaskConical, LayoutDashboard, LifeBuoy, ListOrdered, LogOut, Menu, ShieldCheck, Store, Users, X } from 'lucide-react';
+import { Activity, ArrowRight, BarChart3, BookOpen, CalendarCheck, Cpu, Database, FileCheck2, FlaskConical, GraduationCap, LayoutDashboard, LifeBuoy, ListOrdered, LogOut, Menu, Moon, Play, ScanSearch, ShieldCheck, Store, Sun, Users, Wand2, X } from 'lucide-react';
 import { AgreementView, Agreements, Capacity, JobView, NewJob, Overview, Queue } from './operations';
-import { DataSources, Research, ResearchResult } from './research';
 import { BookingDetail, Bookings, Exchange } from './exchange';
-import { ExplainConsole } from './explain';
 import { Team, WorkspaceSwitcher } from './team';
 import { Incidents } from './incident-queue';
 import { ConsumerHome } from './home';
 import { api, go, Loading, message, Notice, post, RetryNotice, type Config, type Dataset, type Job, type Policy, type Run, type Runner, type User } from './shared';
+import '@xyflow/react/dist/style.css';
 import './style.css';
+
+// Heavy pages (graphs, charts) load on demand so the first screen stays small.
+const research = () => import('./research');
+const Research = lazy(() => research().then(m => ({ default: m.Research })));
+const ResearchResult = lazy(() => research().then(m => ({ default: m.ResearchResult })));
+const DataSources = lazy(() => research().then(m => ({ default: m.DataSources })));
+const ExplainConsole = lazy(() => import('./explain').then(m => ({ default: m.ExplainConsole })));
+
+const campus = () => import('./campus');
+const CampusOverview = lazy(() => campus().then(m => ({ default: m.CampusOverview })));
+const PolicyStudio = lazy(() => campus().then(m => ({ default: m.PolicyStudio })));
+const AuditLab = lazy(() => campus().then(m => ({ default: m.AuditLab })));
+const SimulationLab = lazy(() => campus().then(m => ({ default: m.SimulationLab })));
+const StudyResults = lazy(() => campus().then(m => ({ default: m.StudyResults })));
+const CAMPUS = ['/campus', '/campus/policies', '/campus/audit', '/campus/simulate', '/campus/results'];
+
+function initialTheme() {
+  try { return localStorage.getItem('pact-theme') === 'light' ? 'light' : 'dark'; } catch { return 'dark'; }
+}
+document.documentElement.dataset.theme = initialTheme();
+
+function ThemeToggle() {
+  const [theme, setTheme] = useState(initialTheme());
+  function flip() {
+    const next = theme === 'dark' ? 'light' : 'dark';
+    document.documentElement.dataset.theme = next;
+    try { localStorage.setItem('pact-theme', next); } catch { /* storage unavailable */ }
+    setTheme(next);
+  }
+  return <button type="button" className="icon-button" onClick={flip} aria-label={theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'}>
+    {theme === 'dark' ? <Sun size={17} /> : <Moon size={17} />}</button>;
+}
 
 const nav = [
   { path: '/', title: 'Overview', icon: LayoutDashboard },
@@ -23,6 +54,11 @@ const nav = [
   { path: '/incidents', title: 'Incidents', icon: LifeBuoy },
   { path: '/team', title: 'Team', icon: Users },
   { path: '/explain', title: 'Explainable AI', icon: BookOpen },
+  { path: '/campus', title: 'Campus overview', icon: GraduationCap },
+  { path: '/campus/policies', title: 'Policy studio', icon: Wand2 },
+  { path: '/campus/audit', title: 'Audit lab', icon: ScanSearch },
+  { path: '/campus/simulate', title: 'Simulation lab', icon: Play },
+  { path: '/campus/results', title: 'Study results', icon: BarChart3 },
 ];
 
 function Brand() {
@@ -126,8 +162,8 @@ function Shell({ user, logout }: { user: User; logout: () => Promise<void> }) {
   const returnToNavigation = useRef(true);
   const participant = user.role === 'producer' || user.role === 'consumer';
   const links = participant ? nav.filter(item => (user.role === 'producer'
-    ? ['/market', '/bookings', '/capacity', '/team', '/explain']
-    : ['/', '/market', '/bookings', '/jobs', '/agreements', '/team', '/explain']).includes(item.path)).map(item => item.path === '/' && user.role === 'consumer' ? { ...item, title: 'Home' } : item) : nav.filter(item => item.path !== '/incidents' || ['admin', 'operator'].includes(user.role));
+    ? ['/market', '/bookings', '/capacity', '/team', '/explain', ...CAMPUS]
+    : ['/', '/market', '/bookings', '/jobs', '/agreements', '/team', '/explain', ...CAMPUS]).includes(item.path)).map(item => item.path === '/' && user.role === 'consumer' ? { ...item, title: 'Home' } : item) : nav.filter(item => item.path !== '/incidents' || ['admin', 'operator'].includes(user.role));
   const refresh = () => requestRefresh(value => value + 1);
   async function signOut() {
     setSigningOut(true);
@@ -186,7 +222,7 @@ function Shell({ user, logout }: { user: User; logout: () => Promise<void> }) {
     return () => { current = false; window.clearInterval(timer); };
   }, [refreshAt]);
   const visibleRoute = route === '/' && participant && user.role === 'producer' ? '/market' : route;
-  const current = links.find(link => link.path === visibleRoute || (link.path !== '/' && visibleRoute.startsWith(link.path + '/'))) ?? links[0];
+  const current = links.find(link => link.path === visibleRoute) ?? links.find(link => link.path !== '/' && visibleRoute.startsWith(link.path + '/')) ?? links[0];
   let screen = null;
   if (data) {
     const { jobs, runners, policies, runs, datasets, config } = data;
@@ -207,6 +243,11 @@ function Shell({ user, logout }: { user: User; logout: () => Promise<void> }) {
     else if (route === '/research') screen = <Research {...{ datasets, policies, runs }} onChange={refresh} />;
     else if (route.startsWith('/research/') && id) screen = <ResearchResult key={id} id={id} user={user} />;
     else if (route === '/data') screen = <DataSources datasets={datasets} onChange={refresh} />;
+    else if (route === '/campus') screen = <CampusOverview />;
+    else if (route === '/campus/policies') screen = <PolicyStudio />;
+    else if (route === '/campus/audit') screen = <AuditLab />;
+    else if (route === '/campus/simulate') screen = <SimulationLab />;
+    else if (route === '/campus/results') screen = <StudyResults />;
     else screen = <Notice>Page unavailable. <a href="#/">Open overview</a>.</Notice>;
   }
   const online = data?.runners.some(runner => runner.online);
@@ -221,6 +262,7 @@ function Shell({ user, logout }: { user: User; logout: () => Promise<void> }) {
       <nav aria-label="Primary">
         {links.map(({ path, title, icon: Icon }) => <div key={path} className={path === '/research' ? 'nav-section' : ''}>
           {path === '/research' && <span className="nav-caption">Experiments</span>}
+          {path === '/campus' && <span className="nav-caption">Campus research</span>}
           <a href={'#' + path} aria-current={current.path === path ? 'page' : undefined}><Icon size={18} /><span>{title}</span></a>
         </div>)}
       </nav>
@@ -237,8 +279,8 @@ function Shell({ user, logout }: { user: User; logout: () => Promise<void> }) {
       <header className="topbar"><div><button ref={navigationButtonRef} className="icon-button mobile-only" aria-label="Open navigation"
         aria-haspopup="dialog" aria-expanded={mobile} aria-controls="workspace-navigation" onClick={() => { returnToNavigation.current = true; setMobile(true); }}><Menu size={21} /></button><span>Workspace</span><span className="slash">/</span><strong>{current.title}</strong></div>
         <div className="topbar-right">{user.role !== 'consumer' && <span className="connection"><i className={online ? 'connected' : ''} />{online ? 'GPU connected' : 'GPU offline'}</span>}
-          <span className="db-label">{data?.config.database ?? 'Connecting'}</span></div></header>
-      <main className="main" id="main-content" tabIndex={-1} ref={mainRef}>{error && <Notice>{error}</Notice>}{screen ?? (!error && <Loading />)}</main>
+          <span className="db-label">{data?.config.database ?? 'Connecting'}</span><span className="theme-toggle"><ThemeToggle /></span></div></header>
+      <main className="main" id="main-content" tabIndex={-1} ref={mainRef}>{error && <Notice>{error}</Notice>}<Suspense fallback={<Loading label="Loading page" />}>{screen ?? (!error && <Loading />)}</Suspense></main>
     </div>
   </div>;
 }
