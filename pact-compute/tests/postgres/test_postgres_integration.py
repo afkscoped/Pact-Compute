@@ -31,9 +31,9 @@ def postgres(monkeypatch):
 
 def test_migrations_constraints_and_indexes(postgres):
     with postgres.connect() as connection:
-        assert connection.scalar(text('SELECT version_num FROM alembic_version')) == '0007'
+        assert connection.scalar(text('SELECT version_num FROM alembic_version')) == '0008'
     inventory = inspect(postgres)
-    assert {'memberships', 'invitations', 'rate_hits', 'incident_records'} <= set(inventory.get_table_names())
+    assert {'memberships', 'invitations', 'rate_hits', 'incident_records', 'wallets', 'ledger_entries'} <= set(inventory.get_table_names())
     assert 'ix_jobs_org_created' in {index['name'] for index in inventory.get_indexes('jobs')}
     assert any(constraint['column_names'] == ['quote_id'] for constraint in inventory.get_unique_constraints('market_bookings'))
 
