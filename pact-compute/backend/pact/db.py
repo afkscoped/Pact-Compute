@@ -206,6 +206,36 @@ class MarketBooking(Base):
     accepted_at: Mapped[float] = mapped_column(Float)
 
 
+class Wallet(Base):
+    """Campus credits (centi-credits, numbers only). member_id NULL = the workspace treasury."""
+    __tablename__ = 'wallets'
+    id: Mapped[str] = mapped_column(String(32), primary_key=True, default=uid)
+    org_id: Mapped[str] = mapped_column(ForeignKey('organizations.id'), index=True)
+    member_id: Mapped[str | None] = mapped_column(ForeignKey('members.id'), nullable=True, index=True)
+    owner_key: Mapped[str] = mapped_column(String(80), unique=True)
+    balance: Mapped[int] = mapped_column(Integer, default=0)
+    held: Mapped[int] = mapped_column(Integer, default=0)
+    created_at: Mapped[float] = mapped_column(Float, default=time.time)
+
+
+class LedgerEntry(Base):
+    __tablename__ = 'ledger_entries'
+    __table_args__ = (Index('ix_ledger_wallet_created', 'wallet_id', 'created_at'),)
+    id: Mapped[str] = mapped_column(String(32), primary_key=True, default=uid)
+    wallet_id: Mapped[str] = mapped_column(ForeignKey('wallets.id'))
+    org_id: Mapped[str] = mapped_column(ForeignKey('organizations.id'), index=True)
+    kind: Mapped[str] = mapped_column(String(12))
+    amount: Mapped[int] = mapped_column(Integer)
+    held_delta: Mapped[int] = mapped_column(Integer, default=0)
+    balance_after: Mapped[int] = mapped_column(Integer)
+    ref_type: Mapped[str | None] = mapped_column(String(20), nullable=True)
+    ref_id: Mapped[str | None] = mapped_column(String(40), nullable=True)
+    key: Mapped[str] = mapped_column(String(120), unique=True)
+    note: Mapped[str | None] = mapped_column(Text, nullable=True)
+    actor_id: Mapped[str | None] = mapped_column(ForeignKey('members.id'), nullable=True)
+    created_at: Mapped[float] = mapped_column(Float, default=time.time)
+
+
 class Artifact(Base):
     __tablename__ = 'artifacts'
     id: Mapped[str] = mapped_column(String(32), primary_key=True, default=uid)

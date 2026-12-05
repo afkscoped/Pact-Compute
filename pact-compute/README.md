@@ -133,6 +133,27 @@ Put `GROQ_API_KEY` in the project's `.env` and optionally set `GROQ_MODEL`. Rest
 
 The gateway shares its database-backed request budget, single-flight and cooldown across API processes. It caps requests to four per minute and caches successful responses locally for 15 minutes. Invalid, throttled or unavailable responses fall back to local guidance and compilation. Multiple processes still need measured throughput and service supervision. [Groq API reference](https://console.groq.com/docs/api-reference) · [Groq rate limits](https://console.groq.com/docs/rate-limits)
 
+## PACT-Campus: automata-governed campus GPU market
+
+PACT-Campus adapts the exchange to a college: labs, clubs and students share GPUs for credits (numbers only, no real money). Its research contribution is formal. Each plain-English lab or course rule is compiled into a pattern clause with an LTLf formula and a monitor automaton; each pricing agent (rule-based, tabular Q-learning, or an LLM owner through Groq) is learned as a Mealy machine with AALpy (active L* or passive RPNI and IOAlergia); and a product search of the two predicts rule violations, which are replayed on the real agent. Reward-punishment strategies are read off the learned automaton with counterfactual probes, and rule templates are tried as runtime enforcement, including after the Q-learners re-learn under the rule.
+
+Code lives in `backend/pact/campus/` (inventory, spec, compiler, corpus, market, automata, conformance, study modules) and `backend/pact/campus_api.py`. The console pages are under *Campus research*: Campus overview, Policy studio, Audit lab, Simulation lab and Study results.
+
+Campus inventory: `backend/pact/campus/data/` holds the GPU specification catalogue and institution data with a provenance level (observed, derived, estimated) and source URL for every figure, including IIT Bombay PARAM Rudra (60 A100 PCIe), IIT Kanpur PARAM Sanganak (40 V100) and IIT Kharagpur's DGX H100 cluster. Labs, research workstations and opted-in student laptops are estimated by a seeded Monte Carlo model; laptop GPU models follow the Steam Hardware Survey mix.
+
+~~~powershell
+$env:PYTHONPATH='backend'
+& .\.venv\Scripts\python.exe -m pact.campus.run_study              # RQ1-RQ5 and LLM agents (Groq free tier, slow, cached)
+& .\.venv\Scripts\python.exe -m pact.campus.run_study --offline    # replay from .local/campus-llm-cache only
+& .\.venv\Scripts\python.exe -m pact.campus.run_study --only market # RQ2-RQ5 only, about two minutes, no network
+~~~
+
+Results are written to `.local/evaluations/campus-rq1.json` and `campus-study.json`; write the report with `python -m pact.campus.report` (it goes to `../reports/campus/PACT_CAMPUS_RESULTS.md`). Groq is read from `GROQ_API_KEY`, `GROQ_MODEL` (RQ1 compilation and paraphrasing) and optionally `GROQ_AGENT_MODEL` (the LLM pricing owners; falls back to `GROQ_MODEL`). On the free tier each model has its own daily token budget, so using two models lets both experiments finish in one day. Tests set the key empty and run offline.
+
+### Campus credits
+
+Every member has a credit wallet in each workspace; open **Credits** in the console or the chip in the top bar. Students receive a weekly grant (`PACT_WEEKLY_GRANT_CREDITS`, default 50 credits). Confirming a booking holds the quote's maximum charge and is refused when the wallet is short. When the job ends the hold is released, the actual GPU usage is charged, and the producer workspace's treasury is paid. Admins and operators can top up every student wallet from the Credits page (`POST /api/v1/credits/grants`). Every change is an append-only ledger row; run `alembic upgrade head` once to create the tables (schema head `0008`).
+
 ## Reproduce the publication study
 
 ~~~powershell

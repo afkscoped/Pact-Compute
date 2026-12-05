@@ -99,6 +99,18 @@ POLICY = {
     ('POST', '/api/v1/market/bookings/{booking_id}/adjustments'): (AUTHED, BUYERS),
     ('GET', '/api/v1/memberships'): (AUTHED, None),
     ('POST', '/api/v1/session/workspace'): (AUTHED, None),
+    # PACT-Campus research endpoints: any signed-in role; bounded computations, no stored objects.
+    ('GET', '/api/v1/campus/inventory/institutions'): (AUTHED, None),
+    ('GET', '/api/v1/campus/inventory'): (AUTHED, None),
+    ('GET', '/api/v1/campus/patterns'): (AUTHED, None),
+    ('POST', '/api/v1/campus/policies/compile'): (AUTHED, None),
+    ('POST', '/api/v1/campus/simulate'): (AUTHED, None),
+    ('POST', '/api/v1/campus/audit'): (AUTHED, None),
+    ('GET', '/api/v1/campus/study'): (AUTHED, None),
+    # Campus credits: everyone has a wallet; the workspace view and top-ups are for operators.
+    ('GET', '/api/v1/credits/wallet'): (AUTHED, None),
+    ('GET', '/api/v1/credits/workspace'): (AUTHED, ('admin', 'operator', 'producer')),
+    ('POST', '/api/v1/credits/grants'): (AUTHED, ('admin', 'operator')),
 }
 # Framework-generated documentation routes (not APIRoute objects).
 FRAMEWORK = {'/api/openapi.json', '/api/docs', '/docs/oauth2-redirect', '/redoc'}
@@ -244,6 +256,10 @@ def body_for(method, template, w):
         '/api/v1/incidents/{incident}/resolve': {'resolution': 'probing the authorization matrix'},
         '/api/v1/market/bookings/{booking_id}/adjustments': {'reason': 'probing the authorization matrix'},
         '/api/v1/session/workspace': {'org_id': w.org_a},
+        '/api/v1/campus/policies/compile': {'source': 'Prices may be updated at most once every 4 hours.'},
+        '/api/v1/campus/simulate': {'agents': ['competitive', 'competitive'], 'weeks': 1},
+        '/api/v1/campus/audit': {'agent': 'competitive', 'rules': []},
+        '/api/v1/credits/grants': {'credits': 1, 'note': 'probing the authorization matrix'},
     }
     return bodies.get(template)
 

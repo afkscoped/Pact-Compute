@@ -1,0 +1,26 @@
+{
+  "version": "campus-gpu-catalog-1",
+  "notes": "Vendor specification values (NVIDIA product pages and datasheets, cross-checked with public spec databases). Laptop GPUs list the board-power range OEMs may configure; peak FP32 uses the highest listed boost clock, so real laptops are often slower. Tensor FP16 values are dense (no sparsity). min_supported_cc is the lowest CUDA compute capability current PyTorch wheels support.",
+  "min_supported_cc": 5.0,
+  "gpus": [
+    {"id": "gtx-1650", "name": "GeForce GTX 1650", "class": "consumer", "arch": "Turing", "cc": 7.5, "vram_gb": 4, "bandwidth_gbs": 128, "fp32_tflops": 2.98, "tensor_fp16_tflops": null, "power_w": 75, "power_range_w": [35, 75]},
+    {"id": "rtx-3050-laptop", "name": "GeForce RTX 3050 Laptop", "class": "laptop", "arch": "Ampere", "cc": 8.6, "vram_gb": 4, "bandwidth_gbs": 192, "fp32_tflops": 7.6, "tensor_fp16_tflops": 30, "power_w": 60, "power_range_w": [35, 80]},
+    {"id": "rtx-3060-laptop", "name": "GeForce RTX 3060 Laptop", "class": "laptop", "arch": "Ampere", "cc": 8.6, "vram_gb": 6, "bandwidth_gbs": 336, "fp32_tflops": 10.9, "tensor_fp16_tflops": 44, "power_w": 95, "power_range_w": [60, 115]},
+    {"id": "rtx-4050-laptop", "name": "GeForce RTX 4050 Laptop", "class": "laptop", "arch": "Ada", "cc": 8.9, "vram_gb": 6, "bandwidth_gbs": 192, "fp32_tflops": 12.1, "tensor_fp16_tflops": 48, "power_w": 85, "power_range_w": [35, 115]},
+    {"id": "rtx-4060-laptop", "name": "GeForce RTX 4060 Laptop", "class": "laptop", "arch": "Ada", "cc": 8.9, "vram_gb": 8, "bandwidth_gbs": 256, "fp32_tflops": 14.6, "tensor_fp16_tflops": 58, "power_w": 95, "power_range_w": [35, 115]},
+    {"id": "rtx-4070-laptop", "name": "GeForce RTX 4070 Laptop", "class": "laptop", "arch": "Ada", "cc": 8.9, "vram_gb": 8, "bandwidth_gbs": 256, "fp32_tflops": 20.0, "tensor_fp16_tflops": 80, "power_w": 105, "power_range_w": [35, 115]},
+    {"id": "rtx-3060", "name": "GeForce RTX 3060 12GB", "class": "consumer", "arch": "Ampere", "cc": 8.6, "vram_gb": 12, "bandwidth_gbs": 360, "fp32_tflops": 12.7, "tensor_fp16_tflops": 51, "power_w": 170, "power_range_w": [170, 170]},
+    {"id": "rtx-4060", "name": "GeForce RTX 4060", "class": "consumer", "arch": "Ada", "cc": 8.9, "vram_gb": 8, "bandwidth_gbs": 272, "fp32_tflops": 15.1, "tensor_fp16_tflops": 60, "power_w": 115, "power_range_w": [115, 115]},
+    {"id": "rtx-3090", "name": "GeForce RTX 3090", "class": "workstation", "arch": "Ampere", "cc": 8.6, "vram_gb": 24, "bandwidth_gbs": 936, "fp32_tflops": 35.6, "tensor_fp16_tflops": 71, "power_w": 350, "power_range_w": [350, 350]},
+    {"id": "rtx-4090", "name": "GeForce RTX 4090", "class": "workstation", "arch": "Ada", "cc": 8.9, "vram_gb": 24, "bandwidth_gbs": 1008, "fp32_tflops": 82.6, "tensor_fp16_tflops": 165, "power_w": 450, "power_range_w": [450, 450]},
+    {"id": "rtx-a4000", "name": "RTX A4000", "class": "workstation", "arch": "Ampere", "cc": 8.6, "vram_gb": 16, "bandwidth_gbs": 448, "fp32_tflops": 19.2, "tensor_fp16_tflops": 77, "power_w": 140, "power_range_w": [140, 140]},
+    {"id": "rtx-a6000", "name": "RTX A6000", "class": "workstation", "arch": "Ampere", "cc": 8.6, "vram_gb": 48, "bandwidth_gbs": 768, "fp32_tflops": 38.7, "tensor_fp16_tflops": 155, "power_w": 300, "power_range_w": [300, 300]},
+    {"id": "tesla-k40", "name": "Tesla K40", "class": "datacenter", "arch": "Kepler", "cc": 3.5, "vram_gb": 12, "bandwidth_gbs": 288, "fp32_tflops": 4.29, "tensor_fp16_tflops": null, "power_w": 235, "power_range_w": [235, 235]},
+    {"id": "tesla-t4", "name": "Tesla T4", "class": "datacenter", "arch": "Turing", "cc": 7.5, "vram_gb": 16, "bandwidth_gbs": 320, "fp32_tflops": 8.1, "tensor_fp16_tflops": 65, "power_w": 70, "power_range_w": [70, 70]},
+    {"id": "v100-16", "name": "Tesla V100 16GB", "class": "datacenter", "arch": "Volta", "cc": 7.0, "vram_gb": 16, "bandwidth_gbs": 900, "fp32_tflops": 14.0, "tensor_fp16_tflops": 112, "power_w": 250, "power_range_w": [250, 300]},
+    {"id": "v100-32", "name": "Tesla V100 32GB", "class": "datacenter", "arch": "Volta", "cc": 7.0, "vram_gb": 32, "bandwidth_gbs": 900, "fp32_tflops": 14.0, "tensor_fp16_tflops": 112, "power_w": 250, "power_range_w": [250, 300]},
+    {"id": "a100-40-pcie", "name": "A100 40GB PCIe", "class": "datacenter", "arch": "Ampere", "cc": 8.0, "vram_gb": 40, "bandwidth_gbs": 1555, "fp32_tflops": 19.5, "tensor_fp16_tflops": 312, "power_w": 250, "power_range_w": [250, 250]},
+    {"id": "a100-80-pcie", "name": "A100 80GB PCIe", "class": "datacenter", "arch": "Ampere", "cc": 8.0, "vram_gb": 80, "bandwidth_gbs": 1935, "fp32_tflops": 19.5, "tensor_fp16_tflops": 312, "power_w": 300, "power_range_w": [300, 300]},
+    {"id": "h100-sxm", "name": "H100 80GB SXM", "class": "datacenter", "arch": "Hopper", "cc": 9.0, "vram_gb": 80, "bandwidth_gbs": 3350, "fp32_tflops": 67.0, "tensor_fp16_tflops": 989, "power_w": 700, "power_range_w": [700, 700]}
+  ]
+}

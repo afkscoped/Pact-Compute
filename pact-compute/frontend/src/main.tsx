@@ -1,32 +1,80 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState, type FormEvent } from 'react';
 import { createRoot } from 'react-dom/client';
-import { Activity, ArrowRight, BookOpen, CalendarCheck, Cpu, Database, FileCheck2, FlaskConical, LayoutDashboard, LifeBuoy, ListOrdered, LogOut, Menu, ShieldCheck, Store, Users, X } from 'lucide-react';
+import { Activity, ArrowRight, BarChart3, BookOpen, CalendarCheck, ChevronsUpDown, Coins, Cpu, Database, FileCheck2, FlaskConical, GraduationCap, KeyRound, LayoutDashboard, LifeBuoy, ListOrdered, LogOut, Menu, Moon, Play, ScanSearch, Search, ShieldCheck, Sparkles, Store, Sun, Users, Wand2 } from 'lucide-react';
+import { Toaster } from 'sonner';
+import '@fontsource-variable/inter';
+import '@fontsource-variable/jetbrains-mono';
 import { AgreementView, Agreements, Capacity, JobView, NewJob, Overview, Queue } from './operations';
-import { DataSources, Research, ResearchResult } from './research';
 import { BookingDetail, Bookings, Exchange } from './exchange';
-import { ExplainConsole } from './explain';
 import { Team, WorkspaceSwitcher } from './team';
 import { Incidents } from './incident-queue';
 import { ConsumerHome } from './home';
 import { api, go, Loading, message, Notice, post, RetryNotice, type Config, type Dataset, type Job, type Policy, type Run, type Runner, type User } from './shared';
-import './style.css';
+import { Button, DropdownContent, DropdownItem, DropdownLabel, DropdownMenu, DropdownSeparator, DropdownTrigger, Kbd, PageSkeleton, Sheet, Tooltip, TooltipProvider } from './ui';
+import { CommandPalette } from './ui/command-palette';
+import { cn } from './lib/cn';
+import '@xyflow/react/dist/style.css';
+import './generated/tailwind.css';
 
-const nav = [
-  { path: '/', title: 'Overview', icon: LayoutDashboard },
-  { path: '/market', title: 'GPU exchange', icon: Store },
-  { path: '/bookings', title: 'Bookings', icon: CalendarCheck },
-  { path: '/jobs', title: 'Job queue', icon: ListOrdered },
-  { path: '/agreements', title: 'Agreements', icon: FileCheck2 },
-  { path: '/capacity', title: 'Compute capacity', icon: Cpu },
-  { path: '/research', title: 'Research Lab', icon: FlaskConical },
-  { path: '/data', title: 'Data sources', icon: Database },
-  { path: '/incidents', title: 'Incidents', icon: LifeBuoy },
-  { path: '/team', title: 'Team', icon: Users },
-  { path: '/explain', title: 'Explainable AI', icon: BookOpen },
+// Heavy pages (graphs, charts) load on demand so the first screen stays small.
+const research = () => import('./research');
+const Research = lazy(() => research().then(m => ({ default: m.Research })));
+const ResearchResult = lazy(() => research().then(m => ({ default: m.ResearchResult })));
+const DataSources = lazy(() => research().then(m => ({ default: m.DataSources })));
+const ExplainConsole = lazy(() => import('./explain').then(m => ({ default: m.ExplainConsole })));
+
+const campus = () => import('./campus');
+const CampusOverview = lazy(() => campus().then(m => ({ default: m.CampusOverview })));
+const PolicyStudio = lazy(() => campus().then(m => ({ default: m.PolicyStudio })));
+const AuditLab = lazy(() => campus().then(m => ({ default: m.AuditLab })));
+const SimulationLab = lazy(() => campus().then(m => ({ default: m.SimulationLab })));
+const StudyResults = lazy(() => campus().then(m => ({ default: m.StudyResults })));
+const CAMPUS = ['/campus', '/campus/policies', '/campus/audit', '/campus/simulate', '/campus/results'];
+const Credits = lazy(() => import('./credits').then(m => ({ default: m.Credits })));
+const CreditChip = lazy(() => import('./credits').then(m => ({ default: m.CreditChip })));
+
+type Theme = 'dark' | 'light';
+function initialTheme(): Theme {
+  try { return localStorage.getItem('pact-theme') === 'light' ? 'light' : 'dark'; } catch { return 'dark'; }
+}
+document.documentElement.dataset.theme = initialTheme();
+
+function useTheme() {
+  const [theme, setTheme] = useState<Theme>(initialTheme());
+  function flip() {
+    const next: Theme = theme === 'dark' ? 'light' : 'dark';
+    document.documentElement.dataset.theme = next;
+    try { localStorage.setItem('pact-theme', next); } catch { /* storage unavailable */ }
+    setTheme(next);
+  }
+  return [theme, flip] as const;
+}
+
+type NavItem = { path: string; title: string; icon: typeof Activity; group: string };
+const nav: NavItem[] = [
+  { path: '/', title: 'Overview', icon: LayoutDashboard, group: 'Workspace' },
+  { path: '/market', title: 'GPU exchange', icon: Store, group: 'Workspace' },
+  { path: '/bookings', title: 'Bookings', icon: CalendarCheck, group: 'Workspace' },
+  { path: '/jobs', title: 'Job queue', icon: ListOrdered, group: 'Workspace' },
+  { path: '/agreements', title: 'Agreements', icon: FileCheck2, group: 'Workspace' },
+  { path: '/capacity', title: 'Compute capacity', icon: Cpu, group: 'Workspace' },
+  { path: '/credits', title: 'Credits', icon: Coins, group: 'Workspace' },
+  { path: '/team', title: 'Team', icon: Users, group: 'Workspace' },
+  { path: '/incidents', title: 'Incidents', icon: LifeBuoy, group: 'Workspace' },
+  { path: '/explain', title: 'Explainable AI', icon: BookOpen, group: 'Workspace' },
+  { path: '/campus', title: 'Campus overview', icon: GraduationCap, group: 'Campus research' },
+  { path: '/campus/policies', title: 'Policy studio', icon: Wand2, group: 'Campus research' },
+  { path: '/campus/audit', title: 'Audit lab', icon: ScanSearch, group: 'Campus research' },
+  { path: '/campus/simulate', title: 'Simulation lab', icon: Play, group: 'Campus research' },
+  { path: '/campus/results', title: 'Study results', icon: BarChart3, group: 'Campus research' },
+  { path: '/research', title: 'Research Lab', icon: FlaskConical, group: 'Experiments' },
+  { path: '/data', title: 'Data sources', icon: Database, group: 'Experiments' },
 ];
 
-function Brand() {
-  return <a className="brand" href="#/" aria-label="PACT Compute home"><span className="brand-mark"><Activity size={20} strokeWidth={2.7} /></span><span>PACT<span className="brand-divider">/</span>Compute</span></a>;
+function Brand({ compact = false }: { compact?: boolean }) {
+  return <a className="inline-flex items-center gap-2.5 text-[17px] font-bold tracking-[-0.04em] text-text" href="#/" aria-label="PACT Compute home">
+    <span className="grid h-8 w-8 place-items-center rounded-[10px] bg-[linear-gradient(135deg,var(--primary),var(--accent))] text-primary-ink shadow-[0_8px_22px_-10px_var(--primary)]"><Activity size={18} strokeWidth={2.7} /></span>
+    {!compact && <span>PACT<span className="mx-0.5 font-normal text-muted">/</span>Campus</span>}</a>;
 }
 
 function Login({ signIn }: { signIn: (user: User) => void }) {
@@ -73,13 +121,31 @@ function Login({ signIn }: { signIn: (user: User) => void }) {
     catch (failure) { setError(message(failure)); }
     finally { setBusy(false); }
   }
-  return <div className="login-shell">
-    <div className="login-left"><Brand /><div><h1>GPU operations<br />with verifiable rules.</h1><p>Review service agreements, schedule real workloads, and inspect the evidence behind each decision.</p></div>
-      <div className="login-footer"><ShieldCheck size={17} /> Policy approval · GPU execution · Independent audit</div></div>
-    <main className="login-right"><form className="login-panel" onSubmit={submit} aria-labelledby="login-title">
-      <div className="runner-icon"><ShieldCheck size={23} /></div>
-      <h2 id="login-title">{joining ? 'Join with an invitation' : creating ? 'Create your account' : 'Sign in to your workspace'}</h2>
-      <p>{joining ? 'Enter the code you were sent and choose a username and password. You will join the workspace that invited you.' : creating ? 'Create a workspace to offer GPU capacity or book it for your workloads.' : 'Choose the workspace assigned to your account.'}</p>
+  const features = [
+    { icon: Wand2, title: 'Plain-English rules, compiled', text: 'Lab and course policies become temporal-logic monitors with evidence spans.' },
+    { icon: ScanSearch, title: 'Agents learned as automata', text: 'Pricing bots are audited for reward-and-punishment strategies, not just price levels.' },
+    { icon: Coins, title: 'Credits, not money', text: 'Weekly student grants, holds on booking, settlement to real GPU usage.' },
+  ];
+  return <div className="grid min-h-screen lg:grid-cols-[1.1fr_1fr]">
+    <div className="relative flex flex-col justify-between gap-12 overflow-hidden border-b border-border bg-sidebar p-6 sm:p-10 lg:min-h-screen lg:border-b-0 lg:border-r lg:p-16">
+      <div aria-hidden="true" className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_10%_90%,color-mix(in_srgb,var(--primary)_28%,transparent),transparent_55%),radial-gradient(ellipse_at_95%_5%,color-mix(in_srgb,var(--accent)_16%,transparent),transparent_50%)]" />
+      <div aria-hidden="true" className="pointer-events-none absolute inset-0 opacity-[.35] [background-image:linear-gradient(var(--border)_1px,transparent_1px),linear-gradient(90deg,var(--border)_1px,transparent_1px)] [background-size:44px_44px] [mask-image:radial-gradient(ellipse_at_30%_40%,black,transparent_70%)]" />
+      <div className="relative"><Brand /></div>
+      <div className="relative">
+        <span className="inline-flex items-center gap-2 rounded-full border border-primary-line bg-primary-soft px-3 py-1 text-xs font-semibold text-primary"><Sparkles size={13} />Campus GPU exchange · formal governance</span>
+        <h1 className="mt-5 max-w-[14ch] text-[clamp(2.4rem,5vw,4.4rem)] font-semibold leading-[1.02] tracking-[-0.05em]">Share campus GPUs under rules you can verify.</h1>
+        <p className="mt-5 max-w-[46ch] text-[15px] leading-relaxed text-text-2">Book lab GPUs with credits, publish spare capacity, and check every pricing agent against the written policy it must follow.</p>
+        <ul className="mt-9 hidden max-w-xl gap-3 sm:grid">{features.map(({ icon: Icon, title, text }) =>
+          <li key={title} className="flex gap-3 rounded-xl border border-border bg-[color-mix(in_srgb,var(--panel)_70%,transparent)] p-3.5 backdrop-blur">
+            <span className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-primary-soft text-primary"><Icon size={17} /></span>
+            <div><strong className="block text-[13.5px] font-semibold">{title}</strong><span className="text-[12.5px] text-muted">{text}</span></div></li>)}</ul>
+      </div>
+      <div className="relative hidden items-center gap-2 text-xs text-muted sm:flex"><ShieldCheck size={15} />Policy approval · GPU execution · Independent audit</div>
+    </div>
+    <main className="grid place-items-center p-5 sm:p-8"><form className="grid w-full max-w-[400px] gap-4 rounded-2xl border border-border bg-panel p-7 shadow-card animate-pop-in" onSubmit={submit} aria-labelledby="login-title">
+      <span className="grid h-11 w-11 place-items-center rounded-xl bg-primary-soft text-primary"><KeyRound size={21} /></span>
+      <div><h2 id="login-title" className="text-[22px] font-semibold tracking-tight">{joining ? 'Join with an invitation' : creating ? 'Create your account' : 'Welcome back'}</h2>
+        <p className="mt-1.5 text-[13px] text-muted">{joining ? 'Enter the code you were sent and choose a username and password. You will join the workspace that invited you.' : creating ? 'Create a workspace to offer GPU capacity or book it for your workloads.' : 'Sign in to the workspace assigned to your account.'}</p></div>
       {joining && <label>Invitation code<input value={code} required minLength={20} maxLength={100} autoComplete="off" spellCheck={false} onChange={event => setCode(event.target.value)} /></label>}
       {!joining && <label>{creating ? 'Account type' : 'Workspace'}<select value={workspace} required onChange={event => {
         const next = event.target.value;
@@ -87,24 +153,26 @@ function Login({ signIn }: { signIn: (user: User) => void }) {
         setError('');
         if (!creating) { setUsername(''); setPassword(''); }
       }}>{!creating && <><option value="" disabled>Select your workspace</option><option value="operations">Operations and research</option></>}
-        <option value="producer">Producer</option><option value="consumer">Consumer</option></select></label>}
+        <option value="producer">Producer (GPU owner)</option><option value="consumer">Consumer (student)</option></select></label>}
       {creating && !joining && <label>Organization name<input value={organization} autoComplete="organization" required maxLength={100}
         onChange={event => setOrganization(event.target.value)} /></label>}
-      <div className="login-field"><label>Username<input value={username} autoComplete="username" autoCapitalize="none" spellCheck={false}
+      <div className="grid gap-1.5"><label>Username<input value={username} autoComplete="username" autoCapitalize="none" spellCheck={false}
         required maxLength={64} pattern={creating || joining ? '[a-z][a-z0-9._\\-]{1,63}' : undefined}
         aria-describedby={creating ? 'username-help' : undefined} onChange={event => setUsername(event.target.value)} /></label>
         {creating && <small id="username-help">Use 2–64 lowercase letters, numbers, dots, underscores, or hyphens. Start with a letter.</small>}</div>
-      <div className="login-field"><label>Password<input key={creating ? 'new' : 'current'} value={password} type="password"
+      <div className="grid gap-1.5"><label>Password<input key={creating ? 'new' : 'current'} value={password} type="password"
         autoComplete={creating || joining ? 'new-password' : 'current-password'} required minLength={creating || joining ? 12 : undefined} maxLength={200}
         aria-describedby={creating ? 'password-help' : undefined} onChange={event => setPassword(event.target.value)} /></label>
         {creating && <small id="password-help">Use at least 12 characters.</small>}</div>
       {error && <Notice>{error}</Notice>}
-      <button className="button primary" disabled={busy}>
+      <Button variant="primary" size="lg" type="submit" disabled={busy} className="justify-between">
         {joining ? (busy ? 'Joining…' : 'Join workspace') : creating ? (busy ? 'Creating account…' : 'Create account') : (busy ? 'Signing in…' : 'Sign in')}<ArrowRight size={17} />
-      </button>
-      <div className="login-switch"><span>{creating ? 'Already have an account?' : 'New to PACT-Compute?'}</span>
-        <button className="button secondary" type="button" disabled={busy} onClick={switchMode}>{creating || joining ? 'Back to sign in' : 'Create account'}</button>
-        {!joining && <button className="button secondary" type="button" disabled={busy} onClick={() => { setJoining(true); setCreating(false); setUsername(''); setPassword(''); setError(''); }}>I have an invitation code</button>}
+      </Button>
+      <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border pt-4 text-[13px] text-muted"><span>{creating ? 'Already have an account?' : 'New to PACT?'}</span>
+        <div className="flex flex-wrap gap-2">
+          <Button variant="secondary" size="sm" disabled={busy} onClick={switchMode}>{creating || joining ? 'Back to sign in' : 'Create account'}</Button>
+          {!joining && <Button variant="ghost" size="sm" disabled={busy} onClick={() => { setJoining(true); setCreating(false); setUsername(''); setPassword(''); setError(''); }}>I have an invitation code</Button>}
+        </div>
       </div>
     </form></main>
   </div>;
@@ -112,22 +180,72 @@ function Login({ signIn }: { signIn: (user: User) => void }) {
 
 type WorkspaceData = { jobs: Job[]; runners: Runner[]; policies: Policy[]; runs: Run[]; datasets: Dataset[]; config: Config };
 
+function NavLinks({ links, current }: { links: NavItem[]; current: string }) {
+  const groups = [...new Set(links.map(link => link.group))];
+  return <nav aria-label="Primary" className="flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto pr-1">
+    {groups.map(group => <div key={group} className="grid gap-0.5">
+      <span className="px-2.5 pb-1.5 text-[10.5px] font-semibold uppercase tracking-[.09em] text-muted">{group}</span>
+      {links.filter(link => link.group === group).map(({ path, title, icon: Icon }) => {
+        const selected = current === path;
+        return <a key={path} href={'#' + path} aria-current={selected ? 'page' : undefined}
+          className={cn('group relative flex items-center gap-2.5 rounded-lg px-2.5 py-[7px] text-[13px] font-medium text-muted transition-colors hover:bg-raised hover:text-text',
+            selected && 'bg-primary-soft text-text')}>
+          {selected && <span aria-hidden="true" className="absolute -left-3 top-1.5 bottom-1.5 w-[3px] rounded-r-full bg-primary" />}
+          <Icon size={16} className={cn('shrink-0', selected ? 'text-primary' : 'text-muted group-hover:text-text')} /><span className="truncate">{title}</span></a>;
+      })}
+    </div>)}
+  </nav>;
+}
+
+function SidebarBody({ user, links, current, onSearch }: { user: User; links: NavItem[]; current: string; onSearch: () => void }) {
+  return <>
+    <div className="mb-5 px-1"><Brand /></div>
+    <button type="button" onClick={onSearch} className="mb-4 flex h-9 items-center gap-2 rounded-lg border border-border bg-panel-2 px-2.5 text-left text-[13px] text-muted transition-colors hover:border-border-strong hover:text-text">
+      <Search size={15} /><span className="flex-1">Search…</span><Kbd>Ctrl K</Kbd></button>
+    <div className="mb-4 flex items-center gap-2.5 rounded-xl border border-border bg-panel-2 p-2.5">
+      <span className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-primary-soft text-primary"><Cpu size={16} /></span>
+      <div className="min-w-0"><strong className="block truncate text-[12.5px] font-semibold" title={user.organization}>{user.organization}</strong><small className="block text-[11px]">Compute workspace</small></div>
+    </div>
+    <WorkspaceSwitcher user={user} />
+    <NavLinks links={links} current={current} />
+  </>;
+}
+
+function UserMenu({ user, theme, onTheme, signOut, signingOut }: { user: User; theme: Theme; onTheme: () => void; signOut: () => void; signingOut: boolean }) {
+  return <DropdownMenu>
+    <DropdownTrigger asChild>
+      <button type="button" aria-label={'Account menu for ' + user.username} className="flex items-center gap-2 rounded-full border border-border bg-panel-2 py-1 pl-1 pr-2 text-left transition-colors hover:border-border-strong">
+        <span className="grid h-7 w-7 place-items-center rounded-full bg-[linear-gradient(135deg,var(--primary),var(--accent))] text-[11px] font-bold text-primary-ink">{user.username.slice(0, 2).toUpperCase()}</span>
+        <span className="hidden text-[12.5px] font-semibold md:block">{user.username}</span><ChevronsUpDown size={14} className="hidden text-muted md:block" />
+      </button>
+    </DropdownTrigger>
+    <DropdownContent>
+      <DropdownLabel><span className="block text-[13px] font-semibold text-text">{user.username}</span>{user.organization} · {user.role}</DropdownLabel>
+      <DropdownSeparator />
+      <DropdownItem onSelect={() => { location.hash = '/credits'; }}><Coins size={15} />Credits and ledger</DropdownItem>
+      <DropdownItem onSelect={() => { location.hash = '/team'; }}><Users size={15} />Team and invitations</DropdownItem>
+      <DropdownItem onSelect={onTheme}>{theme === 'dark' ? <Sun size={15} /> : <Moon size={15} />}{theme === 'dark' ? 'Light theme' : 'Dark theme'}</DropdownItem>
+      <DropdownSeparator />
+      <DropdownItem danger onSelect={signOut}><LogOut size={15} />{signingOut ? 'Signing out…' : 'Sign out'}</DropdownItem>
+    </DropdownContent>
+  </DropdownMenu>;
+}
+
 function Shell({ user, logout }: { user: User; logout: () => Promise<void> }) {
   const [route, setRoute] = useState(location.hash.slice(1) || '/');
   const [mobile, setMobile] = useState(false);
+  const [palette, setPalette] = useState(false);
+  const [theme, flipTheme] = useTheme();
   const [data, setData] = useState<WorkspaceData | null>(null);
   const [error, setError] = useState('');
   const [signingOut, setSigningOut] = useState(false);
   const [signOutError, setSignOutError] = useState('');
   const [refreshAt, requestRefresh] = useState(0);
   const mainRef = useRef<HTMLElement>(null);
-  const navigationRef = useRef<HTMLElement>(null);
-  const navigationButtonRef = useRef<HTMLButtonElement>(null);
-  const returnToNavigation = useRef(true);
   const participant = user.role === 'producer' || user.role === 'consumer';
   const links = participant ? nav.filter(item => (user.role === 'producer'
-    ? ['/market', '/bookings', '/capacity', '/team', '/explain']
-    : ['/', '/market', '/bookings', '/jobs', '/agreements', '/team', '/explain']).includes(item.path)).map(item => item.path === '/' && user.role === 'consumer' ? { ...item, title: 'Home' } : item) : nav.filter(item => item.path !== '/incidents' || ['admin', 'operator'].includes(user.role));
+    ? ['/market', '/bookings', '/capacity', '/credits', '/team', '/explain', ...CAMPUS]
+    : ['/', '/market', '/bookings', '/jobs', '/agreements', '/credits', '/team', '/explain', ...CAMPUS]).includes(item.path)).map(item => item.path === '/' && user.role === 'consumer' ? { ...item, title: 'Home' } : item) : nav.filter(item => item.path !== '/incidents' || ['admin', 'operator'].includes(user.role));
   const refresh = () => requestRefresh(value => value + 1);
   async function signOut() {
     setSigningOut(true);
@@ -137,35 +255,10 @@ function Shell({ user, logout }: { user: User; logout: () => Promise<void> }) {
     finally { setSigningOut(false); }
   }
   useEffect(() => {
-    const onHash = () => { returnToNavigation.current = false; setRoute(location.hash.slice(1) || '/'); setMobile(false); window.scrollTo(0, 0); mainRef.current?.focus({ preventScroll: true }); };
+    const onHash = () => { setRoute(location.hash.slice(1) || '/'); setMobile(false); window.scrollTo(0, 0); mainRef.current?.focus({ preventScroll: true }); };
     window.addEventListener('hashchange', onHash);
     return () => window.removeEventListener('hashchange', onHash);
   }, []);
-  useEffect(() => {
-    if (!mobile) return;
-    const panel = navigationRef.current;
-    panel?.querySelector<HTMLButtonElement>('button[aria-label="Close navigation"]')?.focus();
-    const keydown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') { event.preventDefault(); setMobile(false); return; }
-      if (event.key !== 'Tab' || !panel) return;
-      const targets = Array.from(panel.querySelectorAll<HTMLElement>('a[href], button:not(:disabled), select:not(:disabled), [tabindex="0"]'))
-        .filter(node => node.getClientRects().length > 0);
-      const first = targets[0], last = targets.at(-1);
-      if (!first || !last) return;
-      if (!panel.contains(document.activeElement) || (event.shiftKey && document.activeElement === first)) {
-        event.preventDefault(); (event.shiftKey ? last : first).focus();
-      } else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus(); }
-    };
-    const resize = () => { if (window.innerWidth > 825) setMobile(false); };
-    document.addEventListener('keydown', keydown);
-    window.addEventListener('resize', resize);
-    return () => {
-      document.removeEventListener('keydown', keydown);
-      window.removeEventListener('resize', resize);
-      if (returnToNavigation.current && navigationButtonRef.current?.getClientRects().length) navigationButtonRef.current.focus();
-      else mainRef.current?.focus({ preventScroll: true });
-    };
-  }, [mobile]);
   useEffect(() => {
     let current = true;
     let inFlight = false;
@@ -186,7 +279,7 @@ function Shell({ user, logout }: { user: User; logout: () => Promise<void> }) {
     return () => { current = false; window.clearInterval(timer); };
   }, [refreshAt]);
   const visibleRoute = route === '/' && participant && user.role === 'producer' ? '/market' : route;
-  const current = links.find(link => link.path === visibleRoute || (link.path !== '/' && visibleRoute.startsWith(link.path + '/'))) ?? links[0];
+  const current = links.find(link => link.path === visibleRoute) ?? links.find(link => link.path !== '/' && visibleRoute.startsWith(link.path + '/')) ?? links[0];
   let screen = null;
   if (data) {
     const { jobs, runners, policies, runs, datasets, config } = data;
@@ -202,45 +295,53 @@ function Shell({ user, logout }: { user: User; logout: () => Promise<void> }) {
     else if (route === '/agreements') screen = <Agreements policies={policies} config={config} onChange={refresh} canReview={['admin', 'reviewer'].includes(user.role)} />;
     else if (route.startsWith('/agreements/') && id) screen = <AgreementView key={id} id={id} onChange={refresh} />;
     else if (route === '/capacity') screen = <Capacity runners={runners} onChange={refresh} canEnroll={['producer', 'operator', 'admin'].includes(user.role)} />;
+    else if (route === '/credits') screen = <Credits user={user} />;
     else if (route === '/team') screen = <Team user={user} />;
     else if (route === '/incidents' && ['admin', 'operator'].includes(user.role)) screen = <Incidents user={user} />;
     else if (route === '/research') screen = <Research {...{ datasets, policies, runs }} onChange={refresh} />;
     else if (route.startsWith('/research/') && id) screen = <ResearchResult key={id} id={id} user={user} />;
     else if (route === '/data') screen = <DataSources datasets={datasets} onChange={refresh} />;
+    else if (route === '/campus') screen = <CampusOverview />;
+    else if (route === '/campus/policies') screen = <PolicyStudio />;
+    else if (route === '/campus/audit') screen = <AuditLab />;
+    else if (route === '/campus/simulate') screen = <SimulationLab />;
+    else if (route === '/campus/results') screen = <StudyResults />;
     else screen = <Notice>Page unavailable. <a href="#/">Open overview</a>.</Notice>;
   }
   const online = data?.runners.some(runner => runner.online);
-  return <div className="shell">
-    <button type="button" className="skip-link" inert={mobile} onClick={() => mainRef.current?.focus()}>Skip to main content</button>
-    {mobile && <div className="scrim" aria-hidden="true" onClick={() => setMobile(false)} />}
-    <aside ref={navigationRef} id="workspace-navigation" role={mobile ? 'dialog' : undefined} aria-modal={mobile || undefined}
-      aria-label={mobile ? 'Navigation menu' : undefined} className={'sidebar ' + (mobile ? 'is-open' : '')}>
-      <div className="sidebar-head"><Brand /><button className="icon-button mobile-only" onClick={() => setMobile(false)} aria-label="Close navigation"><X size={20} /></button></div>
-      <div className="workspace"><span className="workspace-mark"><Cpu size={17} /></span><div><strong title={user.organization}>{user.organization}</strong><small>Compute workspace</small></div></div>
-      <WorkspaceSwitcher user={user} />
-      <nav aria-label="Primary">
-        {links.map(({ path, title, icon: Icon }) => <div key={path} className={path === '/research' ? 'nav-section' : ''}>
-          {path === '/research' && <span className="nav-caption">Experiments</span>}
-          <a href={'#' + path} aria-current={current.path === path ? 'page' : undefined}><Icon size={18} /><span>{title}</span></a>
-        </div>)}
-      </nav>
-      <div className="sidebar-foot">
-        <div className="workspace-user"><div className="avatar">{user.username.slice(0, 2).toUpperCase()}</div>
-          <div><strong>{user.username}</strong><small>{user.role}</small></div></div>
-        {signOutError && <Notice>{signOutError}</Notice>}
-        <button className="button secondary sign-out" type="button" disabled={signingOut} onClick={signOut}>
-          <LogOut size={17} aria-hidden="true" />{signingOut ? 'Signing out…' : 'Sign out'}
-        </button>
-      </div>
+  return <TooltipProvider><div className="min-h-screen">
+    <button type="button" className="skip-link" onClick={() => mainRef.current?.focus()}>Skip to main content</button>
+    <aside id="workspace-navigation" className="fixed inset-y-0 left-0 z-20 hidden w-[248px] flex-col border-r border-border bg-sidebar px-3.5 pb-3 pt-5 lg:flex">
+      <SidebarBody user={user} links={links} current={current.path} onSearch={() => setPalette(true)} />
+      {signOutError && <Notice>{signOutError}</Notice>}
+      <div className="mt-3 rounded-xl border border-border bg-[linear-gradient(135deg,var(--primary-soft),transparent)] p-3 text-[12px] text-text-2">
+        <strong className="mb-0.5 flex items-center gap-1.5 text-[12.5px] text-text"><Sparkles size={13} className="text-primary" />Campus research</strong>
+        Compile a policy, audit an agent, or replay the study from the Campus pages.</div>
     </aside>
-    <div className="workspace-body" inert={mobile}>
-      <header className="topbar"><div><button ref={navigationButtonRef} className="icon-button mobile-only" aria-label="Open navigation"
-        aria-haspopup="dialog" aria-expanded={mobile} aria-controls="workspace-navigation" onClick={() => { returnToNavigation.current = true; setMobile(true); }}><Menu size={21} /></button><span>Workspace</span><span className="slash">/</span><strong>{current.title}</strong></div>
-        <div className="topbar-right">{user.role !== 'consumer' && <span className="connection"><i className={online ? 'connected' : ''} />{online ? 'GPU connected' : 'GPU offline'}</span>}
-          <span className="db-label">{data?.config.database ?? 'Connecting'}</span></div></header>
-      <main className="main" id="main-content" tabIndex={-1} ref={mainRef}>{error && <Notice>{error}</Notice>}{screen ?? (!error && <Loading />)}</main>
+    <Sheet open={mobile} onOpenChange={setMobile} title="Navigation menu">
+      <SidebarBody user={user} links={links} current={current.path} onSearch={() => { setMobile(false); setPalette(true); }} />
+    </Sheet>
+    <CommandPalette open={palette} onOpenChange={setPalette} theme={theme} onTheme={flipTheme} onSignOut={() => void signOut()}
+      links={links.map(({ path, title, icon, group }) => ({ path, title, icon, group }))} />
+    <div className="min-w-0 lg:ml-[248px]">
+      <header className="sticky top-0 z-10 flex h-14 items-center justify-between gap-3 border-b border-border bg-[color-mix(in_srgb,var(--background)_80%,transparent)] px-4 backdrop-blur-xl sm:px-7">
+        <div className="flex min-w-0 items-center gap-2.5 text-[13px] text-muted">
+          <Button variant="ghost" size="icon" className="lg:hidden" aria-label="Open navigation" aria-haspopup="dialog" aria-expanded={mobile} onClick={() => setMobile(true)}><Menu size={19} /></Button>
+          <span className="hidden sm:inline">{current.group}</span><span className="hidden text-border-strong sm:inline">/</span><strong className="truncate font-semibold text-text">{current.title}</strong>
+        </div>
+        <div className="flex items-center gap-2 sm:gap-3">
+          <Tooltip label="Search pages and actions (Ctrl K)" side="bottom"><Button variant="ghost" size="icon" aria-label="Open command palette" onClick={() => setPalette(true)}><Search size={17} /></Button></Tooltip>
+          {user.role !== 'consumer' && <span className="hidden items-center gap-1.5 whitespace-nowrap text-xs text-muted md:flex"><i className={cn('inline-block h-2 w-2 rounded-full bg-muted', online && 'bg-success shadow-[0_0_10px_var(--success)]')} />{online ? 'GPU connected' : 'GPU offline'}</span>}
+          <span className="hidden rounded-md border border-border px-2 py-0.5 font-mono text-[11px] text-muted xl:inline">{data?.config.database ?? 'connecting'}</span>
+          <Suspense fallback={null}><CreditChip /></Suspense>
+          <Tooltip label={theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'} side="bottom"><Button variant="ghost" size="icon" onClick={flipTheme} aria-label={theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'}>{theme === 'dark' ? <Sun size={17} /> : <Moon size={17} />}</Button></Tooltip>
+          <UserMenu user={user} theme={theme} onTheme={flipTheme} signOut={() => void signOut()} signingOut={signingOut} />
+        </div>
+      </header>
+      <main className="main animate-fade-in" id="main-content" tabIndex={-1} ref={mainRef} key={visibleRoute}>{error && <Notice>{error}</Notice>}<Suspense fallback={<PageSkeleton />}>{screen ?? (!error && <PageSkeleton />)}</Suspense></main>
     </div>
-  </div>;
+    <Toaster theme={theme} position="bottom-right" richColors closeButton toastOptions={{ className: 'font-sans' }} />
+  </div></TooltipProvider>;
 }
 
 async function endSession() {

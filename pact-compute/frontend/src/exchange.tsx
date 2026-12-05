@@ -1,11 +1,17 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState, type FormEvent } from 'react';
 import { ArrowRight, CheckCircle2, Cpu, Download, GitBranch, Radio, RefreshCw } from 'lucide-react';
 import { api, apiPage, date, Empty, go, label, LinkButton, LoadMore, Loading, message, money, Notice, num, Page, Panel, post, RetryNotice, Status,
   workloadOptions, type Candidate, type Policy, type Runner, type User, type WorkloadTemplate } from './shared';
 import { encodeImage } from './operations';
 import { pagePath, walkPages } from './paging';
 import { bookingGuidance, offerBadges, SORTS, sortOffers, type SortKey } from './offers';
-import { GridComparison, QuoteInspector, RuntimeEvidence, type GridReplay, type QuoteEvidence, type RuntimePlan } from './market-evidence';
+import type { GridReplay, QuoteEvidence, RuntimePlan } from './market-evidence';
+
+// Chart-heavy evidence panels load with their first use, keeping recharts out of the first page.
+const evidence = () => import('./market-evidence');
+const QuoteInspector = lazy(() => evidence().then(m => ({ default: m.QuoteInspector })));
+const RuntimeEvidence = lazy(() => evidence().then(m => ({ default: m.RuntimeEvidence })));
+const GridComparison = lazy(() => evidence().then(m => ({ default: m.GridComparison })));
 
 type Offer = { id: string; title: string; device: string; producer: string; vram_mib: number; zone: string | null; starts_at: number;
   ends_at: number; rate_cents: number; status: string; available: boolean; available_at: number | null; fresh_at: number; own: boolean };
@@ -233,7 +239,7 @@ export function Exchange({ user, runners, policies }: { user: User; runners: Run
             <button className="button primary" onClick={confirm} disabled={!expires || !!busy}><CheckCircle2 size={16} />{busy === 'confirm' ? 'Reserving…' : 'Confirm reservation'}</button>
           </> : <><Notice type="info">The selected capacity cannot meet these terms.</Notice><ul className="reason-list">
             {quote.candidates.flatMap(item => item.reasons).map((reason, index) => <li key={index}>{reason.message}</li>)}</ul></>}
-          {quote.evidence && <QuoteInspector key={quote.id ?? quote.policy_id} evidence={quote.evidence} policyId={quote.policy_id} />}
+          {quote.evidence && <Suspense fallback={<Loading label="Loading quote evidence" />}><QuoteInspector key={quote.id ?? quote.policy_id} evidence={quote.evidence} policyId={quote.policy_id} /></Suspense>}
         </div>}
       </Panel>}
     </div>
@@ -310,12 +316,12 @@ export function BookingDetail({ id }: { id: string }) {
       </Panel>
       {data.runtime_plan && <Panel title="Estimate versus actual" subtitle="The quote pins its runtime estimate before execution.">
         {data.policy_id && <a className="text-link" href={'#/agreements/' + data.policy_id}>{data.policy_title}</a>}
-        <RuntimeEvidence plan={data.runtime_plan} actual={data.duration_s} />
+        <Suspense fallback={<Loading label="Loading runtime evidence" />}><RuntimeEvidence plan={data.runtime_plan} actual={data.duration_s} /></Suspense>
         <small>{data.estimated_carbon_g == null ? 'Live carbon estimate unavailable for this runner.' :
           'Dispatch carbon estimate: ' + num(data.estimated_carbon_g, 4) + ' g CO₂.'}</small>
       </Panel>}
       {data.grid_replay && <Panel title="Scheduling evidence" subtitle="The historical comparison captured with this quote.">
-        <GridComparison replay={data.grid_replay} />
+        <Suspense fallback={<Loading label="Loading grid replay" />}><GridComparison replay={data.grid_replay} /></Suspense>
       </Panel>}
     </div>
   </Page>;

@@ -28,8 +28,8 @@ type Study = {
     paired_carbon_vs_policy: Record<string, { interval95: [number, number] | null }> }>;
 };
 
-const series = ['#87adf4', '#9ee8b7'];
-const tooltip = { background: '#17211a', border: '1px solid #385344', color: '#e8f0eb' };
+const series = ['var(--accent)', 'var(--primary)'];
+const tooltip = { background: 'var(--panel-2)', border: '1px solid var(--border-strong)', color: 'var(--text)' };
 
 function Comparison({ title, rows, format }: {
   title: string; rows: { name: string; value: number | null | undefined }[]; format: (value: number) => string;
@@ -88,9 +88,9 @@ function PricingEvidence({ evidence, study }: { evidence: QuoteEvidence; study: 
     {scenario && <>
       <div className="chart market-chart" role="img" aria-label="Rival price over time with a controlled undercut and with no undercut">
         <ResponsiveContainer width="100%" height="100%"><LineChart data={scenario.intervention.trajectory}>
-          <CartesianGrid vertical={false} stroke="#29382e" /><XAxis dataKey="round" stroke="#b7c7be" />
-          <YAxis width={48} stroke="#b7c7be" /><Tooltip contentStyle={tooltip} /><Legend />
-          {scenario.intervention.rounds.map(round => <ReferenceLine key={round} x={round} stroke="#a0b8a7" strokeDasharray="4 4" />)}
+          <CartesianGrid vertical={false} stroke="var(--border-strong)" /><XAxis dataKey="round" stroke="var(--muted)" />
+          <YAxis width={48} stroke="var(--muted)" /><Tooltip contentStyle={tooltip} /><Legend />
+          {scenario.intervention.rounds.map(round => <ReferenceLine key={round} x={round} stroke="var(--muted)" strokeDasharray="4 4" />)}
           <Line dataKey="sham" name="No undercut" stroke={series[0]} dot={false} isAnimationActive={false} />
           <Line dataKey="cut" name="Controlled undercut" stroke={series[1]} dot={false} isAnimationActive={false} />
         </LineChart></ResponsiveContainer>

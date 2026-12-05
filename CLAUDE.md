@@ -1,6 +1,6 @@
 # CLAUDE.md — PACT-Compute
 
-Current review assignment (13 November 2026): remain on `sasha-work`, do not push/merge or change production. Current RC assessment, commands, commit plan and external blockers are in reports/release-candidate/RELEASE_ASSESSMENT.md and PROGRESS.md. The prior milestone is retained in reports/final-validation; older totals below are historical. No commit has been made. Use fresh isolated databases and preserve private env files. Do not regenerate old evidence against changed source.
+Current review assignment (13 November 2026): remain on `sasha-work`, do not push/merge or change production. Current RC assessment, commands, commit plan and external blockers are in reports/release-candidate/RELEASE_ASSESSMENT.md and PROGRESS.md. The prior milestone is retained in reports/final-validation; older totals below are historical. Status 5 December 2026: the RC work has since been committed (commits `046dfdb`, `05906fc`); this checkout is on `main` (remotes `origin` = afkscoped fork, `upstream` = nit-hesh-b-s), there is no local `sasha-work` branch. Re-verified that day: 265 backend passed / 6 skipped, frontend build + 33 tests pass. Use fresh isolated databases and preserve private env files. Do not regenerate old evidence against changed source.
 
 Private GPU exchange: React+TS frontend, FastAPI backend, SQLAlchemy/Alembic (PostgreSQL or SQLite), research worker, native GPU runner, research experiments.
 
@@ -16,13 +16,13 @@ Private GPU exchange: React+TS frontend, FastAPI backend, SQLAlchemy/Alembic (Po
 python -m venv .venv; & .\.venv\Scripts\python.exe -m pip install -r requirements-dev.txt
 # Tests (SQLite; always override DB url in the command, never in .env)
 $env:PYTEST_DISABLE_PLUGIN_AUTOLOAD='1'; $env:PACT_DATABASE_URL='sqlite:///C:/Users/<you>/pact_test.db'  # any writable path outside the repo; C:/Temp may not exist
-& .\.venv\Scripts\python.exe -m pytest -q
+& .\.venv\Scripts\python.exe -m pytest -q   # if the sandbox blocks %TEMP%\pytest-of-*, add --basetemp=<writable dir>
 # Frontend
 cd frontend; npm.cmd ci; npm.cmd run build   # tsc --noEmit + esbuild -> frontend/dist
 # Run API on loopback
 $env:PYTHONPATH='backend'; & .\.venv\Scripts\python.exe -m uvicorn pact.api:app --host 127.0.0.1 --port 8765   # GET /api/health
 ```
-Verified on a fresh clone with no `.env`: 235 backend tests pass, `npm.cmd ci`, `npm.cmd run build` and `npm.cmd test` (33 node tests) pass, and the API serves `/api/health` and the console on SQLite. Clone to a SHORT path (e.g. `C:/Users/<you>/pf`): under a very deep path pip silently drops files (`moto/utilities`), and `test_artifact_stores_local_s3_and_integrity` fails with `No module named 'moto.utilities'`.
+Verified on a fresh clone with no `.env` (12 Nov; current count is 265 passed, 6 skipped): 235 backend tests pass, `npm.cmd ci`, `npm.cmd run build` and `npm.cmd test` (33 node tests) pass, and the API serves `/api/health` and the console on SQLite. Clone to a SHORT path (e.g. `C:/Users/<you>/pf`): under a very deep path pip silently drops files (`moto/utilities`), and `test_artifact_stores_local_s3_and_integrity` fails with `No module named 'moto.utilities'`.
 Full launcher: `.\scripts\start.ps1 [-NoGpu] [-SkipImport]`, stop with `.\scripts\stop.ps1`.
 
 ## Conventions

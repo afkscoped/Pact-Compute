@@ -1,10 +1,13 @@
-import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { build } from 'esbuild-wasm';
 
+await rm('dist', { recursive: true, force: true });
 await mkdir('dist/assets', { recursive: true });
 const result = await build({
   entryPoints: { console: 'src/main.tsx' },
   bundle: true,
+  splitting: true,
+  chunkNames: 'chunks/[name]-[hash]',
   outdir: 'dist/assets',
   entryNames: '[name]-[hash]',
   metafile: true,
@@ -14,6 +17,8 @@ const result = await build({
   format: 'esm',
   target: 'es2022',
   define: { 'process.env.NODE_ENV': '"production"' },
+  loader: { '.woff2': 'file', '.woff': 'file' },
+  assetNames: 'fonts/[name]-[hash]',
   logLevel: 'info',
 });
 const entry = Object.entries(result.metafile.outputs).find(([, details]) => details.entryPoint === 'src/main.tsx');

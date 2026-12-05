@@ -13,7 +13,7 @@ from pydantic import BaseModel, Field, StringConstraints
 from sqlalchemy import desc, select
 from sqlalchemy.exc import IntegrityError
 
-from . import datasets, live, market, outbox, pagination, ratelimit, storage
+from . import credits, datasets, live, market, outbox, pagination, ratelimit, storage
 from .resilience import retry_db
 from .access import User, entity, require
 from .audit import compliance
@@ -27,6 +27,8 @@ from .incidents import router as incidents_router
 from .market_api import router as market_router
 from .explain import router as explain_router
 from .membership import router as membership_router
+from .campus_api import router as campus_router
+from .credits_api import router as credits_router
 
 
 @asynccontextmanager
@@ -485,6 +487,7 @@ def cancel(job_id: str, member: User):
             if job.status == 'cancelled':
                 record(db, job.org_id, 'job', job.id, 'ReservationCancelled')
                 record(db, job.org_id, 'job', job.id, 'CapacityReleased', runner_id=job.runner_id)
+                credits.settle(db, job)
         return job_view(job)
 
 
@@ -672,6 +675,8 @@ app.include_router(market_router)
 app.include_router(explain_router)
 app.include_router(membership_router)
 app.include_router(incidents_router)
+app.include_router(campus_router)
+app.include_router(credits_router)
 
 if (FRONTEND / 'assets').is_dir():
     app.mount('/assets', StaticFiles(directory=FRONTEND / 'assets'), name='web-assets')
