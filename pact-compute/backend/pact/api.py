@@ -27,6 +27,7 @@ from .incidents import router as incidents_router
 from .market_api import router as market_router
 from .explain import router as explain_router
 from .membership import router as membership_router
+from .campus_api import router as campus_router
 
 
 @asynccontextmanager
@@ -672,6 +673,7 @@ app.include_router(market_router)
 app.include_router(explain_router)
 app.include_router(membership_router)
 app.include_router(incidents_router)
+app.include_router(campus_router)
 
 if (FRONTEND / 'assets').is_dir():
     app.mount('/assets', StaticFiles(directory=FRONTEND / 'assets'), name='web-assets')
