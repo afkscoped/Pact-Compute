@@ -1,5 +1,16 @@
 # HANDOFF.md (live status — keep current)
 
+## PACT-Campus — 5 December 2026 (branch `campus-automata`, local commits only, nothing pushed)
+
+The project was adapted into PACT-Campus: a campus GPU credit market (numbers only, no money) whose contribution is formal governance. Plan: the Claude doc "PACT-Compute: College GPU Marketplace Plan". Code: `pact-compute/backend/pact/campus/` and `campus_api.py`; console pages under *Campus research*.
+- Rules: plain-English clause → pattern slots with evidence spans → LTLf formula → monitor automaton (`spec.py`, `compiler.py`); corpus with held-out phrasing families plus an LLM-paraphrased test set (`corpus.py`).
+- Agents: credit market with competitive, premium, follower, lagged follower, scarcity, scripted reward-punishment, tabular Q-learning and Groq LLM owners (`market.py`); benchmarks calibrated by best-response search (`market.calibrate`).
+- Audit: AALpy L* (active, via simulator replay), RPNI and IOAlergia (passive); counterfactual punishment probes; product-based conformance with counterexample replay; runtime enforcement and rule-repair search, including re-trained Q-learners (`automata.py`, `conformance.py`, `study.py`).
+- Inventory: sourced GPU catalogue and IIT facility data with provenance levels; Monte Carlo estimate of labs, research workstations and student laptops (`inventory.py`, `data/`).
+- Run: `python -m pact.campus.run_study` (Groq free tier: 1000 requests/day, 8000 tokens/min; replies cached in `.local/campus-llm-cache`, use `--offline` to replay), then `python -m pact.campus.report` to write `reports/campus/PACT_CAMPUS_RESULTS.md`.
+- Tests: `tests/test_campus.py` (11) plus campus routes in the authorization matrix; full suite 297 passed, 6 skipped; frontend 33 passed, build clean.
+- Not done: Docker sandbox for real student code, college sign-in (user deferred), credit ledger tables (market already prices in credits).
+
 ## Status check — 5 December 2026
 
 The RC patch described below has since been committed (`046dfdb`, `05906fc`); this checkout is on `main`, clean, with no local `sasha-work` branch. Re-run on this PC: backend **265 passed, 6 skipped** (isolated SQLite; pass `--basetemp` if the system temp folder is not writable), frontend type check + build pass, **33** frontend tests pass. No code changes were needed. Known small items: httpx test-client deprecation warning from Starlette, single 951 KB frontend bundle, hosted Render copy still free-tier (sleeps, ephemeral disk). Next-step plan for a college GPU marketplace is drafted separately and awaiting approval; nothing from it is implemented.

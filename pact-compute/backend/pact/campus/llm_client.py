@@ -70,7 +70,7 @@ def chat_json(purpose, system, user, temperature=0.0, max_tokens=2000, reasoning
                                  {'role': 'user', 'content': user}]}
             if reasoning and 'gpt-oss' in model:
                 body['reasoning_effort'] = reasoning
-            response = httpx.post(URL, headers={'Authorization': 'Bearer ' + key}, timeout=httpx.Timeout(60, connect=8), json=body)
+            response = httpx.post(URL, headers={'Authorization': 'Bearer ' + key}, timeout=httpx.Timeout(45, connect=8, read=45), json=body)
         except httpx.HTTPError:
             stats['failures'] += 1
             time.sleep(3 * (attempt + 1))
@@ -81,7 +81,7 @@ def chat_json(purpose, system, user, temperature=0.0, max_tokens=2000, reasoning
                 pause = float(response.headers.get('retry-after', '20'))
             except ValueError:
                 pause = 20.0
-            time.sleep(min(90.0, max(5.0, pause)))
+            time.sleep(min(65.0, max(5.0, pause)))
             continue
         if response.status_code >= 400:
             stats['failures'] += 1

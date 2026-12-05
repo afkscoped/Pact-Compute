@@ -84,6 +84,7 @@ def match(gold, predicted, source):
 def score_document(doc, method, traces):
     gold = corpus.gold_clauses(doc)
     predicted, issues, status = compile_policy(doc['source'], method)
+    print(f'rq1 {method} {doc["id"]} {status}', flush=True)
     g, p = Counter(c.key() for c in gold), Counter(c.key() for c in predicted)
     gp, pp = Counter(c.pattern for c in gold), Counter(c.pattern for c in predicted)
     pairs, extra = match(gold, predicted, doc['source'])
