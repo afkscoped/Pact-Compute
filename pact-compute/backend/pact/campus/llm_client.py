@@ -61,7 +61,7 @@ def chat_json(purpose, system, user, temperature=0.0, max_tokens=2000, reasoning
         return json.loads(path.read_text(encoding='utf-8'))['reply'], 'cache'
     if not key or os.getenv('PACT_CAMPUS_OFFLINE') == '1':
         return None, 'offline'
-    for attempt in range(4):
+    for attempt in range(8):
         with _lock:
             wait = MIN_INTERVAL - (time.monotonic() - _last[0])
             if wait > 0:
