@@ -106,9 +106,11 @@ def test_enforcer_clamps_prices_and_blocks_fast_changes():
 @pytest.fixture(scope='module')
 def client():
     from pact.api import app
+    from pact.db import engine
     with TestClient(app) as test:
         assert test.post('/api/v1/session', json={'username': 'admin', 'password': os.environ['PACT_ADMIN_PASSWORD']}).status_code == 200
         yield test
+    engine.dispose()
 
 
 def test_campus_api_requires_sign_in():
