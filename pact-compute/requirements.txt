@@ -9,3 +9,4 @@ Pillow>=11,<14
 pyarrow>=19,<27
 ortools>=9.14,<10
 python-dotenv>=1,<2
+aalpy>=1.6,<2

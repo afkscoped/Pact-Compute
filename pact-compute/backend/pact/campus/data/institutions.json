@@ -1,0 +1,405 @@
+{
+  "version": "campus-institutions-1",
+  "retrieved": "2026-12-05",
+  "provenance_levels": {
+    "observed": "Stated on an official or national-mission page (URL given).",
+    "derived": "Computed from observed numbers with the stated formula.",
+    "estimated": "No source found; value or range chosen by the authors and sampled in the Monte Carlo model."
+  },
+  "laptop_gpu_mix": {
+    "note": "Relative weights for NVIDIA laptop GPUs owned by students, taken from Steam Hardware Survey shares as reported by press coverage. Steam over-represents gamers, so only the relative mix is used, not the ownership rate.",
+    "weights": [
+      {
+        "gpu": "rtx-4060-laptop",
+        "share_pct": 3.6,
+        "level": "observed",
+        "source": "Steam survey Oct 2026 via https://news.instant-gaming.com/en/articles/22822-the-rtx-3060-is-once-again-the-most-widely-used-gpu-among-steam-gamers-in-october-2026"
+      },
+      {
+        "gpu": "rtx-3060-laptop",
+        "share_pct": 1.95,
+        "level": "observed",
+        "source": "Steam survey Jul 2026 via https://www.tweaktown.com/news/111414/latest-steam-data-shows-geforce-rtx-50-series-growth-ahead-of-the-rtx-3060-12gbs-return/index.html"
+      },
+      {
+        "gpu": "rtx-4050-laptop",
+        "share_pct": 1.74,
+        "level": "observed",
+        "source": "Steam survey Jul 2026 via https://www.tweaktown.com/news/111414/latest-steam-data-shows-geforce-rtx-50-series-growth-ahead-of-the-rtx-3060-12gbs-return/index.html"
+      },
+      {
+        "gpu": "rtx-3050-laptop",
+        "share_pct": 1.5,
+        "level": "estimated",
+        "source": "No laptop-specific figure found; set below the 4050 Laptop"
+      },
+      {
+        "gpu": "rtx-4070-laptop",
+        "share_pct": 1.0,
+        "level": "estimated",
+        "source": "No figure found in the searched coverage"
+      },
+      {
+        "gpu": "gtx-1650",
+        "share_pct": 1.5,
+        "level": "estimated",
+        "source": "Older budget laptops; no 2026 figure found"
+      }
+    ]
+  },
+  "priors": {
+    "note": "Beta(mean, concentration) or uniform ranges used when an institution gives no figure. All estimated.",
+    "laptop_ownership": {
+      "mean": 0.92,
+      "k": 40
+    },
+    "nvidia_dgpu_share": {
+      "mean": 0.32,
+      "k": 20
+    },
+    "laptop_opt_in": {
+      "mean": 0.12,
+      "k": 15
+    },
+    "lab_seats_per_ug_intake": {
+      "low": 0.25,
+      "high": 0.45
+    },
+    "lab_dgpu_share": {
+      "mean": 0.3,
+      "k": 12
+    },
+    "compute_phd_share": {
+      "mean": 0.35,
+      "k": 20
+    },
+    "gpus_per_compute_phd": {
+      "low": 0.2,
+      "high": 0.5
+    },
+    "hpc_market_share": {
+      "mean": 0.15,
+      "k": 20
+    },
+    "lab_mix": [
+      {
+        "gpu": "rtx-3060",
+        "weight": 0.4
+      },
+      {
+        "gpu": "rtx-4060",
+        "weight": 0.3
+      },
+      {
+        "gpu": "gtx-1650",
+        "weight": 0.15
+      },
+      {
+        "gpu": "rtx-a4000",
+        "weight": 0.15
+      }
+    ],
+    "research_mix": [
+      {
+        "gpu": "rtx-3090",
+        "weight": 0.3
+      },
+      {
+        "gpu": "rtx-4090",
+        "weight": 0.35
+      },
+      {
+        "gpu": "rtx-a6000",
+        "weight": 0.2
+      },
+      {
+        "gpu": "rtx-a4000",
+        "weight": 0.15
+      }
+    ],
+    "research_opt_in": {
+      "mean": 0.25,
+      "k": 16
+    }
+  },
+  "institutions": [
+    {
+      "id": "iit-bombay",
+      "name": "IIT Bombay",
+      "students": {
+        "ug": {
+          "value": 5044,
+          "level": "derived",
+          "formula": "4 x 1161 (4-year UG intake row) + 5 x 80 (5-year UG intake row), NIRF 2025 Overall report as quoted in search results",
+          "source": "https://www.nirfindia.org/nirfpdfcdn/2025/pdf/Overall/IR-O-U-0306.pdf"
+        },
+        "ug_intake": {
+          "value": 1241,
+          "level": "derived",
+          "formula": "1161 + 80"
+        },
+        "pg": {
+          "value": 3116,
+          "level": "derived",
+          "formula": "2 x 1558 (2-year PG intake row), NIRF 2025",
+          "source": "https://www.nirfindia.org/nirfpdfcdn/2025/pdf/Overall/IR-O-U-0306.pdf"
+        },
+        "phd": {
+          "low": 3000,
+          "high": 4000,
+          "level": "estimated",
+          "formula": "NIRF PhD table could not be fetched (HTTP 403); range chosen to bracket public statements"
+        }
+      },
+      "hpc": [
+        {
+          "system": "PARAM Rudra",
+          "gpu": "a100-40-pcie",
+          "count": 60,
+          "level": "observed",
+          "detail": "30 GPU nodes, 2 x A100 PCIe each; memory size not stated, 40GB assumed",
+          "source": "https://nsmindia.in/infrastructure/nsm-systems/param-rudra-iit-bombay/"
+        }
+      ]
+    },
+    {
+      "id": "iit-delhi",
+      "name": "IIT Delhi",
+      "students": {
+        "ug": {
+          "low": 4500,
+          "high": 5500,
+          "level": "estimated"
+        },
+        "ug_intake": {
+          "low": 1100,
+          "high": 1350,
+          "level": "estimated"
+        },
+        "pg": {
+          "low": 2500,
+          "high": 3500,
+          "level": "estimated"
+        },
+        "phd": {
+          "low": 2800,
+          "high": 3800,
+          "level": "estimated"
+        }
+      },
+      "hpc": [
+        {
+          "system": "PADUM (Icelake)",
+          "gpu": "a100-40-pcie",
+          "count": 32,
+          "level": "observed",
+          "detail": "16 GPU nodes x 2 A100",
+          "source": "https://supercomputing.iitd.ac.in/?main (via search snippet; page renders with JavaScript)"
+        },
+        {
+          "system": "PADUM (Skylake)",
+          "gpu": "v100-32",
+          "count": 63,
+          "level": "derived",
+          "detail": "17 nodes x 1 + 23 nodes x 2 V100; memory size assumed",
+          "source": "https://supercomputing.iitd.ac.in/?main"
+        },
+        {
+          "system": "PADUM (Haswell)",
+          "gpu": "tesla-k40",
+          "count": 322,
+          "level": "derived",
+          "detail": "161 nodes x 2 K40; too old for current PyTorch, excluded from the market",
+          "source": "https://supercomputing.iitd.ac.in/?main"
+        }
+      ]
+    },
+    {
+      "id": "iit-kanpur",
+      "name": "IIT Kanpur",
+      "students": {
+        "ug": {
+          "low": 3800,
+          "high": 4800,
+          "level": "estimated"
+        },
+        "ug_intake": {
+          "low": 950,
+          "high": 1200,
+          "level": "estimated"
+        },
+        "pg": {
+          "low": 1800,
+          "high": 2600,
+          "level": "estimated"
+        },
+        "phd": {
+          "low": 2000,
+          "high": 2800,
+          "level": "estimated"
+        }
+      },
+      "hpc": [
+        {
+          "system": "PARAM Sanganak",
+          "gpu": "v100-16",
+          "count": 40,
+          "level": "observed",
+          "detail": "20 GPU nodes x 2 V100 16GB HBM2; regular rate Rs 0.50 per GPU card-hour",
+          "source": "https://iitk.ac.in/hpc/paramsanganak"
+        }
+      ]
+    },
+    {
+      "id": "iit-madras",
+      "name": "IIT Madras",
+      "students": {
+        "ug": {
+          "low": 4500,
+          "high": 5500,
+          "level": "estimated"
+        },
+        "ug_intake": {
+          "low": 1100,
+          "high": 1400,
+          "level": "estimated"
+        },
+        "pg": {
+          "low": 2800,
+          "high": 3800,
+          "level": "estimated"
+        },
+        "phd": {
+          "low": 3000,
+          "high": 4000,
+          "level": "estimated"
+        }
+      },
+      "hpc": [
+        {
+          "system": "Aqua",
+          "gpu": "v100-32",
+          "count": 30,
+          "level": "derived",
+          "detail": "15 GPU nodes (official page) x 2 V100 32GB (2024 arXiv paper 2402.17337)",
+          "source": "https://cc.iitm.ac.in/hpce/aqua.html"
+        },
+        {
+          "system": "PARAM Shakti (NSM)",
+          "gpu": "a100-40-pcie",
+          "count": 60,
+          "level": "estimated",
+          "detail": "30 GPU nodes with A100 (official); 2 per node assumed",
+          "source": "https://cc.iitm.ac.in/hpce/paramshakti.html"
+        }
+      ]
+    },
+    {
+      "id": "iit-kharagpur",
+      "name": "IIT Kharagpur",
+      "students": {
+        "ug": {
+          "low": 6500,
+          "high": 8000,
+          "level": "estimated"
+        },
+        "ug_intake": {
+          "low": 1600,
+          "high": 2000,
+          "level": "estimated"
+        },
+        "pg": {
+          "low": 2800,
+          "high": 3800,
+          "level": "estimated"
+        },
+        "phd": {
+          "low": 3000,
+          "high": 4000,
+          "level": "estimated"
+        }
+      },
+      "hpc": [
+        {
+          "system": "DGX AI Cluster",
+          "gpu": "h100-sxm",
+          "count": 40,
+          "level": "observed",
+          "detail": "5 x DGX H100, 8 GPUs each; page noted a temporary suspension",
+          "source": "https://hpc.iitkgp.ac.in/dgx-ai-cluster"
+        }
+      ]
+    },
+    {
+      "id": "iit-goa",
+      "name": "IIT Goa",
+      "students": {
+        "ug": {
+          "low": 700,
+          "high": 1000,
+          "level": "estimated"
+        },
+        "ug_intake": {
+          "low": 180,
+          "high": 260,
+          "level": "estimated"
+        },
+        "pg": {
+          "low": 100,
+          "high": 250,
+          "level": "estimated"
+        },
+        "phd": {
+          "low": 150,
+          "high": 300,
+          "level": "estimated"
+        }
+      },
+      "hpc": [
+        {
+          "system": "PARAM Vidya",
+          "gpu": "a100-40-pcie",
+          "count": 2,
+          "level": "observed",
+          "detail": "2 GPU nodes, A100 40GB PCIe; one card per node assumed",
+          "source": "https://iitgoa.ac.in/paramvidya/"
+        }
+      ]
+    },
+    {
+      "id": "tier2-engineering",
+      "name": "Typical tier-2 engineering college",
+      "students": {
+        "ug": {
+          "low": 3500,
+          "high": 5500,
+          "level": "estimated"
+        },
+        "ug_intake": {
+          "low": 900,
+          "high": 1400,
+          "level": "estimated"
+        },
+        "pg": {
+          "low": 200,
+          "high": 600,
+          "level": "estimated"
+        },
+        "phd": {
+          "low": 80,
+          "high": 250,
+          "level": "estimated"
+        }
+      },
+      "hpc": [
+        {
+          "system": "Department GPU server",
+          "gpu": "a100-40-pcie",
+          "count": 2,
+          "level": "estimated",
+          "detail": "One small server shared by research groups"
+        }
+      ]
+    }
+  ]
+}

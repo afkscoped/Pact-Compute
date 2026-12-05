@@ -1,5 +1,9 @@
 # HANDOFF.md (live status — keep current)
 
+## Status check — 5 December 2026
+
+The RC patch described below has since been committed (`046dfdb`, `05906fc`); this checkout is on `main`, clean, with no local `sasha-work` branch. Re-run on this PC: backend **265 passed, 6 skipped** (isolated SQLite; pass `--basetemp` if the system temp folder is not writable), frontend type check + build pass, **33** frontend tests pass. No code changes were needed. Known small items: httpx test-client deprecation warning from Starlette, single 951 KB frontend bundle, hosted Render copy still free-tier (sleeps, ephemeral disk). Next-step plan for a college GPU marketplace is drafted separately and awaiting approval; nothing from it is implemented.
+
 ## Current validation — 13 November 2026
 
 Start with the [RC release assessment](reports/release-candidate/RELEASE_ASSESSMENT.md), [RC progress](reports/release-candidate/PROGRESS.md) and [hosted staging procedure](reports/release-candidate/HOSTED_STAGING_VERIFICATION.md). The completed milestone remains in [FINAL_RELEASE_ASSESSMENT.md](reports/final-validation/FINAL_RELEASE_ASSESSMENT.md). These supersede historical totals and unfinished-work claims below. Work remains local on `sasha-work`: **do not push, merge or modify production** under this assignment. Existing private environment files were preserved.
