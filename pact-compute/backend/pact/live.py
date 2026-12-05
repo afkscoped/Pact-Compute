@@ -16,7 +16,7 @@ from PIL import Image, ImageDraw, ImageOps, UnidentifiedImageError
 from pydantic import BaseModel, Field, field_validator, model_validator
 from sqlalchemy import select
 
-from . import storage
+from . import credits, storage
 from .carbon import estimate, forecast_snapshot, power_bound
 from .db import Artifact, Attempt, Job, Organization, Policy, Runner, record, save_artifact, scoped, sha
 from .policy import deadline, exceeds, values
@@ -178,6 +178,7 @@ def expire_leases(db, runner_org, now):
         job.status = 'expired'
         record(db, job.org_id, 'job', job.id, 'ReservationExpired', reason='The job deadline elapsed before dispatch.')
         record(db, job.org_id, 'job', job.id, 'CapacityReleased', runner_id=job.runner_id)
+        credits.settle(db, job)
 
 
 def placement(db, org, spec: JobInput, policy: Policy, now, *, offer=None, runtime=None, carbon_replay=None):
@@ -495,6 +496,7 @@ def claim(db, runner):
             record(db, job.org_id, 'job', job.id, 'DispatchRecheckFailed', deadline_at=job.deadline_at,
                    carbon_unknown=carbon_g is None, carbon_rejected=invalid_carbon, deferral_expired=late)
             record(db, job.org_id, 'job', job.id, 'CapacityReleased', runner_id=job.runner_id)
+            credits.settle(db, job)
             continue
         attempt = Attempt(job_id=job.id, runner_id=runner.id, ordinal=1, fence=secrets.token_urlsafe(24),
                           status='dispatched', lease_until=now + LEASE_SECONDS)
@@ -577,6 +579,7 @@ def reconcile_attempt(db, member, job, note):
     attempt.result = {'message': 'Operator confirmed the original process stopped.', 'charged_cents': None}
     record(db, job.org_id, 'job', job.id, 'ExecutionReconciled', actor=member.id, attempt_id=attempt.id, note=note)
     record(db, job.org_id, 'job', job.id, 'CapacityReleased', runner_id=job.runner_id)
+    credits.settle(db, job)
     return attempt
 
 
@@ -625,4 +628,5 @@ def runner_update(db, runner, attempt_id, update):
     attempt.result = result
     record(db, job.org_id, 'job', job.id, 'JobFinished', attempt_id=attempt.id, status=final, **result)
     record(db, job.org_id, 'job', job.id, 'CapacityReleased', runner_id=job.runner_id)
+    credits.settle(db, job)
     return {'status': final}

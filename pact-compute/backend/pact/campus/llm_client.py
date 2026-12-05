@@ -22,9 +22,13 @@ _last = [0.0]
 stats = {'calls': 0, 'cache_hits': 0, 'failures': 0, 'rate_limited': 0}
 
 
-def _settings():
+def _settings(purpose=None):
     key = os.getenv('GROQ_API_KEY')
     model = os.getenv('GROQ_MODEL')
+    # Groq's free tier caps tokens per day per model, so the LLM pricing agents can use their own model.
+    agent = purpose is not None and purpose.startswith('campus-owner')
+    if agent and os.getenv('GROQ_AGENT_MODEL'):
+        model = os.getenv('GROQ_AGENT_MODEL')
     # An explicitly set (even empty) variable wins, so tests can disable the provider.
     if 'GROQ_API_KEY' not in os.environ:
         env = ROOT / '.env'
@@ -33,14 +37,14 @@ def _settings():
                 from dotenv import dotenv_values
                 values = dotenv_values(env)
                 key = values.get('GROQ_API_KEY')
-                model = model or values.get('GROQ_MODEL')
+                model = model or (agent and values.get('GROQ_AGENT_MODEL')) or values.get('GROQ_MODEL')
             except Exception:
                 key = None
     return key, model or 'openai/gpt-oss-20b'
 
 
-def model_name():
-    return _settings()[1]
+def model_name(purpose=None):
+    return _settings(purpose)[1]
 
 
 def available():
@@ -49,7 +53,7 @@ def available():
 
 def chat_json(purpose, system, user, temperature=0.0, max_tokens=2000, reasoning=None):
     """Return (parsed JSON or None, status)."""
-    key, model = _settings()
+    key, model = _settings(purpose)
     digest = hashlib.sha256(json.dumps([model, purpose, system, user, temperature], ensure_ascii=False).encode()).hexdigest()
     path = CACHE / purpose / f'{digest}.json'
     if path.exists():
@@ -70,6 +74,8 @@ def chat_json(purpose, system, user, temperature=0.0, max_tokens=2000, reasoning
                                  {'role': 'user', 'content': user}]}
             if reasoning and 'gpt-oss' in model:
                 body['reasoning_effort'] = reasoning
+            elif 'qwen' in model:
+                body['reasoning_effort'] = 'none'  # answer directly; thinking tokens would eat the daily budget
             response = httpx.post(URL, headers={'Authorization': 'Bearer ' + key}, timeout=httpx.Timeout(45, connect=8, read=45), json=body)
         except httpx.HTTPError:
             stats['failures'] += 1

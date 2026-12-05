@@ -7,7 +7,7 @@ from typing import Literal
 from pydantic import BaseModel, Field
 from sqlalchemy import or_, select
 
-from . import live, market_evidence, pagination
+from . import credits, live, market_evidence, pagination
 from .db import Attempt, CapacityOffer, Event, Job, MarketBooking, MarketQuote, Organization, Policy, Runner, record, scoped, sha
 from .protocol import observe, presence_verdict
 
@@ -213,6 +213,7 @@ def confirm(db, member, quote_id, data):
     accepted = {'quote_id': quote.id, 'policy_id': policy.id, 'rate_cents': locked['rate_cents'],
                 'offer_version': quote.offer_version, 'envelope_cents': locked['envelope_cents']}
     job = live.persist_job(db, member, spec, f'market-{quote.id}', payload, fingerprint, now, preview, accepted)
+    credits.hold_for_booking(db, member, job, locked['envelope_cents'])
     booking = MarketBooking(quote_id=quote.id, offer_id=offer.id, consumer_org_id=member.org_id,
                             producer_org_id=offer.org_id, job_id=job.id, accepted_at=now)
     db.add(booking)

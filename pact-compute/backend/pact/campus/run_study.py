@@ -17,13 +17,15 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument('--only', choices=['rq1', 'market', 'llm'])
     parser.add_argument('--offline', action='store_true', help='use cached LLM replies only')
+    parser.add_argument('--rq1-docs', type=int, default=40, help='held-out documents per RQ1 corpus (default 40)')
     args = parser.parse_args()
     if args.offline:
         os.environ['PACT_CAMPUS_OFFLINE'] = '1'
     from . import llm_client, study, study_spec
     started = time.time()
     if args.only in (None, 'rq1'):
-        rq1 = study_spec.run_rq1()
+        rq1 = study_spec.run_rq1(count=args.rq1_docs)
+        rq1['model'] = llm_client.model_name()
         print('RQ1 written to', study.write('rq1', rq1))
     if args.only in (None, 'market', 'llm'):
         path = study.OUT / 'campus-study.json'

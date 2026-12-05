@@ -14,7 +14,7 @@ Historical HANDOFF records Render Docker service `pact-compute-sasha` at `https:
 | --- | --- |
 | Frontend | Node 24 build stage; API serves bundled React/TypeScript files |
 | API + research worker | Python 3.12 image with pinned runtime/S3 dependencies. Entrypoint optionally migrates/imports, then `pact.service` supervises worker and uvicorn; unexpected child exit stops the service |
-| Database | PostgreSQL for hosting; SQLite for isolated local checks. Current schema head `0007` |
+| Database | PostgreSQL for hosting; SQLite for isolated local checks. Current schema head `0008` (credit wallets and ledger) |
 | GPU runner | Separate owner-controlled NVIDIA host with its own pinned GPU environment, scoped enrollment token and model digest; not part of the API image |
 | Artifacts | Local `$PACT_STATE_DIR/artifacts` or implemented S3-compatible backend. Hosting requires verified durable storage and matching backups |
 | Research/data state | Dataset snapshots and evaluation files under state directory; regenerable/importable separately from content-addressed artifacts |
@@ -35,6 +35,8 @@ Render free-service files are ephemeral and shell/one-off-job access is unavaila
 | `PACT_MODEL_WEIGHTS_SHA256` | Full approved model digest, shared with the staging runner |
 | `PORT` | Host-provided port honored by the service supervisor |
 | `GROQ_API_KEY` / configured provider variables | Optional authorized assistance; fallback works without live provider credentials |
+| `GROQ_MODEL`, `GROQ_AGENT_MODEL` | Optional Groq model names (compilation/assistance; campus LLM pricing agents) |
+| `PACT_WEEKLY_GRANT_CREDITS` | Weekly campus credit grant per student wallet (default 50) |
 
 Health at `/api/health` checks database access only. Verify worker activity, import/data availability, private storage, browser sessions and physical runner separately. PostgreSQL event ordering now serializes application writes: **drain every older writer before authorized rollout**, rather than mixing revisions in a normal rolling deploy.
 

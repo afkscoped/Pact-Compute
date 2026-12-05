@@ -1,5 +1,6 @@
 import { Fragment, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Background, Controls, MarkerType, ReactFlow, type Edge, type Node } from '@xyflow/react';
+import dagre from '@dagrejs/dagre';
 import { Bar, BarChart, CartesianGrid, Legend, Line, LineChart, ReferenceArea, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { ArrowRight, Binary, Cpu, FlaskConical, Gauge, Leaf, Play, ScanSearch, ShieldAlert, Sparkles, Users, Wand2 } from 'lucide-react';
 import { api, Empty, Loading, message, Notice, num, Page, Panel, post } from './shared';
@@ -169,6 +170,17 @@ function Highlighted({ source, clauses }: { source: string; clauses: CompiledCla
   return <div className="source-text" style={{ whiteSpace: 'pre-wrap' }}>{parts}</div>;
 }
 
+/** Layered (Sugiyama) layout from dagre so automata read left to right instead of overlapping. */
+function layout(nodes: Node[], edges: Edge[], width: number, height = 44, direction: 'LR' | 'TB' = 'LR') {
+  const graph = new dagre.graphlib.Graph({ multigraph: true });
+  graph.setGraph({ rankdir: direction, nodesep: direction === 'TB' ? 60 : 46, ranksep: direction === 'TB' ? 70 : 92, marginx: 12, marginy: 12 });
+  graph.setDefaultEdgeLabel(() => ({}));
+  nodes.forEach(node => graph.setNode(node.id, { width, height }));
+  edges.forEach(edge => graph.setEdge(edge.source, edge.target, { label: edge.label, width: 60, height: 18 }, edge.id));
+  dagre.layout(graph);
+  return nodes.map(node => { const at = graph.node(node.id); return { ...node, position: { x: at.x - width / 2, y: at.y - height / 2 } }; });
+}
+
 function MonitorGraph({ view }: { view: MonitorView }) {
   const radius = 120;
   const nodes: Node[] = view.states.map((state, i) => {
@@ -180,7 +192,7 @@ function MonitorGraph({ view }: { view: MonitorView }) {
   });
   const edges: Edge[] = view.transitions.filter(t => t.from !== t.to).map((t, i) => ({ id: 'e' + i, source: t.from, target: t.to, label: t.guard,
     markerEnd: { type: MarkerType.ArrowClosed, color: 'var(--primary)' }, style: { stroke: 'var(--primary)' }, labelStyle: { fill: 'var(--text)', fontSize: 11 }, labelBgStyle: { fill: 'var(--panel-2)' } }));
-  return <div className="flow"><ReactFlow nodes={nodes} edges={edges} fitView nodesDraggable={false} nodesConnectable={false} colorMode={flowMode()} proOptions={{ hideAttribution: true }}
+  return <div className="flow"><ReactFlow nodes={layout(nodes, edges, 112, 40)} edges={edges} fitView nodesDraggable={false} nodesConnectable={false} colorMode={flowMode()} proOptions={{ hideAttribution: true }}
     zoomOnScroll={false} preventScrolling={false} fitViewOptions={{ padding: 0.12, maxZoom: 1.5 }} onInit={instance => window.setTimeout(() => void instance.fitView({ padding: 0.12, maxZoom: 1.5 }), 60)}>
     <Background color="var(--border)" gap={22} /><Controls showInteractive={false} /></ReactFlow></div>;
 }
@@ -256,7 +268,7 @@ function AutomatonGraph({ audit }: { audit: Audit }) {
     return { id: 'g' + i, source: g.from, target: g.to, label: Array.from(g.moves).join('/') + ` · ${g.count}`, markerEnd: { type: MarkerType.ArrowClosed, color: cut ? 'var(--danger)' : 'var(--primary)' },
       style: { stroke: cut ? 'var(--danger)' : 'var(--primary)' }, labelStyle: { fill: 'var(--text)', fontSize: 10 }, labelBgStyle: { fill: 'var(--panel-2)' } };
   });
-  return <div className="flow tall"><ReactFlow nodes={nodes} edges={edges} fitView nodesDraggable={false} nodesConnectable={false} colorMode={flowMode()} proOptions={{ hideAttribution: true }}
+  return <div className="flow tall"><ReactFlow nodes={layout(nodes, edges, 150, 40, 'TB')} edges={edges} fitView nodesDraggable={false} nodesConnectable={false} colorMode={flowMode()} proOptions={{ hideAttribution: true }}
     zoomOnScroll={false} preventScrolling={false} fitViewOptions={{ padding: 0.12, maxZoom: 1.5 }} onInit={instance => window.setTimeout(() => void instance.fitView({ padding: 0.12, maxZoom: 1.5 }), 60)}>
     <Background color="var(--border)" gap={22} /><Controls showInteractive={false} /></ReactFlow></div>;
 }

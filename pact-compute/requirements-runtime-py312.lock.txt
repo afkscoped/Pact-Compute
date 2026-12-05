@@ -1,4 +1,5 @@
 # Resolved runtime/S3 closure on CPython 3.12; image build still requires Linux verification.
+aalpy==1.6.2
 absl-py==2.5.1
 alembic==1.20.1
 annotated-doc==0.0.6
@@ -29,6 +30,8 @@ protobuf==6.33.6
 pyarrow==26.0.1
 pydantic==2.14.3
 pydantic-core==2.50.4
+pydot==4.0.1
+pyparsing==3.3.2
 python-dateutil==2.9.0.post0
 python-dotenv==1.2.4
 s3transfer==0.19.3

@@ -21,11 +21,24 @@ $tmp = Join-Path $root '.local\setup-tmp'
 New-Item -ItemType Directory -Force $tmp | Out-Null
 $env:TEMP = $tmp
 $env:TMP = $tmp
+if (Test-Path $python) {
+    # A venv keeps a link to the Python it was made from; rebuild it when that interpreter was removed or moved.
+    $works = $false
+    try { & $python -c 'import sys' 2>$null; $works = $LASTEXITCODE -eq 0 } catch { $works = $false }
+    if (-not $works) {
+        Write-Host 'The demo environment points to a Python that no longer exists; rebuilding it.'
+        Remove-Item -LiteralPath (Join-Path $root '.venv-demo') -Recurse -Force
+    }
+}
 if (-not (Test-Path $python)) {
     $base = $env:PACT_SETUP_PYTHON
     if (-not $base) {
         $command = Get-Command python -ErrorAction SilentlyContinue
         if ($command) { $base = $command.Source }
+    }
+    if ((-not $base -or (& $base -c 'import sys; print(sys.version_info[:2] == (3,12))') -ne 'True') -and (Get-Command py -ErrorAction SilentlyContinue)) {
+        $launcher = & py -3.12 -c 'import sys; print(sys.executable)' 2>$null
+        if ($LASTEXITCODE -eq 0 -and $launcher) { $base = $launcher.Trim() }
     }
     if (-not $base -or (& $base -c 'import sys; print(sys.version_info[:2] == (3,12))') -ne 'True') {
         $bundle = Get-ChildItem 'C:\Program Files\WindowsApps\OpenAI.CodexPrimaryRuntime*\dependencies\python\python.exe' -ErrorAction SilentlyContinue | Sort-Object FullName -Descending | Select-Object -First 1

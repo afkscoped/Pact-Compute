@@ -1,41 +1,43 @@
 /* PACT design system: tokens first, then components. Dark is the default; [data-theme="light"] overrides tokens. */
+/* Tokens are consumed directly by these component classes and by Tailwind utilities (see app.css). */
 :root {
-  font-family: Inter, "Segoe UI Variable", "Segoe UI", system-ui, -apple-system, sans-serif;
+  font-family: "Inter Variable", Inter, "Segoe UI Variable", "Segoe UI", system-ui, -apple-system, sans-serif;
+  font-feature-settings: "cv11", "ss01", "ss03";
   color-scheme: dark;
   font-synthesis: none;
   text-rendering: optimizeLegibility;
   -webkit-font-smoothing: antialiased;
-  --background: #0a0c11;
-  --sidebar: #0d1016;
-  --panel: #11151d;
-  --panel-2: #151a24;
-  --deep: #0e1219;
-  --raised: #1a2030;
-  --border: #222a37;
-  --border-strong: #303a4c;
-  --text: #e8ecf4;
-  --text-2: #c3cad8;
-  --muted: #8d97ab;
-  --primary: #8b9bff;
-  --primary-strong: #a9b5ff;
-  --primary-ink: #0b1030;
-  --primary-soft: #1b2242;
-  --primary-line: #3a4690;
-  --accent: #5eead4;
-  --accent-soft: #10302d;
-  --success: #6ee7a8;
-  --success-soft: #0f2a1f;
-  --success-line: #1f5a3e;
-  --warning: #f6c76f;
-  --warning-soft: #2c2312;
-  --warning-line: #6a5122;
-  --danger: #ff9b91;
-  --danger-soft: #2e1618;
-  --danger-line: #6d2e2e;
-  --slate: #b2bccd;
-  --slate-soft: #1a2130;
-  --focus: #b8c2ff;
-  --shadow: 0 1px 0 #ffffff08 inset, 0 12px 32px -18px #000000cc;
+  --background: #08090c;
+  --sidebar: #0b0c10;
+  --panel: #101116;
+  --panel-2: #14161c;
+  --deep: #0c0d12;
+  --raised: #1a1c24;
+  --border: #20232c;
+  --border-strong: #2d313d;
+  --text: #ecedf2;
+  --text-2: #c4c7d2;
+  --muted: #8a8fa0;
+  --primary: #8f88ff;
+  --primary-strong: #aaa4ff;
+  --primary-ink: #0d0b2a;
+  --primary-soft: #1a1938;
+  --primary-line: #3b3880;
+  --accent: #4fe0c2;
+  --accent-soft: #0d2b27;
+  --success: #5fe0a0;
+  --success-soft: #0d261b;
+  --success-line: #1c5139;
+  --warning: #f5c56b;
+  --warning-soft: #2a2110;
+  --warning-line: #634b1f;
+  --danger: #ff8f86;
+  --danger-soft: #2c1416;
+  --danger-line: #6a2b2b;
+  --slate: #aeb4c4;
+  --slate-soft: #181b23;
+  --focus: #b3adff;
+  --shadow: 0 1px 0 #ffffff07 inset, 0 1px 2px #0000004d, 0 16px 36px -22px #000000e6;
   --radius: 14px;
   --radius-sm: 9px;
   color: var(--text);
@@ -43,24 +45,24 @@
 }
 :root[data-theme="light"] {
   color-scheme: light;
-  --background: #f5f6fa;
-  --sidebar: #ffffff;
+  --background: #f6f7f9;
+  --sidebar: #fbfbfc;
   --panel: #ffffff;
-  --panel-2: #f8f9fc;
-  --deep: #f3f5f9;
-  --raised: #eef1f7;
-  --border: #e2e6ee;
-  --border-strong: #cfd5e1;
-  --text: #121826;
-  --text-2: #303a4e;
-  --muted: #5b6577;
-  --primary: #4352d6;
-  --primary-strong: #3341b8;
+  --panel-2: #f8f9fb;
+  --deep: #f4f5f8;
+  --raised: #eef0f4;
+  --border: #e4e6ec;
+  --border-strong: #d2d6df;
+  --text: #11131a;
+  --text-2: #31364a;
+  --muted: #5d6375;
+  --primary: #5145e5;
+  --primary-strong: #4137c4;
   --primary-ink: #ffffff;
-  --primary-soft: #eceffe;
-  --primary-line: #b9c0f4;
-  --accent: #0f8f7f;
-  --accent-soft: #e3f6f3;
+  --primary-soft: #efeefe;
+  --primary-line: #c2befa;
+  --accent: #0b8f7a;
+  --accent-soft: #e2f6f2;
   --success: #12754a;
   --success-soft: #e6f6ee;
   --success-line: #a9dcc2;
@@ -72,8 +74,8 @@
   --danger-line: #f2b8b2;
   --slate: #475467;
   --slate-soft: #eef1f6;
-  --focus: #4352d6;
-  --shadow: 0 1px 2px #1018280d, 0 8px 24px -16px #10182833;
+  --focus: #5145e5;
+  --shadow: 0 1px 2px #1018280f, 0 10px 28px -18px #10182838;
 }
 * { box-sizing: border-box; }
 body { margin: 0; min-width: 320px; background: var(--background); }
@@ -90,7 +92,7 @@ h1 { font-size: clamp(1.75rem, 3vw, 2.45rem); font-weight: 650; letter-spacing: 
 h2 { font-size: 1.02rem; font-weight: 640; letter-spacing: -.01em; }
 h3 { font-size: .95rem; font-weight: 630; }
 small { color: var(--muted); line-height: 1.45; }
-code, pre { font-family: "JetBrains Mono", "Cascadia Code", Consolas, monospace; }
+code, pre { font-family: "JetBrains Mono Variable", "JetBrains Mono", "Cascadia Code", Consolas, monospace; }
 code { font-size: .82em; overflow-wrap: anywhere; }
 pre { white-space: pre-wrap; overflow-wrap: anywhere; }
 svg { flex: 0 0 auto; }

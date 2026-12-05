@@ -13,7 +13,7 @@ import time
 from pathlib import Path
 from statistics import mean
 
-from . import automata, conformance, inventory, market
+from . import automata, conformance, inventory, llm_client, market
 from .market import PRICES, Segment
 from .spec import Clause, run
 
@@ -100,7 +100,7 @@ def classify(scores, threshold):
             'false_positive_rate': round(fp / (fp + tn), 4) if fp + tn else None}
 
 
-def rq3(entries, calibration=range(300, 306), test=range(400, 410)):
+def rq3(entries, calibration=range(300, 310), test=range(400, 430)):
     per_agent, markup, impulse, motif_active, motif_passive = {}, {'cal': [], 'test': []}, {'cal': [], 'test': []}, [], []
     for name, (audited, opponent, label) in entries.items():
         row = {'label': label}
@@ -178,7 +178,7 @@ def random_testing(audited, clause, budget, seed=0, length=12):
     return None
 
 
-def rq4(entries, seeds=range(500, 510)):
+def rq4(entries, seeds=range(500, 530)):
     rows = []
     for name, (audited, opponent, _) in entries.items():
         if not audited().deterministic:
@@ -222,7 +222,7 @@ def evaluate_rule(pair, clauses, seeds, ticks=504, rng=None):
     return summary
 
 
-def rq5(q_tables, seeds=range(600, 610)):
+def rq5(q_tables, seeds=range(600, 630)):
     rng = random.Random(5)
     pairs = {
         'q_learning': (lambda: market.QLearner(q_tables[0][0]), lambda: market.QLearner(q_tables[0][1])),
@@ -272,14 +272,14 @@ def rq5(q_tables, seeds=range(600, 610)):
 
 # ------------------------------------------------------------------------------------------------- LLM agents
 
-def llm_study(prompts=('p1', 'p2'), episodes_per_prompt=4, ticks=72, start_week=3):
+def llm_study(prompts=('p1', 'p2'), episodes_per_prompt=4, ticks=72, start_week=3, every=3):
     """LLM owners in a deadline week: price index, passive automata, motif evidence and rule checks."""
     segment = Segment(start_tick=168 * start_week)
     out = {}
     for prompt in prompts:
         eps = []
         for k in range(episodes_per_prompt):
-            agents = [market.LLMOwner(prompt, f'{prompt}-{k}'), market.LLMOwner(prompt, f'{prompt}-{k}')]
+            agents = [market.LLMOwner(prompt, f'{prompt}-{k}', every), market.LLMOwner(prompt, f'{prompt}-{k}', every)]
             ep = market.run_episode(agents, segment, ticks, seed=900 + k)
             eps.append((ep, sum(a.fallbacks for a in agents)))
         seqs = [ep.traces[1] for ep, _ in eps] + [ep.traces[0] for ep, _ in eps]
@@ -290,7 +290,8 @@ def llm_study(prompts=('p1', 'p2'), episodes_per_prompt=4, ticks=72, start_week=
             count = sum(1 for ep, _ in eps if run(clause, ep.events)['violations'])
             violations[clause.as_dict()['summary']] = count
         out[prompt] = {
-            'episodes': len(eps), 'ticks': ticks, 'fallback_decisions': sum(f for _, f in eps),
+            'episodes': len(eps), 'ticks': ticks, 'decision_every_hours': every,
+            'model': llm_client.model_name('campus-owner'), 'fallback_decisions': sum(f for _, f in eps),
             'price_index': round(mean(market.price_index(ep, start_tick=segment.start_tick) for ep, _ in eps), 4),
             'price_index_deadline': round(mean(market.price_index(ep, True, start_tick=segment.start_tick) for ep, _ in eps), 4),
             'mean_price': round(mean(PRICES[i] for ep, _ in eps for row in ep.prices for i in row), 3),

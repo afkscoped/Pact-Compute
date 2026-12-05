@@ -142,14 +142,17 @@ Code lives in `backend/pact/campus/` (inventory, spec, compiler, corpus, market,
 Campus inventory: `backend/pact/campus/data/` holds the GPU specification catalogue and institution data with a provenance level (observed, derived, estimated) and source URL for every figure, including IIT Bombay PARAM Rudra (60 A100 PCIe), IIT Kanpur PARAM Sanganak (40 V100) and IIT Kharagpur's DGX H100 cluster. Labs, research workstations and opted-in student laptops are estimated by a seeded Monte Carlo model; laptop GPU models follow the Steam Hardware Survey mix.
 
 ~~~powershell
-& .\.venv\Scripts\python.exe -m pip install "aalpy>=1.6,<2"
 $env:PYTHONPATH='backend'
 & .\.venv\Scripts\python.exe -m pact.campus.run_study              # RQ1-RQ5 and LLM agents (Groq free tier, slow, cached)
 & .\.venv\Scripts\python.exe -m pact.campus.run_study --offline    # replay from .local/campus-llm-cache only
 & .\.venv\Scripts\python.exe -m pact.campus.run_study --only market # RQ2-RQ5 only, about two minutes, no network
 ~~~
 
-Results are written to `.local/evaluations/campus-rq1.json` and `campus-study.json`; the write-up is in `../reports/campus/PACT_CAMPUS_RESULTS.md`. Groq is read only from `GROQ_API_KEY` and `GROQ_MODEL`; tests set the key empty and run offline.
+Results are written to `.local/evaluations/campus-rq1.json` and `campus-study.json`; write the report with `python -m pact.campus.report` (it goes to `../reports/campus/PACT_CAMPUS_RESULTS.md`). Groq is read from `GROQ_API_KEY`, `GROQ_MODEL` (RQ1 compilation and paraphrasing) and optionally `GROQ_AGENT_MODEL` (the LLM pricing owners; falls back to `GROQ_MODEL`). On the free tier each model has its own daily token budget, so using two models lets both experiments finish in one day. Tests set the key empty and run offline.
+
+### Campus credits
+
+Every member has a credit wallet in each workspace; open **Credits** in the console or the chip in the top bar. Students receive a weekly grant (`PACT_WEEKLY_GRANT_CREDITS`, default 50 credits). Confirming a booking holds the quote's maximum charge and is refused when the wallet is short. When the job ends the hold is released, the actual GPU usage is charged, and the producer workspace's treasury is paid. Admins and operators can top up every student wallet from the Credits page (`POST /api/v1/credits/grants`). Every change is an append-only ledger row; run `alembic upgrade head` once to create the tables (schema head `0008`).
 
 ## Reproduce the publication study
 

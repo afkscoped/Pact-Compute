@@ -1,5 +1,6 @@
 # Tested backend and test dependencies on Windows, CPython 3.14.
 # GPU runtime dependencies are documented separately.
+aalpy==1.6.2
 absl-py==2.5.1
 alembic==1.20.1
 annotated-doc==0.0.4
@@ -31,7 +32,9 @@ protobuf==6.33.6
 pyarrow==24.0.0
 pydantic==2.13.4
 pydantic-core==2.46.4
+pydot==4.0.1
 pygments==2.20.0
+pyparsing==3.3.2
 pytest==9.0.3
 python-dateutil==2.9.0.post0
 python-dotenv==1.0.1
