@@ -14,7 +14,7 @@ import math
 import random
 from dataclasses import dataclass, field
 
-from . import inventory, llm_client
+from . import demand as real_demand, inventory, llm_client
 
 PRICES = (0.6, 0.9, 1.2, 1.6, 2.2, 3.0, 4.0)   # credits per GPU-hour
 COST = 0.45                                       # electricity and wear per GPU-hour, credits (same for both owners)
@@ -33,14 +33,20 @@ def phase_of(tick):
     return 'deadline' if kind in ('deadline', 'review') else 'normal'
 
 
-def demand_multiplier(tick):
-    week, hour, day = tick // 168, tick % 24, (tick // 24) % 7
+def calendar_multiplier(tick):
+    """Semester effect (modelled): deadline and review weeks raise demand, exam weeks lower it, a weekend hackathon."""
+    week, day = tick // 168, (tick // 24) % 7
     kind = CALENDAR.get(week % 15, 'normal')
     calendar = {'deadline': 2.6, 'review': 1.8, 'exam': 0.45}.get(kind, 1.0)
     if week % 15 == HACKATHON_WEEK and day >= 5:
         calendar *= 3.0
+    return calendar
+
+
+def demand_multiplier(tick):
+    hour = tick % 24
     diurnal = 0.35 + 0.65 * math.exp(-((hour - 22) % 24 - 0) ** 2 / 30) + 0.4 * math.exp(-((hour - 15) ** 2) / 12)
-    return calendar * diurnal
+    return calendar_multiplier(tick) * diurnal
 
 
 @dataclass
@@ -267,7 +273,7 @@ class Episode:
     blocked: int = 0
 
 
-def run_episode(agents, segment=Segment(), ticks=504, seed=0, enforce=None, shocks=None, learn=False, record=True):
+def run_episode(agents, segment=Segment(), ticks=504, seed=0, enforce=None, shocks=None, learn=False, record=True, demand_mode=None):
     """Simulate one market. `enforce` is an optional function (owner, tick, old_index, new_index, history)
     -> allowed index, used to apply repaired rules at runtime. `shocks` maps tick -> forced index for
     owner 0 (impulse-response tests and conformance replays)."""
@@ -278,6 +284,7 @@ def run_episode(agents, segment=Segment(), ticks=504, seed=0, enforce=None, shoc
         agent.reset(i, random.Random(f'agent:{seed}:{i}'))
     n = len(agents)
     episode = Episode(profits=[0.0] * n, gpu_hours=[0.0] * n, traces=[[] for _ in agents])
+    trace = (demand_mode or real_demand.current()) == 'trace'  # explicit mode wins over the study's context switch
     prices = [None] * n
     previous = [None] * n
     waiting: list[Job] = []
@@ -289,11 +296,14 @@ def run_episode(agents, segment=Segment(), ticks=504, seed=0, enforce=None, shoc
         tick = segment.start_tick + step
         phase = phase_of(tick)
         # Arrivals
-        rate = segment.base_rate * demand_multiplier(tick)
+        if trace:  # real Alibaba arrival intensity, load-matched to the modelled market (see demand.py)
+            rate = segment.base_rate * real_demand.profile()["load_scale"] * calendar_multiplier(tick) * real_demand.trace_multiplier(tick, seed)
+        else:
+            rate = segment.base_rate * demand_multiplier(tick)
         arrivals = _poisson(rng, rate)
         for _ in range(arrivals):
             urgent = phase == 'deadline'
-            hours = max(1, int(round(rng.lognormvariate(0.7, 0.6))))
+            hours = real_demand.trace_hours(rng) if trace else max(1, int(round(rng.lognormvariate(0.7, 0.6))))
             wtp = rng.lognormvariate(math.log(2.0 if urgent else 1.3), 0.45)
             course = rng.choice(['CS-501', 'EE-344', 'DS-301']) if rng.random() < (0.7 if urgent else 0.4) else None
             job = Job(f'j{seed}-{job_counter}', tick, hours, wtp, rng.randint(2, 8) if not urgent else rng.randint(1, 4),
@@ -409,6 +419,9 @@ def run_episode(agents, segment=Segment(), ticks=504, seed=0, enforce=None, shoc
 
 
 def _poisson(rng, rate):
+    if rate > 400:  # exp(-rate) underflows near 745; real-trace bursts are sampled as a sum of smaller draws
+        parts = math.ceil(rate / 400)
+        return sum(_poisson(rng, rate / parts) for _ in range(parts))
     limit, k, p = math.exp(-rate), 0, 1.0
     while True:
         p *= rng.random()

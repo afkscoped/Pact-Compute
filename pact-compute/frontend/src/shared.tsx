@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNod
 import { ArrowUpRight, Check, CircleAlert, Clock3, LoaderCircle } from 'lucide-react';
 import { pagePath, walkPages, type Page } from './paging';
 import type { Workload } from './stages';
+import { PageGuide, PanelPlain, pageHelp, panelHelp } from './help/kit';
 
 export type User = { username: string; organization: string; role: string };
 export type Config = { llm_available: boolean; example_contract: string; database: string; model: string };
@@ -175,15 +176,18 @@ export function Empty({ icon, title, children, action }: { icon?: ReactNode; tit
   return <div className="empty">{icon}<strong>{title}</strong>{children && <p>{children}</p>}{action}</div>;
 }
 
-export function Panel({ title, subtitle, action, children, className = '' }: { title: string; subtitle?: string; action?: ReactNode; children: ReactNode; className?: string }) {
+// `help` picks the plain-English entry in help/content.ts; it defaults to the title. Pass it for dynamic titles.
+export function Panel({ title, subtitle, action, children, className = '', help }: { title: string; subtitle?: string; action?: ReactNode; children: ReactNode; className?: string; help?: string }) {
   return <section className={'panel ' + className}>
     <div className="panel-head"><div><h2>{title}</h2>{subtitle && <p>{subtitle}</p>}</div>{action}</div>
+    <PanelPlain help={panelHelp(help ?? title)} />
     {children}
   </section>;
 }
 
-export function Page({ title, subtitle, action, children }: { title: string; subtitle?: string; action?: ReactNode; children: ReactNode }) {
-  return <><div className="page-title"><div><h1>{title}</h1>{subtitle && <p>{subtitle}</p>}</div>{action}</div>{children}</>;
+export function Page({ title, subtitle, action, children, help }: { title: string; subtitle?: string; action?: ReactNode; children: ReactNode; help?: string }) {
+  return <><div className="page-title"><div><h1>{title}</h1>{subtitle && <p>{subtitle}</p>}</div>{action}</div>
+    <PageGuide help={pageHelp(help ?? title)} />{children}</>;
 }
 
 export function LinkButton({ to, children }: { to: string; children: ReactNode }) {

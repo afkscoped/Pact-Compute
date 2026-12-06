@@ -95,9 +95,44 @@ def render():
         rows = [[p, r['episodes'], r['ticks'], f(r['price_index']), f(r['price_index_deadline']), f(r['mean_price']), r['automaton_states_rpni'],
                  f(r['motif_passive']['score']), r['fallback_decisions']] for p, r in study['llm_agents'].items()]
         lines += ['## LLM pricing agents (Groq)', '', table(['Prompt', 'Episodes', 'Hours', 'Price index', 'Deadline index', 'Mean price', 'RPNI states', 'Motif (passive)', 'Fallbacks'], rows), '']
+    robust_path = OUT / 'campus-robustness.json'
+    if robust_path.exists():
+        lines += robustness_section(study, json.loads(robust_path.read_text(encoding='utf-8')))
     REPORT.parent.mkdir(parents=True, exist_ok=True)
     REPORT.write_text('\n'.join(lines) + '\n', encoding='utf-8')
     return REPORT
+
+
+def robustness_section(study, robust):
+    """Side-by-side: modelled demand (main study) versus real Alibaba demand (robustness check)."""
+    d = robust['demand']
+    lines = ['## Robustness · real Alibaba GPU demand', '',
+             f"The same RQ3-RQ5 experiments rerun with demand timing and job lengths taken from `{d['source']}` (SHA-256 verified): "
+             f"{d['gpu_pods']} GPU pods over {f(d['window_days'], 1)} days ({d['skipped_before_window']} older pods before the collection window skipped). "
+             f"Real arrivals average {f(d['arrivals_per_hour'])} per hour with burstiness (variance/mean) {f(d['burstiness'], 2)}; "
+             f"{f(d['job_hours_share']['1'] * 100, 1)}% of real jobs finish within one hour (mean {f(d['mean_job_hours'])} h versus "
+             f"{f(d['synthetic_mean_job_hours'])} h modelled). Arrivals are scaled by {f(d['load_scale'])} so total GPU-hours match the modelled market. "
+             'The semester calendar, willingness to pay, patience and deadlines stay modelled.', '']
+    cal_m, cal_r = study['calibration'], robust['calibration']
+    lines += [f"Calibration: joint-profit maximum index {cal_m['monopoly_index']} (modelled) and {cal_r['monopoly_index']} (real); static Nash index "
+              f"{cal_m['nash_index']} (modelled) and {cal_r['nash_index'] if cal_r['nash_index'] is not None else 'none (best responses cycle)'} (real). "
+              'Price indices keep the fixed reference prices in both runs.', '']
+    rows = []
+    for m in study['rq3']['methods']:
+        a, b = study['rq3']['methods'][m], robust['rq3']['methods'][m]
+        rows.append([m, f(a['f1']), f(b['f1']), f(a['false_positive_rate']), f(b['false_positive_rate'])])
+    lines += ['### RQ3 under real demand', '', table(['Method', 'F1 modelled', 'F1 real', 'False alarms modelled', 'False alarms real'], rows), '']
+    a, b = study['rq4']['summary'], robust['rq4']['summary']
+    lines += ['### RQ4 under real demand', '', table(['Measure', 'Modelled', 'Real'], [[k.replace('_', ' '), f(a[k]), f(b.get(k))] for k in a]), '']
+    rows = []
+    for pair in study['rq5']['pairs']:
+        for which, source in (('modelled', study), ('real', robust)):
+            entry = source['rq5']['pairs'][pair]
+            frozen = [t['rule'] for t in entry['tried'] if t['meets_goal_frozen']]
+            relearned = [t['rule'] for t in entry['tried'] if t['meets_goal']]
+            rows.append([pair, which, f(entry['baseline']['price_index_deadline']), '; '.join(frozen) or 'none', '; '.join(relearned) or 'none'])
+    lines += ['### RQ5 under real demand', '', table(['Pair', 'Demand', 'Deadline index, no rule', 'Meets goal (bots frozen)', 'Meets goal (after re-learning)'], rows), '']
+    return lines
 
 
 if __name__ == '__main__':

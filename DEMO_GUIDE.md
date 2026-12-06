@@ -51,7 +51,15 @@ One sentence for the teacher: *"PACT is a campus GPU credit market where English
 
 ## 3. What every tab does
 
-Tabs are grouped in the left sidebar. Producers and consumers see only the tabs relevant to them; admin sees all. **Ctrl+K** opens a search box to jump to any page. The top bar shows GPU status, the database, your credit balance and a light/dark switch.
+Tabs are grouped in the left sidebar. Producers and consumers see only the tabs relevant to them; admin sees all. **Ctrl+K** opens a search box to jump to any page. The top bar shows the **Plain English on/off** switch, GPU status, the database, your credit balance and a light/dark switch.
+
+**Explanations everywhere.** With Plain English on (the default, for every login), each page opens with a *How to use this page* box (what it is for, numbered steps for your role, how to read it, where the numbers come from), and every box on the page has an *In plain words* line with a *How to read this* expander, a data badge (Real data / Live measurement / Modelled / Generated test set) and hover definitions for technical words. Table columns have a **?** with their meaning. Turn it off for a clean view during a fast demo.
+
+### Start here
+
+| Tab | Who sees it | What it shows / does |
+| --- | --- | --- |
+| **Learn** | everyone | Step-by-step guides for admin, GPU owner, student and reviewer (your own role first, each step with a *Go there* button); how to read every research result; **where the data comes from** (what is real, modelled or generated, and the exact steps that turn the real Alibaba GPU trace into demand); how to read charts; a searchable dictionary of 85 terms. New accounts land here. |
 
 ### Workspace
 
@@ -74,9 +82,9 @@ Tabs are grouped in the left sidebar. Producers and consumers see only the tabs 
 | --- | --- |
 | **Campus overview** | Realistic campus GPU supply: sourced data for IIT GPU clusters (e.g. IIT Bombay PARAM Rudra, 60 × A100) plus estimates for lab desktops, research workstations and student laptops; when GPUs are online, grid carbon, speed by job type. |
 | **Policy studio** | Paste a lab notice → **Compile policy**. Each sentence becomes a rule pattern, a temporal-logic formula (LTLf) and a small **monitor automaton** drawn as a graph. Sentences with no checkable rule ("use responsibly") are flagged for a reviewer to rewrite or dismiss — never guessed. **Use in simulation** sends the rules to the simulator. |
-| **Simulation lab** | A seeded campus market: two GPU owners (pick the pricing bot for Owner A and B) post prices every hour; students arrive with deadlines and budgets. **Run semester slice** → price chart (deadline weeks shaded) and which rules were broken. |
+| **Simulation lab** | A seeded campus market: two GPU owners (pick the pricing bot for Owner A and B) post prices every hour; students arrive with deadlines and budgets. Choose **Modelled demand** or **Real Alibaba trace** (real job arrival timing and job lengths, scaled to the same total GPU work). **Run semester slice** → price chart (deadline weeks shaded) and which rules were broken. |
 | **Audit lab** | Pick a pricing bot → **Learn and check**. The system learns the bot's behaviour as a state machine (L\* algorithm), draws it, runs a "what if a rival cuts its price?" probe to detect punishment, and checks it against every rule; any violation found is replayed on the real bot. |
-| **Study results** | The research questions RQ1–RQ5 and the LLM agent study, with tables and charts. Negative results are kept. |
+| **Study results** | The research questions RQ1–RQ5, the LLM agent study and the **real-demand robustness check**. Each question has a *What this shows* box written from the saved numbers, and every column has a **?** explanation. Negative results are kept. |
 
 ### Experiments
 
@@ -129,7 +137,7 @@ Before class: double-click `run-demo.cmd`, wait for the browser, open `demo-acco
   - *Competitive* → score 0, no rule broken.
   - *Scarcity pricer* → score 0 (**not** collusive — its high prices follow demand) yet it **does** break both rules. "Collusion and rule-breaking are different questions; we answer both."
   - *Q-learning* → score about 0.17 (weak punishment) and breaks both rules.
-- **Study results**: one or two headline numbers (section 6).
+- **Study results**: one or two headline numbers (section 6), then scroll to *Robustness: real Alibaba demand*: "we reran it on real cluster demand — detection and prediction hold, rule repair changes, so we report it as preliminary." **Learn → Where the data comes from** shows exactly what is real.
 
 **Step 8 — Close (30 s).** "An English rule became an approved, checkable policy; a student booked a real GPU with credits; the job ran and was settled to actual usage; and the bots that set prices were audited as automata for collusion and rule-breaking."
 
@@ -162,9 +170,10 @@ Optional extras if asked: **Team** invitations and the reviewer approving a stud
 - **RQ1 — Can English campus rules be compiled correctly?** A corpus of rule documents generated from templates, split by phrasing family, plus an LLM-paraphrased test set (numbers checked so the meaning is unchanged). Compared the deterministic compiler, a direct LLM and an LLM guided by the pattern schema with a verifier. Measures: slot F1 (with 95% CI), pattern F1, behavioural agreement of the resulting automata.
 - **RQ2 — Are the learned automata faithful?** Learn each bot (L\*, RPNI, IOAlergia, state-merge, n-gram, majority baseline) and measure next-action accuracy on held-out weeks.
 - **RQ3 — Can collusion be told apart from legitimate high prices?** Agents with known ground truth (punishers = collusive; fixed premium, follower, scarcity = legitimate "hard negatives"). Compared a markup threshold, an impulse-response test and the automaton motif (counterfactual probe on the learned machine). Measures: precision, recall, F1, false-alarm rate.
-- **RQ4 — Can rule breaks be predicted before they happen?** Conformance check of each bot × rule pair, every predicted violation replayed on the real bot, compared with what ten simulated markets actually showed.
+- **RQ4 — Can rule breaks be predicted before they happen?** Conformance check of each bot × rule pair, every predicted violation replayed on the real bot, compared with what 30 simulated markets per bot × rule pair actually showed.
 - **RQ5 — Can the rules be repaired?** Try rule templates (price caps, change limits) as runtime enforcement, with Q-learners re-trained under the rule; goal: lower deadline-week prices while students' missed deadlines and owners' profit stay acceptable.
 - **LLM pricing agents** via Groq, two prompt wordings (as in Fish et al.), audited with the same passive pipeline. All runs are seeded; LLM replies are cached so results replay exactly.
+- **Robustness on real demand.** RQ3–RQ5 rerun with the campus market's demand replaced by the real Alibaba GPU trace (`openb_pod_list_gpuspec33.csv`, SHA-256 checked): the hourly arrival pattern of 7,039 GPU jobs over the 34-day collection window (burstiness 5.98) and their real running times (81% within one hour), scaled by 0.803 so total GPU-hours equal the modelled market. Calendar, budgets, patience and deadlines stay modelled because no real campus data exists. Run with `python -m pact.campus.run_study --only robustness`.
 - **Earlier PACT study** (Research Lab): Alibaba GPU trace + NESO carbon history, five arms incl. OR-Tools CP-SAT scheduling, 20 paired seeds × 90 jobs.
 
 ---
@@ -176,8 +185,9 @@ Optional extras if asked: **Team** invitations and the reviewer approving a stud
 | RQ1 rule compiling (40 documents per test set) | Deterministic compiler: slot F1 1.0 on template wording, **0.86** on LLM-paraphrased wording; LLM methods 0.96–0.98 on both | The deterministic compiler is perfect on wording it knows but drops on new wording; LLMs generalise better, and the guided LLM's verifier asks a reviewer instead of guessing |
 | RQ2 automata fidelity | L\* reaches next-action accuracy 1.0 on all 16 agents with small machines (1–19 states); RPNI drops to 0.85 on one Q-learner | Active learning beats learning from logs |
 | RQ3 collusion detection | Automaton motif (active): precision 1.0, recall 0.83, F1 **0.91**, 0 false alarms; markup threshold F1 0.63 with 71% false alarms | Misses the one-step punisher; passive-log motif finds nothing (F1 0) — honest negative result |
-| RQ4 predicting violations | 70 predicted violations, all 70 confirmed on the real bot; all 16 violations seen in ten simulated markets were among them (those appeared after 1.7 h on average) | 54 predicted breaks never happened in ten runs — prediction finds more than observation |
-| RQ5 rule repair | No template met all three goals | Shows the trade-off between protecting students and owner profit |
+| RQ4 predicting violations | 70 predicted violations, all 70 confirmed on the real bot; all 16 violations seen in 30 simulated markets per pair were among them (those appeared after 1.7 h on average) | 54 predicted breaks never happened in those runs — prediction finds more than observation |
+| RQ5 rule repair | No template met all three goals once the Q-learners re-learned (three worked while they stayed frozen) | Shows the trade-off between protecting students and owner profit |
+| Robustness: real Alibaba demand | RQ3 and RQ4 unchanged (automaton F1 0.91, 0 false alarms; 70/70 confirmed, 16/16 seen breaks predicted). RQ5 changes: with real, burstier demand two rules (no increase above 50%, cap 1.6 in deadline weeks) keep working after re-learning | Detection and prediction do not depend on the modelled demand; rule repair does, so present it as preliminary |
 | Earlier PACT study (13 Nov, reproduced byte-identically) | Temporal monitor 72/72 verdicts, 0 unsafe accepts; FSM pricing prediction 79.3% vs 74.9% baseline; carbon-aware scheduling ≈169 g less modelled CO₂ for ≈27 min more p95 wait | Controlled test sets; modelled, not measured, carbon |
 
 There is no single overall "accuracy" — each task has its own measure and test set.

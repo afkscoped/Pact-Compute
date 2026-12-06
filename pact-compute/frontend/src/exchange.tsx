@@ -285,7 +285,7 @@ export function BookingDetail({ id }: { id: string }) {
   const guidance = bookingGuidance(data.status, data.party);
   const comparison = data.protocol_comparison;
   const shownProtocol = changed ? comparison?.changed_rate_monitor : data.protocol;
-  return <Page title={data.title} subtitle={'Booking ' + data.id.slice(0, 10) + ' · ' + data.offer} action={<div className="button-row"><a className="button ghost" href="#/bookings">← All bookings</a><LiveLabel connected={connected} /></div>}>
+  return <Page title={data.title} help="Booking detail" subtitle={'Booking ' + data.id.slice(0, 10) + ' · ' + data.offer} action={<div className="button-row"><a className="button ghost" href="#/bookings">← All bookings</a><LiveLabel connected={connected} /></div>}>
     {error && <RetryNotice onRetry={refresh}>{error}</RetryNotice>}
     <div className="content-grid">
       <section className={'guidance ' + guidance.tone} aria-labelledby="booking-guidance">

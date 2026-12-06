@@ -107,6 +107,7 @@ POLICY = {
     ('POST', '/api/v1/campus/simulate'): (AUTHED, None),
     ('POST', '/api/v1/campus/audit'): (AUTHED, None),
     ('GET', '/api/v1/campus/study'): (AUTHED, None),
+    ('GET', '/api/v1/campus/data'): (AUTHED, None),
     # Campus credits: everyone has a wallet; the workspace view and top-ups are for operators.
     ('GET', '/api/v1/credits/wallet'): (AUTHED, None),
     ('GET', '/api/v1/credits/workspace'): (AUTHED, ('admin', 'operator', 'producer')),

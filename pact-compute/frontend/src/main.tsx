@@ -1,6 +1,6 @@
 import { lazy, Suspense, useEffect, useRef, useState, type FormEvent } from 'react';
 import { createRoot } from 'react-dom/client';
-import { Activity, ArrowRight, BarChart3, BookOpen, CalendarCheck, ChevronsUpDown, Coins, Cpu, Database, FileCheck2, FlaskConical, GraduationCap, KeyRound, LayoutDashboard, LifeBuoy, ListOrdered, LogOut, Menu, Moon, Play, ScanSearch, Search, ShieldCheck, Sparkles, Store, Sun, Users, Wand2 } from 'lucide-react';
+import { Activity, ArrowRight, BarChart3, BookOpen, CalendarCheck, ChevronsUpDown, Coins, Cpu, Database, FileCheck2, FlaskConical, GraduationCap, KeyRound, LayoutDashboard, LifeBuoy, Lightbulb, ListOrdered, LogOut, Menu, Moon, Play, ScanSearch, Search, ShieldCheck, Sparkles, Store, Sun, Users, Wand2 } from 'lucide-react';
 import { Toaster } from 'sonner';
 import '@fontsource-variable/inter';
 import '@fontsource-variable/jetbrains-mono';
@@ -12,6 +12,7 @@ import { ConsumerHome } from './home';
 import { api, go, Loading, message, Notice, post, RetryNotice, type Config, type Dataset, type Job, type Policy, type Run, type Runner, type User } from './shared';
 import { Button, DropdownContent, DropdownItem, DropdownLabel, DropdownMenu, DropdownSeparator, DropdownTrigger, Kbd, PageSkeleton, Sheet, Tooltip, TooltipProvider } from './ui';
 import { CommandPalette } from './ui/command-palette';
+import { HelpProvider, PlainToggle } from './help/kit';
 import { cn } from './lib/cn';
 import '@xyflow/react/dist/style.css';
 import './generated/tailwind.css';
@@ -21,6 +22,7 @@ const research = () => import('./research');
 const Research = lazy(() => research().then(m => ({ default: m.Research })));
 const ResearchResult = lazy(() => research().then(m => ({ default: m.ResearchResult })));
 const DataSources = lazy(() => research().then(m => ({ default: m.DataSources })));
+const Learn = lazy(() => import('./learn').then(m => ({ default: m.Learn })));
 const ExplainConsole = lazy(() => import('./explain').then(m => ({ default: m.ExplainConsole })));
 
 const campus = () => import('./campus');
@@ -52,6 +54,7 @@ function useTheme() {
 
 type NavItem = { path: string; title: string; icon: typeof Activity; group: string };
 const nav: NavItem[] = [
+  { path: '/learn', title: 'Learn', icon: Lightbulb, group: 'Start here' },
   { path: '/', title: 'Overview', icon: LayoutDashboard, group: 'Workspace' },
   { path: '/market', title: 'GPU exchange', icon: Store, group: 'Workspace' },
   { path: '/bookings', title: 'Bookings', icon: CalendarCheck, group: 'Workspace' },
@@ -112,7 +115,7 @@ function Login({ signIn }: { signIn: (user: User) => void }) {
         signIn(user);
       } else if (creating) {
         const user = await post<User>('/accounts', { username, password, organization, role: workspace });
-        go('/explain');
+        go('/learn');
         signIn(user);
       } else {
         signIn(await post<User>('/session', { username, password, workspace }));
@@ -244,8 +247,8 @@ function Shell({ user, logout }: { user: User; logout: () => Promise<void> }) {
   const mainRef = useRef<HTMLElement>(null);
   const participant = user.role === 'producer' || user.role === 'consumer';
   const links = participant ? nav.filter(item => (user.role === 'producer'
-    ? ['/market', '/bookings', '/capacity', '/credits', '/team', '/explain', ...CAMPUS]
-    : ['/', '/market', '/bookings', '/jobs', '/agreements', '/credits', '/team', '/explain', ...CAMPUS]).includes(item.path)).map(item => item.path === '/' && user.role === 'consumer' ? { ...item, title: 'Home' } : item) : nav.filter(item => item.path !== '/incidents' || ['admin', 'operator'].includes(user.role));
+    ? ['/learn', '/market', '/bookings', '/capacity', '/credits', '/team', '/explain', ...CAMPUS]
+    : ['/learn', '/', '/market', '/bookings', '/jobs', '/agreements', '/credits', '/team', '/explain', ...CAMPUS]).includes(item.path)).map(item => item.path === '/' && user.role === 'consumer' ? { ...item, title: 'Home' } : item) : nav.filter(item => item.path !== '/incidents' || ['admin', 'operator'].includes(user.role));
   const refresh = () => requestRefresh(value => value + 1);
   async function signOut() {
     setSigningOut(true);
@@ -301,6 +304,7 @@ function Shell({ user, logout }: { user: User; logout: () => Promise<void> }) {
     else if (route === '/research') screen = <Research {...{ datasets, policies, runs }} onChange={refresh} />;
     else if (route.startsWith('/research/') && id) screen = <ResearchResult key={id} id={id} user={user} />;
     else if (route === '/data') screen = <DataSources datasets={datasets} onChange={refresh} />;
+    else if (route === '/learn') screen = <Learn user={user} datasets={datasets} />;
     else if (route === '/campus') screen = <CampusOverview />;
     else if (route === '/campus/policies') screen = <PolicyStudio />;
     else if (route === '/campus/audit') screen = <AuditLab />;
@@ -309,14 +313,14 @@ function Shell({ user, logout }: { user: User; logout: () => Promise<void> }) {
     else screen = <Notice>Page unavailable. <a href="#/">Open overview</a>.</Notice>;
   }
   const online = data?.runners.some(runner => runner.online);
-  return <TooltipProvider><div className="min-h-screen">
+  return <HelpProvider role={user.role}><TooltipProvider><div className="min-h-screen">
     <button type="button" className="skip-link" onClick={() => mainRef.current?.focus()}>Skip to main content</button>
     <aside id="workspace-navigation" className="fixed inset-y-0 left-0 z-20 hidden w-[248px] flex-col border-r border-border bg-sidebar px-3.5 pb-3 pt-5 lg:flex">
       <SidebarBody user={user} links={links} current={current.path} onSearch={() => setPalette(true)} />
       {signOutError && <Notice>{signOutError}</Notice>}
       <div className="mt-3 rounded-xl border border-border bg-[linear-gradient(135deg,var(--primary-soft),transparent)] p-3 text-[12px] text-text-2">
-        <strong className="mb-0.5 flex items-center gap-1.5 text-[12.5px] text-text"><Sparkles size={13} className="text-primary" />Campus research</strong>
-        Compile a policy, audit an agent, or replay the study from the Campus pages.</div>
+        <strong className="mb-0.5 flex items-center gap-1.5 text-[12.5px] text-text"><Sparkles size={13} className="text-primary" />New here?</strong>
+        Open <a href="#/learn" className="font-semibold text-primary">Learn</a> for step-by-step guides for your role. Keep Plain English on for an explanation under every box.</div>
     </aside>
     <Sheet open={mobile} onOpenChange={setMobile} title="Navigation menu">
       <SidebarBody user={user} links={links} current={current.path} onSearch={() => { setMobile(false); setPalette(true); }} />
@@ -330,6 +334,7 @@ function Shell({ user, logout }: { user: User; logout: () => Promise<void> }) {
           <span className="hidden sm:inline">{current.group}</span><span className="hidden text-border-strong sm:inline">/</span><strong className="truncate font-semibold text-text">{current.title}</strong>
         </div>
         <div className="flex items-center gap-2 sm:gap-3">
+          <PlainToggle />
           <Tooltip label="Search pages and actions (Ctrl K)" side="bottom"><Button variant="ghost" size="icon" aria-label="Open command palette" onClick={() => setPalette(true)}><Search size={17} /></Button></Tooltip>
           {user.role !== 'consumer' && <span className="hidden items-center gap-1.5 whitespace-nowrap text-xs text-muted md:flex"><i className={cn('inline-block h-2 w-2 rounded-full bg-muted', online && 'bg-success shadow-[0_0_10px_var(--success)]')} />{online ? 'GPU connected' : 'GPU offline'}</span>}
           <span className="hidden rounded-md border border-border px-2 py-0.5 font-mono text-[11px] text-muted xl:inline">{data?.config.database ?? 'connecting'}</span>
@@ -341,7 +346,7 @@ function Shell({ user, logout }: { user: User; logout: () => Promise<void> }) {
       <main className="main animate-fade-in" id="main-content" tabIndex={-1} ref={mainRef} key={visibleRoute}>{error && <Notice>{error}</Notice>}<Suspense fallback={<PageSkeleton />}>{screen ?? (!error && <PageSkeleton />)}</Suspense></main>
     </div>
     <Toaster theme={theme} position="bottom-right" richColors closeButton toastOptions={{ className: 'font-sans' }} />
-  </div></TooltipProvider>;
+  </div></TooltipProvider></HelpProvider>;
 }
 
 async function endSession() {
