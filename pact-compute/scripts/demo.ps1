@@ -62,9 +62,13 @@ if ($Refresh -or -not (Test-Path $stamp) -or (Get-Content $stamp -Raw).Trim() -n
 if (-not (Get-Command npm.cmd -ErrorAction SilentlyContinue)) { throw 'Install Node.js 24 with npm and reopen the terminal.' }
 Push-Location frontend
 try {
-    if ($Refresh -or -not (Test-Path node_modules)) {
+    # Reinstall when package-lock.json changed since the last install (for example after a git pull added packages).
+    $npmStamp = 'node_modules\.package-lock.sha256'
+    $lockHash = (Get-FileHash -Algorithm SHA256 package-lock.json).Hash
+    if ($Refresh -or -not (Test-Path node_modules) -or -not (Test-Path $npmStamp) -or (Get-Content $npmStamp -Raw).Trim() -ne $lockHash) {
         & npm.cmd ci
         if ($LASTEXITCODE) { throw 'Frontend dependency installation failed.' }
+        Set-Content -LiteralPath $npmStamp -Value $lockHash
     }
     & npm.cmd run build
     if ($LASTEXITCODE) { throw 'Frontend build failed.' }
