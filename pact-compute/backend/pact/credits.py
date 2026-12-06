@@ -13,7 +13,7 @@ import os
 import time
 
 from fastapi import HTTPException
-from sqlalchemy import select
+from sqlalchemy import func, select
 
 from .db import Attempt, LedgerEntry, MarketBooking, Member, Membership, Wallet, record
 
@@ -48,9 +48,11 @@ def post(db, account, kind, amount, key, held_delta=0, ref_type=None, ref_id=Non
         return None
     account.balance += amount
     account.held += held_delta
+    # Entries written in the same clock tick (Windows ticks are coarse) must still list in posting order.
+    last = db.scalar(select(func.max(LedgerEntry.created_at)).where(LedgerEntry.wallet_id == account.id))
     entry = LedgerEntry(wallet_id=account.id, org_id=account.org_id, kind=kind, amount=amount, held_delta=held_delta,
                         balance_after=account.balance, ref_type=ref_type, ref_id=ref_id, key=key, note=note,
-                        actor_id=actor_id)
+                        actor_id=actor_id, created_at=max(time.time(), (last or 0) + 1e-6))
     db.add(entry)
     db.flush()
     return entry

@@ -105,3 +105,13 @@ def test_short_wallet_is_refused_and_top_up_fixes_it(client):
     assert granted.status_code == 201, granted.text
     assert client.post(f"/api/v1/market/quotes/{quote['id']}/confirm", json={}).status_code == 201
     assert client.post('/api/v1/credits/grants', json={'credits': 1, 'member_ids': ['nobody']}).status_code == 404
+
+
+def test_entries_in_one_clock_tick_keep_posting_order(client, monkeypatch):
+    wallet_id = client.get('/api/v1/credits/wallet').json()['id']
+    monkeypatch.setattr(credits.time, 'time', lambda: 1_900_000_000.0)  # every entry lands in the same tick
+    with session(write=True) as db:
+        account = db.get(credits.Wallet, wallet_id)
+        for kind in ('hold', 'release', 'charge'):
+            credits.post(db, account, kind, 0, f'tick-{kind}-{wallet_id}')
+        assert [e.kind for e in credits.recent(db, account, 3)] == ['charge', 'release', 'hold']
