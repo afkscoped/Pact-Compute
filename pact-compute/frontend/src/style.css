@@ -213,6 +213,7 @@ tbody tr:hover td { background: color-mix(in srgb, var(--raised) 55%, transparen
 .form-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 11px; align-items: start; }
 .wide { grid-column: 1 / -1; }
 label { display: grid; gap: 6px; font-size: .8rem; color: var(--text-2); font-weight: 560; }
+.field-label { display: block; margin-bottom: 6px; font-size: .8rem; color: var(--text-2); font-weight: 560; }
 input, select, textarea { min-width: 0; width: 100%; border-radius: 9px; padding: 9px 11px; border: 1px solid var(--border-strong); color: var(--text); background: var(--deep); font-size: .83rem; transition: border-color 140ms ease, box-shadow 140ms ease; }
 input:hover, select:hover, textarea:hover { border-color: var(--primary-line); }
 select { padding-right: 24px; }

@@ -53,7 +53,7 @@ export function Incidents({ user }: { user: { username: string } }) {
   const load = () => api<Incident[]>('/incidents?status=' + view).then(rows => { setItems(rows); setError(''); }).catch(failure => setError(message(failure)));
   useEffect(() => { setItems(null); void load(); const timer = window.setInterval(() => void load(), 6000); return () => window.clearInterval(timer); }, [view]);
   return <Page title="Incident queue" subtitle="Runners that went quiet, uncertain executions, rejected outputs and adjustment requests.">
-    <Panel title={view === 'active' ? 'Needs attention' : 'Resolved'} action={<select aria-label="Show incidents" value={view} onChange={event => setView(event.target.value as 'active' | 'resolved')}>
+    <Panel title={view === 'active' ? 'Needs attention' : 'Resolved'} help="Incidents list" action={<select aria-label="Show incidents" value={view} onChange={event => setView(event.target.value as 'active' | 'resolved')}>
       <option value="active">Active</option><option value="resolved">Resolved</option></select>}>
       {error && <RetryNotice onRetry={() => void load()}>{error}</RetryNotice>}
       {items === null && !error && <Loading label="Loading incidents" />}

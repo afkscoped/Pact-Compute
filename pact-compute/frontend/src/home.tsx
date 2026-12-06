@@ -20,7 +20,7 @@ export function ConsumerHome({ user, policies }: { user: User; policies: Policy[
     { done: !!bookings?.length, text: 'Reserve a GPU' },
     { done: !!bookings?.some(item => item.status === 'succeeded'), text: 'Download your results' },
   ];
-  return <Page title={'Welcome, ' + user.username} subtitle={user.organization + ' · book approved GPU capacity for your workloads'}>
+  return <Page title={'Welcome, ' + user.username} help="Home" subtitle={user.organization + ' · book approved GPU capacity for your workloads'}>
     {error && <RetryNotice onRetry={() => void load()}>{error}</RetryNotice>}
     {next && <section className="next-action" aria-labelledby="next-title">
       <small>Next step</small>

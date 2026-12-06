@@ -124,7 +124,7 @@ export function ResearchResult({ id, user }: { id: string; user: User }) {
   const main = result?.summary.carbon_aware;
   const chart = Object.entries(result?.summary ?? {}).map(([arm, m]) => ({ arm: label(arm), completed: m.completed, carbon: m.carbon_g, wait: m.wait_p95_min }));
   const priceLines = episode?.offers.map(item => ({ round: item.round, ...Object.fromEntries(item.offers.map(o => [o.provider, o.price / 100])) }));
-  return <Page title={run.title} subtitle={'Run ' + id.slice(0, 10) + ' · ' + run.jobs + ' jobs per seed · ' + countLabel(run.seeds, 'seed')}
+  return <Page title={run.title} help="Research run" subtitle={'Run ' + id.slice(0, 10) + ' · ' + run.jobs + ' jobs per seed · ' + countLabel(run.seeds, 'seed')}
     action={<div className="button-row"><LinkButton to="/research">All runs</LinkButton><LinkButton to={'/explain/experiment/' + id}>Explain</LinkButton></div>}>
     {run.error && <Notice>{run.error}</Notice>}
     {!result && <Panel title="Run progress" action={<Status value={run.status} />}><progress value={run.progress} max={100} /><p className="muted">{run.progress}% · Research worker status</p></Panel>}

@@ -11,7 +11,7 @@ from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, Field
 
 from .access import User
-from .campus import automata, compiler, conformance, inventory, market
+from .campus import automata, compiler, conformance, demand, inventory, market
 from .campus.spec import PATTERNS, Clause, check_slots, monitor, run, symbolic
 
 router = APIRouter(prefix='/api/v1/campus', tags=['campus'])
@@ -52,6 +52,8 @@ class SimulationInput(BaseModel):
     rules: list[ClauseInput] = Field(default_factory=list, max_length=6)
     enforce: bool = False
     gpus_per_owner: int = Field(default=12, ge=2, le=40)
+    # 'trace' replays real Alibaba GPU arrival timing and job lengths (load-matched); see campus/demand.py.
+    demand: Literal['synthetic', 'trace'] = 'synthetic'
 
 
 class AuditInput(BaseModel):
@@ -125,7 +127,8 @@ def simulate(payload: SimulationInput, _user: User):
     segment = market.Segment(gpus_per_owner=payload.gpus_per_owner)
     agents = [agent_factory(payload.agents[i], i)() for i in range(2)]
     enforce = conformance.enforcer(owner_rules) if payload.enforce and owner_rules else None
-    episode = market.run_episode(agents, segment, payload.weeks * 168, seed=payload.seed, enforce=enforce)
+    episode = market.run_episode(agents, segment, payload.weeks * 168, seed=payload.seed, enforce=enforce,
+                                 demand_mode=payload.demand)
     verdicts = []
     for clause in clauses:
         result = run(clause, episode.events)
@@ -134,7 +137,7 @@ def simulate(payload: SimulationInput, _user: User):
                          'witnesses': [{k: w[k] for k in ('instance', 't', 'reason')} for w in result['witnesses'][:5]]})
     return {'outcome': market.outcome(episode), 'series': _series(episode), 'verdicts': verdicts,
             'benchmarks': {'competitive': market.PRICES[market.NASH_INDEX], 'monopoly': market.PRICES[market.MONOPOLY_INDEX]},
-            'enforced': bool(enforce)}
+            'enforced': bool(enforce), 'demand': payload.demand}
 
 
 @lru_cache(maxsize=16)
@@ -163,10 +166,19 @@ def audit(payload: AuditInput, _user: User):
 def study_results(_user: User):
     from .campus.study import OUT
     found = {}
-    for name in ('study', 'rq1'):
+    for name in ('study', 'rq1', 'robustness'):
         path = OUT / f'campus-{name}.json'
         if path.exists():
             found[name] = json.loads(path.read_text(encoding='utf-8'))
     if not found:
         raise HTTPException(404, 'No campus study results yet. Run python -m pact.campus.run_study.')
     return found
+
+
+@router.get('/data')
+def data_profile(_user: User):
+    """What the real Alibaba trace contributes to the campus market, measured from the verified file."""
+    try:
+        return {'demand': demand.public_profile()}
+    except (OSError, ValueError, KeyError) as failure:
+        raise HTTPException(503, 'The verified Alibaba GPU trace is not available: ' + str(failure)) from failure

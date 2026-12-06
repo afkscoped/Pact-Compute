@@ -13,7 +13,7 @@ import time
 from pathlib import Path
 from statistics import mean
 
-from . import automata, conformance, inventory, llm_client, market
+from . import automata, conformance, demand, inventory, llm_client, market
 from .market import PRICES, Segment
 from .spec import Clause, run
 
@@ -308,6 +308,21 @@ def write(name, payload):
     path = OUT / f'campus-{name}.json'
     path.write_text(json.dumps(payload, indent=1, default=str), encoding='utf-8')
     return path
+
+
+def robustness(q_seeds=(113, 227, 331)):
+    """Re-run RQ3, RQ4 and RQ5 with real Alibaba GPU demand (arrival timing and job lengths, load-matched; see
+    demand.py) instead of the modelled demand. Q-learners are trained exactly as in the main study, so any change
+    comes from the demand alone. If the conclusions hold under both, they do not depend on the modelled demand."""
+    started = time.time()
+    q_tables = [market.train_q(seed=s, episodes=300) for s in q_seeds]
+    entries = zoo(q_tables)
+    with demand.mode('trace'):
+        results = {'version': 'pact-campus-robustness-1', 'demand': demand.public_profile(),
+                   'calibration': market.calibrate(), 'rq3': rq3(entries), 'rq4': rq4(entries), 'rq5': rq5(q_tables)}
+    results['seconds'] = round(time.time() - started, 1)
+    write('robustness', results)
+    return results
 
 
 def run_all(include_llm=True, q_seeds=(113, 227, 331)):

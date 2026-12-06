@@ -133,3 +133,45 @@ def test_campus_api_compile_simulate_and_audit(client):
     body = audit.json()
     assert body['motif']['score'] == 1.0 and body['checks'][0]['confirmed']
     assert client.get('/api/v1/campus/inventory', params={'institution': 'nowhere'}).status_code == 404
+
+
+def test_real_trace_demand_profile_is_measured_from_the_verified_alibaba_file():
+    from pact.campus import demand
+    profile = demand.public_profile()
+    assert profile['source'] == 'openb_pod_list_gpuspec33.csv'
+    assert profile['gpu_pods_in_trace'] == 7064 and profile['gpu_pods'] + profile['skipped_before_window'] == 7064
+    assert 30 < profile['window_days'] < 40 and profile['burstiness'] > 1
+    assert 1 <= profile['mean_job_hours'] <= demand.MAX_HOURS
+    assert abs(sum(profile['job_hours_share'].values()) - 1) < 0.1
+    series = demand.profile()['_multipliers']
+    assert abs(sum(series) / len(series) - 1) < 1e-9          # normalised to an average of 1
+    # Load matching: expected GPU-hours per hour equals the modelled market's.
+    real = profile['load_scale'] * profile['mean_job_hours']
+    modelled = demand.synthetic_mean_hours() * demand.synthetic_mean_diurnal()
+    assert abs(real - modelled) / modelled < 0.01
+
+
+def test_trace_mode_changes_demand_but_default_market_is_unchanged():
+    from pact.campus import demand, market
+    agents = lambda: [market.Competitive(), market.Competitive()]
+    default = market.run_episode(agents(), ticks=168, seed=4)
+    explicit = market.run_episode(agents(), ticks=168, seed=4, demand_mode='synthetic')
+    assert market.outcome(default) == market.outcome(explicit)
+    traced = market.run_episode(agents(), ticks=168, seed=4, demand_mode='trace')
+    with demand.mode('trace'):
+        switched = market.run_episode(agents(), ticks=168, seed=4)
+    assert market.outcome(traced) == market.outcome(switched) != market.outcome(default)
+    assert demand.current() == 'synthetic'
+    with pytest.raises(ValueError):
+        with demand.mode('real'):
+            pass
+
+
+def test_campus_api_real_trace_simulation_and_data_profile(client):
+    sim = client.post('/api/v1/campus/simulate', json={'agents': ['competitive', 'competitive'], 'weeks': 1, 'demand': 'trace'})
+    assert sim.status_code == 200, sim.text
+    assert sim.json()['demand'] == 'trace' and sim.json()['series']
+    assert client.post('/api/v1/campus/simulate', json={'demand': 'made-up'}).status_code == 422
+    data = client.get('/api/v1/campus/data')
+    assert data.status_code == 200, data.text
+    assert data.json()['demand']['gpu_pods_in_trace'] == 7064

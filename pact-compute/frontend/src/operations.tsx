@@ -210,7 +210,7 @@ export function AgreementView({ id, onChange }: { id: string; onChange: () => vo
     finally { setBusy(false); }
   }
   const edit = (index: number, fields: Partial<Rule>) => setDraft(current => current?.map((rule, i) => i === index ? { ...rule, ...fields } : rule) ?? null);
-  return <Page title={policy.title} subtitle={'Policy ' + policy.id.slice(0, 10) + ' · ' + policy.method}
+  return <Page title={policy.title} help="Agreement detail" subtitle={'Policy ' + policy.id.slice(0, 10) + ' · ' + policy.method}
     action={<LinkButton to="/agreements">All agreements</LinkButton>}>
     <div className="content-grid">
       <Panel title="Original agreement" action={<Status value={policy.status} />}>
@@ -429,7 +429,7 @@ export function JobView({ id, user, onChange }: { id: string; user: User; onChan
     try { await post('/jobs/' + id + '/reconcile', { note }); setNote(''); refresh(); onChange(); }
     catch (value) { setFailure(message(value)); }
   }
-  return <Page title={job.title} subtitle={label(job.mode) + ' · ' + job.sample_count + ' images · Submitted ' + date(job.created_at)}
+  return <Page title={job.title} help="Job detail" subtitle={label(job.mode) + ' · ' + job.sample_count + ' images · Submitted ' + date(job.created_at)}
     action={<LinkButton to="/jobs">Back to queue</LinkButton>}>
     {failure && <Notice>{failure}</Notice>}
     <div className="metrics-grid">
@@ -510,7 +510,7 @@ export function Capacity({ runners, onChange, canEnroll = false }: { runners: Ru
       </form>
       {issued && <Notice type="success">Runner <b>{issued.id}</b> created. Copy this token now into the GPU host's runner configuration; it will not be shown again: <code>{issued.token}</code></Notice>}
     </Panel>}
-    <div className="content-grid">{runners.map(runner => <Panel key={runner.id} title={runner.name} subtitle={runner.device} action={<Status value={runner.paused ? 'paused' : runner.online ? 'online' : 'offline'} />}>
+    <div className="content-grid">{runners.map(runner => <Panel key={runner.id} title={runner.name} help="Runner" subtitle={runner.device} action={<Status value={runner.paused ? 'paused' : runner.online ? 'online' : 'offline'} />}>
       <div className="form-facts"><span>Reported VRAM <b>{num(runner.vram_mib / 1024)} GiB</b></span><span>Grid zone <b>{runner.zone ?? 'Unconfigured'}</b></span>
         <span>Last heartbeat <b>{date(runner.last_seen)}</b></span><span>Hourly rate <b>{money(runner.rate_cents)}</b></span></div>
       <div className="button-row"><button className="button secondary" onClick={() => toggle(runner)}>{runner.paused ? 'Resume dispatch' : 'Pause dispatch'}</button></div>

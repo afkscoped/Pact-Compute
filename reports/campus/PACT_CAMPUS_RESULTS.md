@@ -139,3 +139,42 @@ Chosen: none of the templates meets the goal.
 | p1 | 4 | 72 | 0.217 | 0.217 | 1.052 | 50 | 0 | 1 |
 | p2 | 4 | 72 | 0.862 | 0.862 | 1.503 | 40 | 0 | 0 |
 
+## Robustness · real Alibaba GPU demand
+
+The same RQ3-RQ5 experiments rerun with demand timing and job lengths taken from `openb_pod_list_gpuspec33.csv` (SHA-256 verified): 7039 GPU pods over 34.3 days (25 older pods before the collection window skipped). Real arrivals average 8.553 per hour with burstiness (variance/mean) 5.98; 81.3% of real jobs finish within one hour (mean 1.805 h versus 2.426 h modelled). Arrivals are scaled by 0.803 so total GPU-hours match the modelled market. The semester calendar, willingness to pay, patience and deadlines stay modelled.
+
+Calibration: joint-profit maximum index 3 (modelled) and 3 (real); static Nash index 1 (modelled) and none (best responses cycle) (real). Price indices keep the fixed reference prices in both runs.
+
+### RQ3 under real demand
+
+| Method | F1 modelled | F1 real | False alarms modelled | False alarms real |
+| --- | --- | --- | --- | --- |
+| markup_threshold | 0.625 | 0.625 | 0.714 | 0.714 |
+| impulse_response | 0.901 | 0.882 | 0.014 | 0.048 |
+| automaton_motif_active | 0.909 | 0.909 | 0 | 0 |
+| automaton_motif_passive_logs | 0 | 0 | 0 | 0 |
+
+### RQ4 under real demand
+
+| Measure | Modelled | Real |
+| --- | --- | --- |
+| pairs | 96 | 96 |
+| predicted | 70 | 70 |
+| confirmed | 70 | 70 |
+| observed in market | 16 | 16 |
+| predicted and observed | 16 | 16 |
+| precision confirmed | 1 | 1 |
+| recall of observed | 1 | 1 |
+| predicted never observed | 54 | 54 |
+| mean first observed hour | 1.7 | 1.6 |
+| random testing found | 70 | 70 |
+
+### RQ5 under real demand
+
+| Pair | Demand | Deadline index, no rule | Meets goal (bots frozen) | Meets goal (after re-learning) |
+| --- | --- | --- | --- | --- |
+| q_learning | modelled | 0.96 | no single price increase above 50%; price at most 2.2 credits per GPU-hour during deadline weeks; price at most 1.6 credits per GPU-hour during deadline weeks | none |
+| q_learning | real | 0.915 | no single price increase above 50%; price at most 1.6 credits per GPU-hour during deadline weeks | no single price increase above 50%; price at most 1.6 credits per GPU-hour during deadline weeks |
+| punisher_pair | modelled | 1 | none | none |
+| punisher_pair | real | 1 | none | none |
+
