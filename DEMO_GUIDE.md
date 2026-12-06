@@ -173,7 +173,7 @@ Optional extras if asked: **Team** invitations and the reviewer approving a stud
 
 | Question | Result | Say also |
 | --- | --- | --- |
-| RQ1 rule compiling | Deterministic compiler: slot F1 1.0 on template wording, **0.77** on LLM-paraphrased wording; LLM methods 1.0 on both | LLM help matters for unseen wording; the verifier keeps it safe |
+| RQ1 rule compiling (40 documents per test set) | Deterministic compiler: slot F1 1.0 on template wording, **0.86** on LLM-paraphrased wording; LLM methods 0.96–0.98 on both | The deterministic compiler is perfect on wording it knows but drops on new wording; LLMs generalise better, and the guided LLM's verifier asks a reviewer instead of guessing |
 | RQ2 automata fidelity | L\* reaches next-action accuracy 1.0 on all 16 agents with small machines (1–19 states); RPNI drops to 0.85 on one Q-learner | Active learning beats learning from logs |
 | RQ3 collusion detection | Automaton motif (active): precision 1.0, recall 0.83, F1 **0.91**, 0 false alarms; markup threshold F1 0.63 with 71% false alarms | Misses the one-step punisher; passive-log motif finds nothing (F1 0) — honest negative result |
 | RQ4 predicting violations | 70 predicted violations, all 70 confirmed on the real bot; all 16 violations seen in ten simulated markets were among them (those appeared after 1.7 h on average) | 54 predicted breaks never happened in ten runs — prediction finds more than observation |

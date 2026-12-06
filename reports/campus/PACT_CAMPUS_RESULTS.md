@@ -19,16 +19,16 @@ Static Nash price index 1 and joint-profit maximum index 3 (price grid in credit
 
 ## RQ1 · Compiling campus policies
 
-Template held-out set: 103 clauses in 20 documents. Paraphrased held-out set (rewritten by an LLM, numbers checked): 92 clauses, 11 sentences dropped because a number or course code changed.
+Template held-out set: 201 clauses in 40 documents. Paraphrased held-out set (rewritten by an LLM, numbers checked): 184 clauses, 17 sentences dropped because a number or course code changed.
 
 | Method | Test set | Slot F1 | 95% CI | Pattern F1 | Unsupported rate | Behavioural agreement | Review requests |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | local | template_heldout | 1 | 1–1 | 1 | 0 | 1 | 1 |
-| local | paraphrased_heldout | 0.768 | 0.703–0.833 | 0.781 | 0 | 0.703 | 1 |
-| direct_llm | template_heldout | 1 | 1–1 | 1 | 0 | 1 | 0 |
-| direct_llm | paraphrased_heldout | 1 | 1–1 | 1 | 0 | 1 | 0 |
-| guided_llm | template_heldout | 1 | 1–1 | 1 | 0 | 1 | 1 |
-| guided_llm | paraphrased_heldout | 1 | 1–1 | 1 | 0 | 1 | 1 |
+| local | paraphrased_heldout | 0.858 | 0.815–0.898 | 0.864 | 0.007 | 0.793 | 5 |
+| direct_llm | template_heldout | 0.97 | 0.931–0.995 | 0.975 | 0.01 | 0.974 | 0 |
+| direct_llm | paraphrased_heldout | 0.984 | 0.962–1 | 0.989 | 0.005 | 0.988 | 0 |
+| guided_llm | template_heldout | 0.957 | 0.915–0.988 | 0.957 | 0.082 | 1 | 1 |
+| guided_llm | paraphrased_heldout | 0.976 | 0.95–0.995 | 0.981 | 0.022 | 0.99 | 5 |
 
 ## RQ2 · Fidelity of learned behaviour automata
 
