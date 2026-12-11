@@ -152,7 +152,7 @@ Results are written to `.local/evaluations/campus-rq1.json` and `campus-study.js
 
 ### Campus credits
 
-Every member has a credit wallet in each workspace; open **Credits** in the console or the chip in the top bar. Students receive a weekly grant (`PACT_WEEKLY_GRANT_CREDITS`, default 50 credits). Confirming a booking holds the quote's maximum charge and is refused when the wallet is short. When the job ends the hold is released, the actual GPU usage is charged, and the producer workspace's treasury is paid. Admins and operators can top up every student wallet from the Credits page (`POST /api/v1/credits/grants`). Every change is an append-only ledger row; run `alembic upgrade head` once to create the tables (schema head `0008`).
+Every member has a credit wallet in each workspace; open **Credits** in the console or the chip in the top bar. Students receive a weekly grant (`PACT_WEEKLY_GRANT_CREDITS`, default 50 credits). Confirming a booking holds the quote's maximum charge and is refused when the wallet is short. When the job ends the hold is released, the actual GPU usage is charged, and the producer workspace's treasury is paid. Admins and operators can top up every student wallet from the Credits page (`POST /api/v1/credits/grants`). Every change is an append-only ledger row; run `alembic upgrade head` once to create the tables (schema head `0009`).
 
 ## Reproduce the publication study
 

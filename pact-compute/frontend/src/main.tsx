@@ -9,7 +9,7 @@ import { BookingDetail, Bookings, Exchange } from './exchange';
 import { Team, WorkspaceSwitcher } from './team';
 import { Incidents } from './incident-queue';
 import { ConsumerHome } from './home';
-import { api, go, Loading, message, Notice, post, RetryNotice, type Config, type Dataset, type Job, type Policy, type Run, type Runner, type User } from './shared';
+import { api, go, Loading, message, Notice, post, RequestError, RetryNotice, type Config, type Dataset, type Job, type Policy, type Run, type Runner, type User } from './shared';
 import { Button, DropdownContent, DropdownItem, DropdownLabel, DropdownMenu, DropdownSeparator, DropdownTrigger, Kbd, PageSkeleton, Sheet, Tooltip, TooltipProvider } from './ui';
 import { CommandPalette } from './ui/command-palette';
 import { HelpProvider, PlainToggle } from './help/kit';
@@ -98,6 +98,8 @@ function Login({ signIn }: { signIn: (user: User) => void }) {
   const [workspace, setWorkspace] = useState('');
   const [organization, setOrganization] = useState('');
   const [password, setPassword] = useState('');
+  const [otp, setOtp] = useState('');
+  const [needOtp, setNeedOtp] = useState(false); // the account has MFA: ask for its code
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
 
@@ -110,6 +112,8 @@ function Login({ signIn }: { signIn: (user: User) => void }) {
     setUsername('');
     setOrganization('');
     setPassword('');
+    setOtp('');
+    setNeedOtp(false);
     setError('');
   }
 
@@ -128,10 +132,13 @@ function Login({ signIn }: { signIn: (user: User) => void }) {
         go('/learn');
         signIn(user);
       } else {
-        signIn(await post<User>('/session', { username, password, workspace }));
+        signIn(await post<User>('/session', { username, password, workspace, code: needOtp ? otp.trim() : undefined }));
       }
     }
-    catch (failure) { setError(message(failure)); }
+    catch (failure) {
+      if (failure instanceof RequestError && (failure.code === 'mfa_required' || failure.code === 'mfa_invalid')) setNeedOtp(true);
+      setError(message(failure));
+    }
     finally { setBusy(false); }
   }
   const features = [
@@ -164,7 +171,7 @@ function Login({ signIn }: { signIn: (user: User) => void }) {
         const next = event.target.value;
         setWorkspace(next);
         setError('');
-        if (!creating) { setUsername(''); setPassword(''); }
+        if (!creating) { setUsername(''); setPassword(''); setOtp(''); setNeedOtp(false); }
       }}>{!creating && <><option value="" disabled>Select your workspace</option><option value="operations">Operations and research</option></>}
         <option value="producer">Producer (GPU owner)</option><option value="consumer">Consumer (student)</option></select></label>}
       {creating && !joining && <label>Organization name<input value={organization} autoComplete="organization" required maxLength={100}
@@ -177,6 +184,8 @@ function Login({ signIn }: { signIn: (user: User) => void }) {
         autoComplete={creating || joining ? 'new-password' : 'current-password'} required minLength={creating || joining ? 12 : undefined} maxLength={200}
         aria-describedby={creating ? 'password-help' : undefined} onChange={event => setPassword(event.target.value)} /></label>
         {creating && <small id="password-help">Use at least 12 characters.</small>}</div>
+      {needOtp && !creating && !joining && <label>Authentication code<input value={otp} required autoFocus inputMode="numeric" autoComplete="one-time-code"
+        spellCheck={false} maxLength={20} placeholder="6-digit code or a recovery code" onChange={event => setOtp(event.target.value)} /></label>}
       {error && <Notice>{error}</Notice>}
       <Button variant="primary" size="lg" type="submit" disabled={busy} className="justify-between">
         {joining ? (busy ? 'Joining…' : 'Join workspace') : creating ? (busy ? 'Creating account…' : 'Create account') : (busy ? 'Signing in…' : 'Sign in')}<ArrowRight size={17} />

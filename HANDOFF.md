@@ -59,7 +59,7 @@ After the mentor review, PACT-Compute became an **admin-operated GPU allocation 
 | CLI | `cli.py` (`scripts/pact.ps1`, `scripts/pact.sh`) | ✅ Commands: `login submit jobs logs verify grants quota credits budgets usage users audit rules nodes twin integrity k8s settings gpu` |
 | API | `api.py` → `/api/v2` | ✅ Authorization matrix test (`tests/v2_policy.py`) covers every route |
 | Console | `frontend/src/platform.tsx` | ✅ Works. ⚠️ Polling tables, mixed with old pages. A full redesign is planned (task U*) |
-| Migration | `backend/migrations/versions/0009_gpu_platform_v2_tables.py` | ✅ Upgrade, downgrade and upgrade clean on SQLite. ❌ Never applied to PostgreSQL |
+| Migration | `backend/migrations/versions/0009_gpu_platform_v2_tables.py` | ✅ Upgrade, downgrade and upgrade clean on SQLite and on a scratch PostgreSQL 16 (`alembic check` clean); CI applies it on PostgreSQL 18. ❌ Not yet on a hosted database (task H1) |
 
 **Verified on 11 December 2026:**
 * Backend: **596 passed, 9 skipped** (isolated SQLite).
@@ -99,7 +99,7 @@ After the mentor review, PACT-Compute became an **admin-operated GPU allocation 
 
 ### 3. How to run it
 
-All commands are Windows PowerShell from `pact-compute/` unless marked otherwise. Tested with Python 3.11 and 3.14, Node 22+ and Docker Desktop 4.x. A fresh clone of this branch passed the steps below on 12 December 2026.
+All commands are Windows PowerShell from `pact-compute/` unless marked otherwise. Tested with Python 3.11, 3.12 (CI's version; `uv python install 3.12` needs no system install) and 3.14, Node 22+ and Docker Desktop 4.x. Keep the clone outside OneDrive. A fresh clone of this branch passed the steps below on 12 December 2026.
 
 **3.1 Get the code** (clone to a SHORT path: under a deep path pip silently drops files):
 ```powershell
@@ -324,8 +324,11 @@ Legend:
   * gangs use `kai.scheduler/batch-min-member`.
 * The API calls `kubectl` with the `KUBECONFIG` of the terminal it was started from.
 * Simulated telemetry is labelled `simulated`, and the console says so. Do not present it as real measurements.
+* `/api/v2` ignores the console's workspace switch: a member who switched to another workspace with `/api/v1/session/workspace` still gets their home workspace and role on `/api/v2` (and in the GPU platform pages). Not a privilege escalation, but confusing; deciding whether v2 should follow the switch is open.
+* Both sign-in endpoints must stay on `platform/identity.login`; a separate password check would bypass the lock, suspension and MFA again.
 
 ### 6. Progress log
+- 2026-12-12 (branch `sasha/fix-v1-login-bypass`): the console sign-in `/api/v1/session` skipped the account lock, suspension and MFA that `/api/v2/auth/login` enforces, and `/api/v2` accepted its cookie (an MFA account reached `/api/v2` with only a password; a suspended account could sign back in to the console). It now uses `identity.login`; v1 requests also refuse sessions v2 refuses; the sign-in form asks for the code when MFA is enrolled. Tests: `tests/test_login_parity.py` (3 of 5 fail before the fix). Also verified this day on a fresh clone: Python 3.12 lock install, migrations and `tests/postgres` on a local PostgreSQL 16 (via `pgserver`).
 - 2026-12-12: Merged into `main` (PR #7). CI found a flaky reclaim tie-break (in-quota job reclaimed before borrowed work when start times tied) and a stale migration-head test; both fixed. CI applied migration 0009 cleanly on PostgreSQL 18.
 - 2026-12-11: Platform implemented; live Kubernetes verified on Docker Desktop; audit and plan written (`PACT-Compute_Plan_v3.md`); this handoff written. Next: H1, H2, R1, C1, U1.
 
