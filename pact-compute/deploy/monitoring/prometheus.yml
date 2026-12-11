@@ -1,0 +1,18 @@
+# Prometheus scrape configuration for the PACT-Compute GPU platform (task H6).
+# /api/v2/metrics serves every GPU's latest sample with DCGM-exporter metric names and the labels
+# gpu, UUID, Hostname, modelName and provenance ("real" or "simulated").
+#
+# The route needs a signed-in admin, operator or auditor. Create a dedicated auditor account and a read-only API token
+# for it (deploy/monitoring/README.md), save the token in the file named below, and never put it in this file.
+global:
+  scrape_interval: 15s
+
+scrape_configs:
+  - job_name: pact-gpus
+    metrics_path: /api/v2/metrics
+    scheme: http                      # https behind TLS (for example tailscale serve)
+    authorization:
+      type: Bearer
+      credentials_file: /etc/prometheus/pact-metrics-token
+    static_configs:
+      - targets: ['127.0.0.1:8765']   # the PACT API (PACT_URL without the scheme)

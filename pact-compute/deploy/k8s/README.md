@@ -12,7 +12,7 @@ and move pools to Kubernetes one at a time.
 | [KAI Scheduler](https://github.com/kai-scheduler/KAI-Scheduler) | Queues (`scheduling.run.ai/v2`), PodGroups (`v2alpha2`), `gpu-fraction`, reclaim, gangs |
 | [KWOK](https://kwok.sigs.k8s.io) | Fake nodes, so a laptop can model a 64-GPU cluster |
 | [fake-gpu-operator](https://github.com/run-ai/fake-gpu-operator) | Advertises simulated GPUs on KWOK nodes with DCGM-style metrics |
-| kube-prometheus-stack (optional) | Prometheus and Grafana for the cluster |
+| kube-prometheus-stack (optional) | Prometheus and Grafana for the cluster; scrape job and GPU dashboard for the PACT API in `deploy/monitoring/` |
 
 ## 1. Start a development cluster
 
