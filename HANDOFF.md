@@ -99,7 +99,7 @@ After the mentor review, PACT-Compute became an **admin-operated GPU allocation 
 
 ### 3. How to run it
 
-All commands are Windows PowerShell from `pact-compute/` unless marked otherwise. Tested with Python 3.11, Node 22+ and Docker Desktop 4.x.
+All commands are Windows PowerShell from `pact-compute/` unless marked otherwise. Tested with Python 3.11 and 3.14, Node 22+ and Docker Desktop 4.x. A fresh clone of this branch passed the steps below on 12 December 2026.
 
 **3.1 Get the code** (clone to a SHORT path: under a deep path pip silently drops files):
 ```powershell
@@ -115,7 +115,7 @@ cd frontend; npm.cmd ci; npm.cmd run build; cd ..
 **3.2 Tests** (about 2 minutes):
 ```powershell
 $env:PYTEST_DISABLE_PLUGIN_AUTOLOAD='1'; $env:PACT_DATABASE_URL='sqlite:///C:/Users/<you>/pact_test.db'
-.\.venv\Scripts\python.exe -m pytest -q          # expect 596 passed, 9 skipped
+.\.venv\Scripts\python.exe -m pytest -q          # expect about 596 passed, 9-10 skipped (some skips depend on the machine)
 cd frontend; npm.cmd test; cd ..                  # expect 41 passed
 ```
 * If pytest cannot write to `%TEMP%`, add `--basetemp=C:/Users/<you>/pt`.

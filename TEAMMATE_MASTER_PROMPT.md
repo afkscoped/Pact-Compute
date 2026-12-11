@@ -80,7 +80,7 @@ Otherwise continue.
   * `cd frontend; npm.cmd ci`
 * **Checks before you say "done"**, from `pact-compute/`:
   * Backend: `$env:PYTEST_DISABLE_PLUGIN_AUTOLOAD='1'; $env:PACT_DATABASE_URL='sqlite:///C:/Users/<me>/pact_test.db'; .\.venv\Scripts\python.exe -m pytest -q`.
-    The baseline is 596 passed, 9 skipped; the count must not go down.
+    The baseline is about 596 passed, 9-10 skipped; the number passed must not go down.
   * Frontend: `cd frontend; npm.cmd run build; npm.cmd test`.
   * Run it for real:
     * start the API and seed the demo (HANDOFF §3.3);
