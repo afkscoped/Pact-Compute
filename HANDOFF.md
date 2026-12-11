@@ -23,7 +23,7 @@ Everything below is on `sasha/batch-1`, which is not merged yet. A single pull r
 * H6 Prometheus scrape job and Grafana dashboard: `fbb40e4` (not yet run against a live Prometheus or Grafana)
 * U5 first item, connect-a-GPU status and copy buttons: `9b29f50`
 * U3 per-person page with sign-in timeline: `8d18c67`
-* U2 metering lines on the workload page: `git log --grep "U2:"`
+* U2 metering lines on the workload page: `ca540f3`
 * Metrics escaping, HELP and TYPE: `f17abcd`; carbon notes when fetching is off: `733fd30`; migration check and Before deploying: `2971787`
 * CLAUDE.md working rules: `db33ae3`
 
