@@ -1014,7 +1014,7 @@ class BudgetBody(BaseModel):
     limit_credits: float = Field(ge=0, le=10_000_000)
     burn_limit_credits_hour: float | None = Field(default=None, ge=0)
     max_concurrent_gpus: float | None = Field(default=None, ge=0, le=1000)
-    soft_thresholds: list[float] = Field(default_factory=lambda: [0.5, 0.8, 0.95])
+    soft_thresholds: list[float] = Field(default_factory=lambda: list(metering.DEFAULT_THRESHOLDS))
     hard_action: Literal['suspend', 'block'] = 'suspend'
     overdraft_credits: float = Field(default=0, ge=0)
 
@@ -1025,9 +1025,7 @@ def budgets(p: P):
     with session() as db:
         out = []
         for b in db.scalars(select(Budget).where(Budget.org_id == p.org_id)):
-            spent = metering.spent_cents(db, p.org_id, b.scope_type, b.scope_id, metering.period_start(b.period))
-            out.append({**budget_view(b), 'spent_cents': round(spent, 2),
-                        'burn_cents_hour': round(metering.burn_rate(db, p.org_id, b.scope_type, b.scope_id), 2)})
+            out.append({**budget_view(b), **metering.budget_status(db, b)})
         return out
 
 

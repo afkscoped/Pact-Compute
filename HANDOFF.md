@@ -260,10 +260,10 @@ Legend:
   - [ ] Fetch GB carbon intensity from the free NESO API (no key), cached, with the existing file as fallback.
   - [ ] Show it on the energy page.
   - [ ] The twin can use the live series.
-- [ ] **C3 (P2, T)** Budget forecasting.
-  - [ ] Projected empty date per project.
-  - [ ] Alerts at 50/80/100 %.
-  - [ ] Email or Discord notification channels for Nagios-style alerts.
+- [x] **C3 (P2, T)** Budget forecasting. (12 Dec 2026, branch `sasha/C3-budget-forecast`)
+  - [x] Projected empty date per project (*Usage and budgets* → Project credits) and per budget (when its limit is reached).
+  - [x] Alerts at 50/80/100 % (100 % always alerts, also for budgets saved with the old 95 % default).
+  - [x] Discord notification channel: the monitoring webhook (`pact settings set monitoring webhook_url=<Discord webhook URL>`) now sends a Discord-compatible `content` field, carries budget alerts too, and is sent in the background. Email is not done: it needs a mail account (SMTP) the team does not have.
 
 #### U: UI redesign (plan §4: four workspaces by role; agree the look with the repo owner before building)
 - [ ] **U1 (P1, T)** Shell and design kit.
@@ -326,6 +326,7 @@ Legend:
 * Simulated telemetry is labelled `simulated`, and the console says so. Do not present it as real measurements.
 
 ### 6. Progress log
+- 2026-12-12 (branch `sasha/C3-budget-forecast`): C3 done. `metering.forecast`/`budget_status`/`period_end` give each budget's limit date at the current 15-minute burn rate and whether that is before the period ends; `/api/v2/budgets` returns them. Budget alerts always include 100 %, name the project or person, and go to the monitoring webhook. `monitoring._webhook` adds Discord's `content` field and posts from a background thread (it used to block the controller's write transaction for up to 3 s per alert). Console: budget forecast line and a *Project credits* panel. Verified: 5 new tests (all fail before), full suite 601 passed / 10 skipped, frontend build + 41 tests, and a run over the API with a real local HTTP webhook receiving the 50/80/100 % alerts. Left: email channel (needs SMTP).
 - 2026-12-12: Merged into `main` (PR #7). CI found a flaky reclaim tie-break (in-quota job reclaimed before borrowed work when start times tied) and a stale migration-head test; both fixed. CI applied migration 0009 cleanly on PostgreSQL 18.
 - 2026-12-11: Platform implemented; live Kubernetes verified on Docker Desktop; audit and plan written (`PACT-Compute_Plan_v3.md`); this handoff written. Next: H1, H2, R1, C1, U1.
 
