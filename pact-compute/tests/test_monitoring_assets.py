@@ -28,8 +28,10 @@ ASSETS = Path(__file__).resolve().parents[1] / 'deploy' / 'monitoring'
 DASHBOARD = json.loads((ASSETS / 'grafana-pact-gpus.json').read_text(encoding='utf-8'))
 SCRAPE = (ASSETS / 'prometheus.yml').read_text(encoding='utf-8')
 EMITTED = set(inventory.DCGM.values())
-# One Prometheus text-format sample line: name{label="value",...} number
-SAMPLE = re.compile(r'^[a-zA-Z_:][a-zA-Z0-9_:]*\{([a-zA-Z_][a-zA-Z0-9_]*="[^"\\\n]*")(,[a-zA-Z_][a-zA-Z0-9_]*="[^"\\\n]*")*\} -?[0-9.]+([eE][-+]?[0-9]+)?$')
+# One Prometheus text-format sample line: name{label="value",...} number. A label value may hold any character except a
+# raw quote, backslash or newline; those three must be escaped as \", \\ and \n.
+VALUE = r'"(?:[^"\\\n]|\\["\\n])*"'
+SAMPLE = re.compile(r'^[a-zA-Z_:][a-zA-Z0-9_:]*\{[a-zA-Z_][a-zA-Z0-9_]*=' + VALUE + r'(,[a-zA-Z_][a-zA-Z0-9_]*=' + VALUE + r')*\} -?[0-9.]+([eE][-+]?[0-9]+)?$')
 S = str(time.time_ns() % 10 ** 9)
 
 
@@ -72,6 +74,10 @@ def tokens():
         inventory.create_simulated_node(db, admin, f'mon{S}', 'monpool', 'a100-80-pcie', count=1)
         db.flush()
         db.get(Gpu, f'mon{S}:0').last_metrics = {'util': 87, 'power_w': 212.5, 'temp_c': 61, 'mem_used_mib': 30000}
+        inventory.create_simulated_node(db, admin, f'odd{S}', 'monpool', 'a100-80-pcie', count=1)
+        db.flush()
+        odd = db.get(Gpu, f'odd{S}:0')
+        odd.model, odd.last_metrics = 'Lab "spare" card \\ rev\n2', {'util': 5, 'energy_mj': 1234}
     out = {}
     for name, password in ((f'metrics{S}', auditor_pw), (f'viewer{S}', consumer_pw)):
         c = TestClient(app)
@@ -86,11 +92,36 @@ def test_a_read_only_auditor_token_can_scrape_valid_lines(tokens):
     with TestClient(app) as prometheus:
         r = prometheus.get('/api/v2/metrics', headers={'Authorization': 'Bearer ' + tokens['metrics']})
     assert r.status_code == 200 and r.headers['content-type'].startswith('text/plain')
-    lines = [line for line in r.text.splitlines() if line]
+    lines = [line for line in r.text.splitlines() if line and not line.startswith('#')]
     assert lines and all(SAMPLE.match(line) for line in lines), [line for line in lines if not SAMPLE.match(line)][:3]
     mine = [line for line in lines if f'Hostname="mon{S}"' in line]
     assert any(line.startswith('DCGM_FI_DEV_GPU_UTIL{') and line.endswith(' 87') for line in mine)
     assert all('provenance="simulated"' in line for line in mine)
+
+
+def test_label_values_are_escaped_and_families_have_help_and_type(tokens):
+    with TestClient(app) as prometheus:
+        text = prometheus.get('/api/v2/metrics', headers={'Authorization': 'Bearer ' + tokens['metrics']}).text
+    assert 'modelName="Lab \\"spare\\" card \\\\ rev\\n2"' in text  # quote, backslash and newline escaped
+    families, seen, current = {}, [], None
+    for line in text.splitlines():
+        if line.startswith('# HELP '):
+            current = line.split()[2]
+            families.setdefault(current, {'help': 0, 'type': None, 'samples': 0})['help'] += 1
+            seen.append(current)
+        elif line.startswith('# TYPE '):
+            name, kind = line.split()[2:4]
+            assert name == current and kind in ('gauge', 'counter'), line
+            families[name]['type'] = kind
+        elif line:
+            name = line.split('{')[0]
+            assert name == current, f'{name} sample outside its family block'
+            families[name]['samples'] += 1
+    assert len(seen) == len(set(seen)), 'a family appears twice'
+    assert all(f['help'] == 1 and f['type'] and f['samples'] for f in families.values()), families
+    assert families['DCGM_FI_DEV_TOTAL_ENERGY_CONSUMPTION']['type'] == 'counter'
+    assert families['DCGM_FI_DEV_GPU_UTIL']['type'] == 'gauge'
+    assert set(families) <= EMITTED
 
 
 def test_a_consumer_token_cannot_scrape(tokens):

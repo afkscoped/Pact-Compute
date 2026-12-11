@@ -846,16 +846,25 @@ def prometheus(p: P):
     """Prometheus text exposition with DCGM-compatible metric names, so Grafana dashboards built for dcgm-exporter work."""
     need(p, *READ_ALL)
     from fastapi.responses import PlainTextResponse
-    lines = []
+
+    def value(v):  # text-format label escaping: backslash, double quote and newline
+        return str(v).replace('\\', '\\\\').replace('"', '\\"').replace('\n', '\\n')
+    families = {name: [] for name in inventory.DCGM.values()}  # each family's samples together, after its HELP and TYPE
     with session() as db:
         for node in db.scalars(select(Node).where(Node.org_id == p.org_id)):
             for gpu in db.scalars(select(Gpu).where(Gpu.node_id == node.id)):
                 latest = inventory.HUB.latest(gpu.id)
                 metrics = latest[1] if latest else gpu.last_metrics or {}
-                labels = f'gpu="{gpu.index}",UUID="{gpu.uuid or gpu.id}",Hostname="{node.id}",modelName="{gpu.model}",provenance="{node.provenance}"'
+                labels = ','.join(f'{k}="{value(v)}"' for k, v in (('gpu', gpu.index), ('UUID', gpu.uuid or gpu.id), ('Hostname', node.id),
+                                                                    ('modelName', gpu.model), ('provenance', node.provenance)))
                 for key, name in inventory.DCGM.items():
                     if metrics.get(key) is not None:
-                        lines.append(f'{name}{{{labels}}} {metrics[key]}')
+                        families[name].append(f'{name}{{{labels}}} {metrics[key]}')
+    lines = []
+    for name, samples in families.items():
+        if samples:
+            kind, text = inventory.DCGM_HELP[name]
+            lines += [f'# HELP {name} {text}', f'# TYPE {name} {kind}', *samples]
     return PlainTextResponse('\n'.join(lines) + '\n')
 
 

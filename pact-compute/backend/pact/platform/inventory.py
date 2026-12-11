@@ -33,6 +33,20 @@ DCGM = {  # internal metric -> DCGM exporter field name (units match dcgm-export
     'mem_clock_mhz': 'DCGM_FI_DEV_MEM_CLOCK', 'mem_util': 'DCGM_FI_DEV_MEM_COPY_UTIL', 'sm_active': 'DCGM_FI_PROF_SM_ACTIVE',
     'energy_mj': 'DCGM_FI_DEV_TOTAL_ENERGY_CONSUMPTION', 'xid': 'DCGM_FI_DEV_XID_ERRORS', 'pcie_tx_kbs': 'DCGM_FI_PROF_PCIE_TX_BYTES',
 }
+DCGM_HELP = {  # DCGM field -> (Prometheus type, help text), following dcgm-exporter's descriptions
+    'DCGM_FI_DEV_GPU_UTIL': ('gauge', 'GPU utilization (in %).'),
+    'DCGM_FI_DEV_FB_USED': ('gauge', 'Framebuffer memory used (in MiB).'),
+    'DCGM_FI_DEV_FB_FREE': ('gauge', 'Framebuffer memory free (in MiB).'),
+    'DCGM_FI_DEV_POWER_USAGE': ('gauge', 'Power draw (in W).'),
+    'DCGM_FI_DEV_GPU_TEMP': ('gauge', 'GPU temperature (in C).'),
+    'DCGM_FI_DEV_SM_CLOCK': ('gauge', 'SM clock frequency (in MHz).'),
+    'DCGM_FI_DEV_MEM_CLOCK': ('gauge', 'Memory clock frequency (in MHz).'),
+    'DCGM_FI_DEV_MEM_COPY_UTIL': ('gauge', 'Memory utilization (in %).'),
+    'DCGM_FI_PROF_SM_ACTIVE': ('gauge', 'Ratio of cycles an SM has at least 1 warp assigned (0 to 1).'),
+    'DCGM_FI_DEV_TOTAL_ENERGY_CONSUMPTION': ('counter', 'Total energy consumption since boot (in mJ).'),
+    'DCGM_FI_DEV_XID_ERRORS': ('gauge', 'Value of the last XID error encountered.'),
+    'DCGM_FI_PROF_PCIE_TX_BYTES': ('gauge', 'PCIe transmit rate reported by the agent (in KB/s).'),
+}
 
 
 class InventoryError(Exception):
