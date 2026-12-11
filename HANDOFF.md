@@ -105,7 +105,6 @@ All commands are Windows PowerShell from `pact-compute/` unless marked otherwise
 ```powershell
 git clone https://github.com/afkscoped/Pact-Compute.git C:\pf
 cd C:\pf
-git switch claude/gpu-allocation-platform-b27b86   # until it is merged into main
 cd pact-compute
 python -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -r requirements-dev.txt
@@ -327,6 +326,7 @@ Legend:
 * Simulated telemetry is labelled `simulated`, and the console says so. Do not present it as real measurements.
 
 ### 6. Progress log
+- 2026-12-12: Merged into `main` (PR #7). CI found a flaky reclaim tie-break (in-quota job reclaimed before borrowed work when start times tied) and a stale migration-head test; both fixed. CI applied migration 0009 cleanly on PostgreSQL 18.
 - 2026-12-11: Platform implemented; live Kubernetes verified on Docker Desktop; audit and plan written (`PACT-Compute_Plan_v3.md`); this handoff written. Next: H1, H2, R1, C1, U1.
 
 ## PACT-Campus — 5 December 2026 (branch `campus-automata`, local commits only, nothing pushed)
