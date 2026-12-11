@@ -82,6 +82,7 @@ class Running:
     priority: int = 50
     started_at: float = 0.0
     protected_until: float = 0.0
+    over_quota: bool = False  # admitted on borrowed capacity: reclaimed before the queue's in-quota work
 
     @property
     def units(self):
@@ -372,7 +373,7 @@ def _reclaim(cluster, req, by_name, path, used, now, strategy, score, veto):
 
     victims = [r for r in cluster.running.values()
                if r.preemptible and r.id != req.id and r.protected_until <= now and r.queue != req.queue and over_quota(r)]
-    victims.sort(key=lambda r: (r.priority, -r.started_at))
+    victims.sort(key=lambda r: (r.priority, not r.over_quota, -r.started_at))  # borrowed capacity goes back first
     same = [r for r in cluster.running.values()
             if r.preemptible and r.queue == req.queue and r.priority < req.priority and r.protected_until <= now]
     same.sort(key=lambda r: (r.priority, -r.started_at))

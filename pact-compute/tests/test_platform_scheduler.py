@@ -39,6 +39,19 @@ def test_reclaim_borrowed_gpus_for_guaranteed_quota():
     assert d.preemptions['v4']['code'] == 'RECLAIMED'
 
 
+
+def test_reclaim_takes_borrowed_work_before_in_quota_work_on_equal_start():
+    # Found in CI on Windows: jobs started in the same clock tick tied, and an in-quota job could be reclaimed while
+    # a job running on borrowed capacity kept its GPU.
+    cluster = gpus(4)
+    running = [Running('q1', 'vision', 'whole', [('n0:0', None)], started_at=5),
+               Running('q2', 'vision', 'whole', [('n0:1', None)], started_at=5),
+               Running('b1', 'vision', 'whole', [('n1:0', None)], started_at=5, over_quota=True),
+               Running('b2', 'vision', 'whole', [('n1:1', None)], started_at=5, over_quota=True)]
+    d = schedule(queues(), cluster, running, [Request('n1', 'nlp', count=1, preemptible=False)], now=10)
+    assert 'n1' in d.placements and len(d.preemptions) == 1 and set(d.preemptions) <= {'b1', 'b2'}
+
+
 def test_min_runtime_protects_from_reclaim():
     borrowed = [Running(f'v{i}', 'vision', 'whole', [(g.id, None)], started_at=1, protected_until=100) for i, g in enumerate(gpus(4))]
     d = schedule(queues(), gpus(4), borrowed, [Request('n1', 'nlp', preemptible=False)], now=10)

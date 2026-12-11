@@ -422,7 +422,7 @@ def build_state(db, org_id, now):
         elif w.placement:
             running.append(Running(w.id, queue.name, w.spec.get('profile', 'whole'), [(p['gpu_id'], p.get('mig_start')) for p in w.placement],
                                    w.preemptible and w.status not in STOPPING, PRIORITY[w.kind][0], w.started_at or w.admitted_at or now,
-                                   (w.started_at or now) + cluster_cfg['min_runtime_s']))
+                                   (w.started_at or now) + cluster_cfg['min_runtime_s'], over_quota=bool(w.over_quota)))
     return qstates, gstates, running, pending, nodes
 
 
