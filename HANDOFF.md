@@ -1,5 +1,334 @@
 # HANDOFF.md (live status — keep current)
 
+## PACT-Compute 2.0 GPU platform: teammate handoff, 11 December 2026
+
+> **New here? Read this whole section first.** It tells you:
+> * what is built and verified;
+> * how to run everything, including Docker and Kubernetes;
+> * the full task board with checklists.
+>
+> If you use a coding agent, paste `TEAMMATE_MASTER_PROMPT.md` (repo root) into it.
+>
+> **Supporting documents:**
+> * `PACT-Compute_Plan_v3.md`: the audit against the original brief, the accounts to create, the UI redesign proposal and the phases.
+> * `PACT-Compute_Redesign_Plan.md`: the full design, including research references.
+> * `pact-compute/deploy/k8s/README.md`: Kubernetes details.
+> * `pact-compute/deploy/agent/README.md`: joining a real GPU.
+
+### 0. What the project is now
+
+After the mentor review, PACT-Compute became an **admin-operated GPU allocation platform** modelled on NVIDIA Run:ai.
+
+* **Admins:**
+  * see users and their authentication details;
+  * give projects GPU grants (amount × time window);
+  * set credit limits.
+* **Consumers:** submit realistic GPU workloads (whole GPUs, fractions, MIG slices, multi-GPU gangs).
+* **Producers** (teammates lending GPUs): run an agent on their machine.
+* **Accounting:** every 10 seconds of GPU use is metered, verified and charged in credits.
+* **Verification:** anyone can verify with the `pact` CLI that work was really done.
+* **Research:** automata rules, collusion detection and energy/carbon are kept as research features.
+* **Simulation:** a digital twin replays a real cluster trace (Alibaba openb).
+
+**Compatibility:**
+* The old marketplace (`/api/v1`) and campus research still work. The platform is additive:
+  * `/api/v2`;
+  * tables `p_*` (migration 0009);
+  * the **GPU platform** sidebar group.
+* Scheduling runs in one of two backends:
+  * **embedded**: a pure-Python scheduler with KAI semantics;
+  * **Kubernetes**: the real KAI Scheduler, so Run:ai semantics are real.
+  * Hybrid mode sends chosen pools to Kubernetes.
+
+### 1. What is implemented and verified
+
+| Area | Module (under `pact-compute/backend/pact/platform/`) | Status |
+|---|---|---|
+| Scheduler | `scheduler.py` | ✅ Hierarchical quota / limit / over-quota weight, reclaim, priority preemption, gangs, fractions, MIG; tests |
+| Allocation | `allocation.py`, `controller.py` | ✅ Grants (GPU units × start/end), submit, controller cycle, agent protocol |
+| Metering & credits | `metering.py` | ✅ 10 s intervals, GPU-seconds, energy, rate card in millicents, budgets, disputes; only *verified* intervals are charged |
+| Verification L1–L5 | `verification.py`, `cli.py verify` | ✅ Passport benchmark, Merkle GEMM challenge with Freivalds spot check, per-GPU physics, workload fingerprint, Ed25519 hash-chained receipts |
+| Verification L6 | `settings.py` (`reexecution_base_rate`) | ❌ Setting only; re-execution is not implemented (task R3) |
+| Identity & auth | `identity.py` | ✅ Users, roles, MFA, scoped API tokens, SSH keys, login events; admins see all of it |
+| Monitoring | `monitoring.py` | ✅ Nagios style: SOFT/HARD states, flapping, downtime, acknowledgements, handlers (drain GPU), webhook |
+| Integrity (research) | `integrity.py`, `shield.py`, `audit_chain.py` | ✅ Hoarding, self-dealing, credit rings, separation of duties, challenge gaming learned as automata (AALpy RPNI), automata policy rules, tamper-evident audit chain |
+| Digital twin | `twin/` | ✅ Discrete-event replay of Alibaba openb (data in `PACT-Compute-data-preflight/`), synthetic load, carbon from a **cached** NESO file |
+| Kubernetes backend | `k8s/` | ✅ **Verified on a live cluster** (k3s v1.35.11, KAI v0.19.2, KWOK v0.7.0, fake-gpu-operator 0.2.1): queue tree, whole, fractional (packed) and gang jobs, KAI reclaim, eviction back to waiting |
+| Agent (teammates' GPUs) | `agent/` | ✅ Code and tests with simulated GPUs. ⚠️ **Never run on a real GPU through a hosted server** (task R1) |
+| Workloads | `workloads/` | ✅ 8 templates (ResNet-50, BERT, LoRA, distributed train, LLM inference, embeddings, GEMM burn, JupyterLab workspace). ⚠️ Real-GPU throughput not measured |
+| CLI | `cli.py` (`scripts/pact.ps1`, `scripts/pact.sh`) | ✅ Commands: `login submit jobs logs verify grants quota credits budgets usage users audit rules nodes twin integrity k8s settings gpu` |
+| API | `api.py` → `/api/v2` | ✅ Authorization matrix test (`tests/v2_policy.py`) covers every route |
+| Console | `frontend/src/platform.tsx` | ✅ Works. ⚠️ Polling tables, mixed with old pages. A full redesign is planned (task U*) |
+| Migration | `backend/migrations/versions/0009_gpu_platform_v2_tables.py` | ✅ Upgrade, downgrade and upgrade clean on SQLite. ❌ Never applied to PostgreSQL |
+
+**Verified on 11 December 2026:**
+* Backend: **596 passed, 9 skipped** (isolated SQLite).
+* Frontend: type check and build pass; **41 node tests** pass.
+* The Kubernetes dev cluster was rebuilt from scratch with `dev-cluster.ps1`, and the demo workloads ran on it.
+
+**Bugs found and fixed in this work:**
+* Six cross-tenant authorization holes, found by the authorization matrix.
+* The physics check flagged every multi-GPU job as suspect.
+* Idle power was taken as the window minimum.
+* The agent would run any module name the server sent.
+* Live-cluster bugs:
+  * duplicate gang PodGroups;
+  * fractional pods never bound;
+  * wrong GPU count per node shape;
+  * jobs completing instantly;
+  * every job reported on GPU 0;
+  * the status endpoint not showing hybrid mode.
+
+### 2. Rules (read before changing anything)
+
+* **Branches and pushes:**
+  * Work on a branch per task: `git switch -c <you>/<task-id>-short-name`.
+  * Open a pull request.
+  * **Never push to `main`, never force-push, never rewrite history.**
+* **Secrets:** never commit `.env`, `*.db`, `.local/`, `local-credentials.json`, `market-credentials.json` or kubeconfigs. Never print secret values in logs or docs; use placeholders.
+* **The team database:** the PostgreSQL in the shared `.env` is a teammate's real database.
+  * No drop, truncate, reset, downgrade or destructive tests against it.
+  * Tests always use SQLite, with the URL set **in the command**, never in `.env`.
+  * Migration 0009 goes to a **fresh** database first (task H1).
+* **Costs and installs:** no paid resources, no huge datasets (Alibaba v2026, Borg), no system-wide installs.
+* **Research numbers:** reproduce them before quoting them as results. Twin output is simulation.
+* **Quality:**
+  * Make the smallest correct change that follows existing patterns.
+  * Add or update tests.
+  * Tick the box in this file and add a dated line in "Progress log" (end of this section).
+
+### 3. How to run it
+
+All commands are Windows PowerShell from `pact-compute/` unless marked otherwise. Tested with Python 3.11 and 3.14, Node 22+ and Docker Desktop 4.x. A fresh clone of this branch passed the steps below on 12 December 2026.
+
+**3.1 Get the code** (clone to a SHORT path: under a deep path pip silently drops files):
+```powershell
+git clone https://github.com/afkscoped/Pact-Compute.git C:\pf
+cd C:\pf
+git switch claude/gpu-allocation-platform-b27b86   # until it is merged into main
+cd pact-compute
+python -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r requirements-dev.txt
+cd frontend; npm.cmd ci; npm.cmd run build; cd ..
+```
+
+**3.2 Tests** (about 2 minutes):
+```powershell
+$env:PYTEST_DISABLE_PLUGIN_AUTOLOAD='1'; $env:PACT_DATABASE_URL='sqlite:///C:/Users/<you>/pact_test.db'
+.\.venv\Scripts\python.exe -m pytest -q          # expect about 596 passed, 9-10 skipped (some skips depend on the machine)
+cd frontend; npm.cmd test; cd ..                  # expect 41 passed
+```
+* If pytest cannot write to `%TEMP%`, add `--basetemp=C:/Users/<you>/pt`.
+* A `PermissionError` printed *after* the summary is Windows temp-file cleanup and is harmless.
+
+**3.3 Run the platform locally** (SQLite, no GPU, no Docker):
+```powershell
+$env:PACT_STATE_DIR='C:/Users/<you>/pact-state'; $env:PACT_DATABASE_URL='sqlite:///C:/Users/<you>/pact-state/pact.db'
+$env:PACT_URL='http://127.0.0.1:8765'; $env:PYTHONPATH='backend'
+$env:PACT_ADMIN_PASSWORD='<choose a local admin password>'   # read on FIRST start only; stored in PACT_STATE_DIR
+.\.venv\Scripts\python.exe -m uvicorn pact.api:app --host 127.0.0.1 --port 8765
+# second terminal: seed a demo organisation (12 simulated GPUs, projects, grants, jobs)
+$env:PACT_ADMIN_PASSWORD='<same password>'; .\.venv\Scripts\python.exe scripts\platform_demo.py --server http://127.0.0.1:8765
+```
+* If you start without `PACT_ADMIN_PASSWORD`, a random admin password is generated into
+  `PACT_STATE_DIR/local-credentials.json`. Read it from there; don't paste it anywhere.
+* The controller (scheduling, metering, Kubernetes sync, every 2 s) runs inside the API by default.
+  * With several API processes, set `PACT_CONTROLLER=0` on all but one.
+* Open `http://127.0.0.1:8765/#/platform/fleet`. Use exactly the address in `PACT_URL`: `localhost` and `127.0.0.1` are different origins, and writes are refused.
+* CLI:
+  * `.\scripts\pact.ps1 login --server http://127.0.0.1:8765 -u admin --admin`
+  * then `fleet`, `jobs --all`, `verify <job-id>`, `twin run --wait`, `integrity`, `settings show cluster`, `k8s`.
+* The full launcher (old stack + worker) is `.\scripts\start.ps1 [-NoGpu] [-SkipImport]`; stop it with `.\scripts\stop.ps1`.
+
+**3.4 Kubernetes on Docker Desktop** (real KAI Scheduler, fake GPU nodes; nothing to install or create):
+```powershell
+.\deploy\k8s\dev-cluster.ps1            # about 2 min first time (about 1 GB of images); re-run to repair or update
+$env:KUBECONFIG = "$HOME\.pact\pact-dev.kubeconfig"
+kubectl get nodes; kubectl get queues   # kubectl ships with Docker Desktop
+```
+* What it creates:
+  * a container `pact-k3s` with the API on 127.0.0.1:6550;
+  * KAI Scheduler, KWOK and fake-gpu-operator;
+  * the platform RBAC.
+* Docker Desktop's own Kubernetes does **not** need to be enabled. Other containers are left alone.
+* Connect the platform to the cluster:
+  1. Start uvicorn (3.3) **in a terminal where `$env:KUBECONFIG` is set as above**.
+  2. Create simulated nodes and route their pool to the cluster:
+     ```powershell
+     .\scripts\pact.ps1 nodes simulate dgx-a --pool twin --gpu-model a100-80-pcie --count 8
+     .\scripts\pact.ps1 settings set cluster 'kubernetes_pools=["twin"]' kube_context=pact-dev
+     ```
+     The demo seed (3.3) already creates pool `twin` nodes.
+  3. Submit jobs to pool `twin`, from the console or with `pact submit`, then watch:
+     ```powershell
+     .\scripts\pact.ps1 k8s                       # mode hybrid, cluster version, pods, last error
+     kubectl get pods -A -l pact.io/workload -o wide
+     kubectl get podgroups -A
+     kubectl describe pod -n pact-<project> <pod> # KAI events: reclaim, gang waiting, binding
+     ```
+* After adding a simulated node with a **new shape** (another GPU model or count), refresh the fake GPUs:
+  `.\scripts\pact.ps1 k8s gpu-values > gpu.yaml; .\deploy\k8s\dev-cluster.ps1 -GpuValues gpu.yaml`
+* Other options:
+  * `-Monitoring` adds Prometheus and Grafana.
+  * `-Delete` removes the cluster, its volume and the kubeconfig.
+  * `docker volume rm pact-helm-cache` clears the helm cache.
+* WSL or Linux: `bash deploy/k8s/dev-cluster.sh`. It uses k3d and helm and prints install hints.
+
+**3.5 Join a real GPU** (NVIDIA driver required). Follow `deploy/agent/README.md`:
+1. Run `nvidia-smi`.
+2. Create `.venv-agent` with `deploy/agent/requirements-agent.txt`.
+3. Install CUDA PyTorch: about 3 GB, `pip install torch torchvision --index-url https://download.pytorch.org/whl/cu128`.
+4. Run `.\scripts\pact-agent.ps1 doctor`.
+5. Register with a join token from an admin.
+6. Run the agent.
+
+Until the server is hosted (task H2), this only works on the same machine or LAN as the server.
+
+**3.6 Data:** the twin reads `PACT-Compute-data-preflight/` at the repo root (committed, hashed). Do not re-save those files: CRLF conversion breaks their SHA-256 manifest.
+
+### 4. Task board
+
+Legend:
+* Priority: **P1** first, **P2** next, **P3** if time allows.
+* Owner: **T** = teammate (you), **R** = repo owner (accounts and decisions only), **T+R** = together.
+* Each task lists what to do and when it is done.
+* Plan references (§) point to `PACT-Compute_Plan_v3.md`.
+
+#### H: Hosting and production (plan §5 phase E)
+- [ ] **H1 (P1, R then T)** Fresh PostgreSQL for v2.
+  - [ ] R: create a new free Neon project or branch and share its URL privately. **Not** the existing team database.
+  - [ ] T: `alembic upgrade head` on it.
+  - [ ] T: run the API against it and seed the demo.
+  - [ ] T: write down any SQLite/PostgreSQL difference found.
+  - Done when the demo runs on PostgreSQL and `alembic check` is clean.
+- [ ] **H2 (P1, T+R)** Hosted server reachable by teammates.
+  - [ ] R: decide the host (always-on PC first; or an Oracle Always Free ARM VM).
+  - [ ] R: create the Tailscale tailnet and invite teammates.
+  - [ ] T: run the API there as a service, using the root `Dockerfile` or a venv.
+  - [ ] T: HTTPS via `tailscale serve`.
+  - [ ] T: set `PACT_URL` to the HTTPS name.
+  - [ ] T: set `PACT_ADMIN_PASSWORD`, `PACT_RUNNER_TOKEN`, `PACT_SIGNING_SECRET` and `PACT_K8S_WEBHOOK_KEY` in the server's `.env` (random values, never committed).
+  - [ ] T: set `PACT_SECURE_COOKIE=1` behind HTTPS.
+  - Done when a teammate's browser on another network logs in.
+- [ ] **H3 (P2, T)** Deployment as code.
+  - [ ] `docker-compose.yml` with API + PostgreSQL + optional MinIO for checkpoints.
+  - [ ] Health checks.
+  - [ ] A one-command start.
+  - Done when a fresh machine runs it with `docker compose up`.
+- [ ] **H4 (P2, T)** Backups.
+  - [ ] Nightly `pg_dump` with rotation.
+  - [ ] A restore drill into a scratch database, documented in `BACKUP_RESTORE.md`.
+- [ ] **H5 (P3, T+R)** OIDC sign-in.
+  - [ ] R: create a Google or GitHub OAuth app.
+  - [ ] T: login via OIDC that maps to existing members.
+  - [ ] T: keep the password + MFA path.
+  - [ ] T: tests.
+- [ ] **H6 (P3, T)** Observability.
+  - [ ] Scrape `/api/v2/metrics` (DCGM-compatible names) with Prometheus.
+  - [ ] Add a Grafana dashboard JSON to `deploy/`.
+- [ ] **H7 (P3, T)** Helm chart for the platform itself (API + controller) in `deploy/helm/`.
+
+#### R: Real GPUs and the novelty evaluation (plan phase D)
+- [ ] **R1 (P1, every GPU owner)** Join a real GPU through the hosted server (3.5).
+  - [ ] Run `gemm-burn` → `pact verify` shows L1–L5 verified.
+  - [ ] Run `resnet50-train` → progress, metering lines and credits appear.
+  - [ ] Note the GPU model, driver, CUDA version and any error in the progress log.
+- [ ] **R2 (P1, T)** Measure every template on real GPUs.
+  - [ ] Measure throughput, energy per unit of work and VRAM.
+  - [ ] Update `perf_estimate` and the catalogue.
+  - [ ] Fit fingerprint centroids with `verification.fit_centroids` on the real telemetry.
+- [ ] **R3 (P1, T)** Implement L6 spot re-execution.
+  - [ ] Sample a finished batch at `reexecution_base_rate`, scaled down by reputation.
+  - [ ] Re-run it on another node and compare the outputs/hashes.
+  - [ ] A mismatch disputes the intervals and cuts reputation.
+  - [ ] Tests.
+- [ ] **R4 (P2, T)** Sybil detection.
+  - [ ] The same GPU UUID or board serial claimed by two nodes or accounts is flagged as an integrity finding and blocked from grants.
+  - [ ] Tests.
+- [ ] **R5 (P2, T)** Verifier evaluation for the report. Run each case with fixed seeds and report detection and false-alarm rates per layer:
+  - [ ] honest agent;
+  - [ ] replayed telemetry;
+  - [ ] CPU-only "GPU";
+  - [ ] wrong GPU model;
+  - [ ] throttled GPU.
+
+#### C: Real-time (plan phase C; the mentor's "the dashboard alone isn't saying much")
+- [ ] **C1 (P1, T)** Server push.
+  - [ ] Add `GET /api/v2/stream` (Server-Sent Events): job events, telemetry ticks, alerts, ledger lines.
+  - [ ] Authorize it per role, like the REST routes, and add it to `tests/v2_policy.py`.
+  - [ ] The console uses it, with polling as the fallback.
+- [ ] **C2 (P2, T)** Live carbon.
+  - [ ] Fetch GB carbon intensity from the free NESO API (no key), cached, with the existing file as fallback.
+  - [ ] Show it on the energy page.
+  - [ ] The twin can use the live series.
+- [ ] **C3 (P2, T)** Budget forecasting.
+  - [ ] Projected empty date per project.
+  - [ ] Alerts at 50/80/100 %.
+  - [ ] Email or Discord notification channels for Nagios-style alerts.
+
+#### U: UI redesign (plan §4: four workspaces by role; agree the look with the repo owner before building)
+- [ ] **U1 (P1, T)** Shell and design kit.
+  - [ ] Role-aware workspaces: *My compute*, *My machines*, *Control room*, *Lab*.
+  - [ ] `src/ui/` kit (Stat, Meter, StatusDot, LiveChart, EntityDrawer, DataTable).
+  - [ ] Ctrl+K command palette (`cmdk`).
+  - [ ] Dark and light themes.
+  - [ ] Move the old exchange and research pages into Lab.
+- [ ] **U2 (P1, T)** *My compute*.
+  - [ ] Request-GPU wizard: template → size → duration → live price/wait estimate.
+  - [ ] Live job page: progress, streaming utilisation/power chart, verification chips L1–L6, log tail, metering lines.
+  - [ ] Budget burn-down.
+- [ ] **U3 (P1, T)** *Control room*.
+  - [ ] Fleet map: node → GPU → slice tiles coloured by occupant.
+  - [ ] Allocation Gantt per GPU.
+  - [ ] KAI queue tree with quota/used/borrowed bars.
+  - [ ] Per-person page with an auth timeline.
+  - [ ] Alerts board.
+- [ ] **U4 (P2, T)** Cluster builder.
+  - [ ] Pick nodes → pool → slicing layout (MIG/fractions) → quotas.
+  - [ ] Preview the YAML from `/api/v2/k8s/manifests`, then apply.
+- [ ] **U5 (P2, T)** *My machines*.
+  - [ ] Connect-a-GPU flow with a copyable agent command and a live "waiting for your machine" status.
+  - [ ] Per-GPU live cards, earnings, reputation, downtime.
+- [ ] **U6 (P2, T)** Tests and help.
+  - [ ] One Playwright flow per role.
+  - [ ] Axe accessibility checks.
+  - [ ] Rewrite `help/content.ts` per workspace.
+
+#### S: Simulation at scale (plan phase F)
+- [ ] **S1 (P2, T)** Replay the openb trace in real time into the KWOK cluster with 100–500 fake nodes, through KAI.
+- [ ] **S2 (P2, T)** Compare the embedded twin's decisions with the real KAI's on the same trace.
+  - [ ] Utilisation.
+  - [ ] Wait time.
+  - [ ] Reclaim count.
+  - [ ] Fixed seeds.
+  - [ ] A results table.
+- [ ] **S3 (P3, T)** Carbon-aware policy on the live NESO series vs. the baseline.
+
+#### G: GPU driver and CUDA depth (plan phase G)
+- [ ] **G1 (P2, T)** NVML per-process accounting in the agent (which PID used which GPU, and how much); use it in verification.
+- [ ] **G2 (P2, T)** Nagios checks for XID errors, ECC errors, thermal throttling and PCIe link width.
+- [ ] **G3 (P3, T)** Real fractions on consumer GPUs.
+  - [ ] Set CUDA MPS active-thread percentage and a memory limit per fractional job.
+  - [ ] Show that the limit holds.
+- [ ] **G4 (P3, T)** Admission check: driver ↔ CUDA ↔ compute capability compatibility, with a clear refusal reason.
+
+#### Workloads
+- [ ] **W1 (P3, T)** Add Stable Diffusion inference and a small real dataset (CIFAR-10 or Imagenette) download with a checksum.
+
+### 5. Known pitfalls
+* Windows PowerShell 5.1 can corrupt UTF-8 files with `Get-Content` / `Set-Content`. Edit with an editor or Python.
+* The console's cross-site guard compares the browser origin with `PACT_URL` exactly.
+* Kubernetes needs these settings, all set by `dev-cluster.ps1` (see `deploy/k8s/README.md`); without them, fractions or gangs break:
+  * KAI with an empty `gpuFractionRuntimeClassName`;
+  * fake-gpu reservation namespace `kai-resource-reservation`;
+  * KWOK's `pod-complete` stage removed;
+  * gangs use `kai.scheduler/batch-min-member`.
+* The API calls `kubectl` with the `KUBECONFIG` of the terminal it was started from.
+* Simulated telemetry is labelled `simulated`, and the console says so. Do not present it as real measurements.
+
+### 6. Progress log
+- 2026-12-11: Platform implemented; live Kubernetes verified on Docker Desktop; audit and plan written (`PACT-Compute_Plan_v3.md`); this handoff written. Next: H1, H2, R1, C1, U1.
+
 ## PACT-Campus — 5 December 2026 (branch `campus-automata`, local commits only, nothing pushed)
 
 The project was adapted into PACT-Campus: a campus GPU credit market (numbers only, no money) whose contribution is formal governance. Plan: the Claude doc "PACT-Compute: College GPU Marketplace Plan". Code: `pact-compute/backend/pact/campus/` and `campus_api.py`; console pages under *Campus research*.

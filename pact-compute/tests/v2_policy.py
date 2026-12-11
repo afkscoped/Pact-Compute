@@ -1,0 +1,152 @@
+"""Who may call each /api/v2 route, written from the intended policy (not copied from the code).
+
+Shared by test_authorization_matrix (every route must be classified) and test_platform_authz (which exercises it).
+Kinds: public (no login), agent (node token), webhook (secret path), authed (a signed-in user; roles None means any
+signed-in user, with object-level scoping inside the handler)."""
+PUBLIC, AGENT, WEBHOOK, AUTHED = 'public', 'agent', 'webhook', 'authed'
+ADMIN = ('admin',)
+OPS = ('admin', 'operator')
+READ_ALL = ('admin', 'operator', 'auditor')
+AUDIT = ('admin', 'auditor')
+
+V2_POLICY = {
+    ('POST', '/api/v2/auth/login'): (PUBLIC, None),
+    ('POST', '/api/v2/auth/logout'): (PUBLIC, None),
+    ('POST', '/api/v2/agent/enroll'): (AGENT, None),
+    ('POST', '/api/v2/agent/sync'): (AGENT, None),
+    ('POST', '/api/v2/agent/challenges/{challenge_id}/commit'): (AGENT, None),
+    ('POST', '/api/v2/agent/challenges/{challenge_id}/reveal'): (AGENT, None),
+    ('POST', '/api/v2/k8s/admission/{key}'): (WEBHOOK, None),
+    # self service
+    ('GET', '/api/v2/me'): (AUTHED, None),
+    ('POST', '/api/v2/me/password'): (AUTHED, None),
+    ('POST', '/api/v2/me/mfa/begin'): (AUTHED, None),
+    ('POST', '/api/v2/me/mfa/confirm'): (AUTHED, None),
+    ('GET', '/api/v2/me/tokens'): (AUTHED, None),
+    ('POST', '/api/v2/me/tokens'): (AUTHED, None),
+    ('DELETE', '/api/v2/me/tokens/{token_id}'): (AUTHED, None),
+    ('POST', '/api/v2/me/ssh-keys'): (AUTHED, None),
+    # identity administration
+    ('GET', '/api/v2/users'): (AUTHED, ('admin', 'auditor', 'operator')),
+    ('POST', '/api/v2/users'): (AUTHED, ADMIN),
+    ('POST', '/api/v2/users/import'): (AUTHED, ADMIN),
+    ('GET', '/api/v2/users/{member_id}'): (AUTHED, AUDIT),
+    ('POST', '/api/v2/users/{member_id}/status'): (AUTHED, ADMIN),
+    ('POST', '/api/v2/users/{member_id}/role'): (AUTHED, ADMIN),
+    ('POST', '/api/v2/users/{member_id}/reset-password'): (AUTHED, ADMIN),
+    ('POST', '/api/v2/users/{member_id}/mfa-reset'): (AUTHED, ADMIN),
+    ('POST', '/api/v2/users/{member_id}/revoke-sessions'): (AUTHED, ADMIN),
+    ('DELETE', '/api/v2/users/{member_id}/tokens/{token_id}'): (AUTHED, ADMIN),
+    # organisation tree (reads are scoped to the caller's projects unless they can read everything)
+    ('GET', '/api/v2/org'): (AUTHED, None),
+    ('GET', '/api/v2/departments'): (AUTHED, None),
+    ('POST', '/api/v2/departments'): (AUTHED, ADMIN),
+    ('PATCH', '/api/v2/departments/{department_id}/quota'): (AUTHED, ADMIN),
+    ('GET', '/api/v2/projects'): (AUTHED, None),
+    ('POST', '/api/v2/projects'): (AUTHED, ADMIN),
+    ('PATCH', '/api/v2/projects/{project_id}/quota'): (AUTHED, ADMIN),
+    ('POST', '/api/v2/projects/{project_id}/members'): (AUTHED, None),  # project leads and admins (object-level)
+    ('DELETE', '/api/v2/projects/{project_id}/members/{member_id}'): (AUTHED, None),
+    # grants
+    ('GET', '/api/v2/grants'): (AUTHED, None),
+    ('POST', '/api/v2/grants'): (AUTHED, ADMIN),
+    ('POST', '/api/v2/grants/request'): (AUTHED, None),  # project members ask; an admin approves
+    ('POST', '/api/v2/grants/{grant_id}/approve'): (AUTHED, ADMIN),
+    ('POST', '/api/v2/grants/{grant_id}/extend'): (AUTHED, ADMIN),
+    ('POST', '/api/v2/grants/{grant_id}/revoke'): (AUTHED, ADMIN),
+    # workloads (project membership decides)
+    ('GET', '/api/v2/templates'): (AUTHED, None),
+    ('POST', '/api/v2/workloads'): (AUTHED, None),
+    ('GET', '/api/v2/workloads'): (AUTHED, None),
+    ('GET', '/api/v2/workloads/{workload_id}'): (AUTHED, None),
+    ('POST', '/api/v2/workloads/{workload_id}/cancel'): (AUTHED, None),
+    ('POST', '/api/v2/workloads/{workload_id}/resume'): (AUTHED, None),
+    ('GET', '/api/v2/workloads/{workload_id}/logs'): (AUTHED, None),
+    ('GET', '/api/v2/workloads/{workload_id}/metrics'): (AUTHED, None),
+    ('GET', '/api/v2/workloads/{workload_id}/verify'): (AUTHED, None),
+    ('GET', '/api/v2/workloads/{workload_id}/receipts'): (AUTHED, None),
+    # fleet
+    ('GET', '/api/v2/catalog'): (AUTHED, None),
+    ('GET', '/api/v2/fleet'): (AUTHED, None),  # node owners see their own nodes
+    ('GET', '/api/v2/nodes/{node_id}'): (AUTHED, None),
+    ('POST', '/api/v2/nodes/enrollments'): (AUTHED, OPS),
+    ('POST', '/api/v2/nodes/simulated'): (AUTHED, OPS),
+    ('POST', '/api/v2/nodes/{node_id}/challenge'): (AUTHED, READ_ALL),
+    ('POST', '/api/v2/nodes/{node_id}/lifecycle'): (AUTHED, OPS),
+    ('GET', '/api/v2/challenges/{challenge_id}'): (AUTHED, None),
+    ('POST', '/api/v2/gpus/{gpu_id}/sharing'): (AUTHED, OPS),
+    ('GET', '/api/v2/gpus/{gpu_id}/metrics'): (AUTHED, None),
+    ('GET', '/api/v2/telemetry/{gpu_id}/stored'): (AUTHED, READ_ALL),
+    ('GET', '/api/v2/metrics'): (AUTHED, READ_ALL),
+    # monitoring
+    ('GET', '/api/v2/monitoring'): (AUTHED, READ_ALL),
+    ('POST', '/api/v2/monitoring/checks/{check_id}/ack'): (AUTHED, OPS),
+    ('POST', '/api/v2/monitoring/downtime'): (AUTHED, OPS),
+    # credits
+    ('GET', '/api/v2/credits/projects/{project_id}'): (AUTHED, None),
+    ('POST', '/api/v2/credits/projects/{project_id}/fund'): (AUTHED, ADMIN),
+    ('GET', '/api/v2/budgets'): (AUTHED, READ_ALL),
+    ('POST', '/api/v2/budgets'): (AUTHED, ADMIN),
+    ('DELETE', '/api/v2/budgets/{budget_id}'): (AUTHED, ADMIN),
+    ('GET', '/api/v2/usage'): (AUTHED, READ_ALL),
+    ('GET', '/api/v2/disputes'): (AUTHED, READ_ALL),
+    ('POST', '/api/v2/disputes/{dispute_id}'): (AUTHED, ADMIN),
+    ('GET', '/api/v2/credits/reconcile'): (AUTHED, AUDIT),
+    # policy shield
+    ('GET', '/api/v2/rules'): (AUTHED, None),
+    ('POST', '/api/v2/rules'): (AUTHED, ADMIN),
+    ('POST', '/api/v2/rules/{rule_id}/status'): (AUTHED, ADMIN),
+    ('POST', '/api/v2/rules/check'): (AUTHED, None),
+    # administration
+    ('GET', '/api/v2/audit'): (AUTHED, AUDIT),
+    ('GET', '/api/v2/audit/verify'): (AUTHED, AUDIT),
+    ('GET', '/api/v2/settings'): (AUTHED, READ_ALL),
+    ('PUT', '/api/v2/settings/{key}'): (AUTHED, ADMIN),
+    ('POST', '/api/v2/controller/tick'): (AUTHED, OPS),
+    ('GET', '/api/v2/controller/status'): (AUTHED, READ_ALL),
+    ('GET', '/api/v2/integrity'): (AUTHED, AUDIT),
+    # cluster and twin
+    ('GET', '/api/v2/k8s/manifests'): (AUTHED, OPS),
+    ('GET', '/api/v2/k8s/fake-gpu-values'): (AUTHED, OPS),
+    ('GET', '/api/v2/k8s/status'): (AUTHED, READ_ALL),
+    ('POST', '/api/v2/twin/runs'): (AUTHED, OPS),
+    ('GET', '/api/v2/twin/runs'): (AUTHED, READ_ALL),
+    ('GET', '/api/v2/twin/runs/{run_id}'): (AUTHED, READ_ALL),
+    ('GET', '/api/v2/twin/defaults'): (AUTHED, READ_ALL),
+}
+
+# Valid request bodies, so role checks are reached (FastAPI validates bodies before the handler runs).
+BODIES = {
+    '/api/v2/me/password': {'current': 'not-my-password', 'new': 'another-long-password-1'},
+    '/api/v2/me/mfa/confirm': {'code': '000000'},
+    '/api/v2/me/tokens': {'name': 'probe', 'scopes': ['read']},
+    '/api/v2/me/ssh-keys': {'name': 'probe', 'public_key': 'ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIProbeKeyProbeKeyProbeKey probe'},
+    '/api/v2/users': {'username': 'probe-user', 'role': 'consumer'},
+    '/api/v2/users/import': {'csv': 'username,role\nprobe-import,consumer\n'},
+    '/api/v2/users/{member_id}/status': {'status': 'suspended'},
+    '/api/v2/users/{member_id}/role': {'role': 'consumer'},
+    '/api/v2/departments': {'slug': 'probe-dept', 'name': 'Probe'},
+    '/api/v2/departments/{department_id}/quota': {'quota': 1},
+    '/api/v2/projects': {'department_id': 'nope', 'slug': 'probe-proj', 'name': 'Probe'},
+    '/api/v2/projects/{project_id}/quota': {'quota': 1},
+    '/api/v2/projects/{project_id}/members': {'username': 'nobody'},
+    '/api/v2/grants': {'project_id': 'nope', 'pool': 'nope', 'hours': 1},
+    '/api/v2/grants/request': {'project_id': 'nope', 'pool': 'nope', 'hours': 1},
+    '/api/v2/grants/{grant_id}/extend': {'hours': 1},
+    '/api/v2/grants/{grant_id}/revoke': {'reason': 'probe'},
+    '/api/v2/workloads': {'project_id': 'nope', 'template': 'gemm-burn'},
+    '/api/v2/nodes/enrollments': {'node_id': 'probe-node', 'name': 'Probe'},
+    '/api/v2/nodes/simulated': {'node_id': 'probe-sim', 'count': 1},
+    '/api/v2/nodes/{node_id}/lifecycle': {'target': 'maintenance'},
+    '/api/v2/gpus/{gpu_id}/sharing': {'mode': 'whole'},
+    '/api/v2/monitoring/checks/{check_id}/ack': {'comment': 'probe'},
+    '/api/v2/monitoring/downtime': {'host': 'nope', 'hours': 1, 'comment': 'probe'},
+    '/api/v2/credits/projects/{project_id}/fund': {'credits': 1},
+    '/api/v2/budgets': {'scope_type': 'project', 'scope': 'nope', 'limit_credits': 1},
+    '/api/v2/disputes/{dispute_id}': {'decision': 'waive'},
+    '/api/v2/rules': {'source': 'batch workloads must finish within 4 hours'},
+    '/api/v2/rules/{rule_id}/status': {'status': 'disabled'},
+    '/api/v2/rules/check': {'action': {}},
+    '/api/v2/settings/{key}': {},
+    '/api/v2/twin/runs': {'base': {'trace': 'synthetic', 'nodes': 1, 'hours': 0.5}},
+}

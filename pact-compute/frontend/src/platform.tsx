@@ -1,0 +1,683 @@
+// GPU platform console (/api/v2): fleet, workloads, allocations, people, usage, health, integrity and the digital twin.
+// Every page reads the same API the `pact` CLI uses, so what an administrator sees here can be checked from a terminal.
+import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from 'react';
+import { CartesianGrid, Legend, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
+import { toast } from 'sonner';
+import { date, Empty, Notice, num, pct, Page, Panel, Status } from './shared';
+import { Button, Card } from './ui';
+import { cn } from './lib/cn';
+
+// ------------------------------------------------------------------------------------------------ data access
+
+class ApiError extends Error {
+  constructor(message: string, public status: number) { super(message); }
+}
+
+async function v2<T>(path: string, init: RequestInit = {}): Promise<T> {
+  const headers = new Headers(init.headers);
+  if (init.body) headers.set('Content-Type', 'application/json');
+  const response = await fetch('/api/v2' + path, { ...init, headers });
+  if (!response.ok) {
+    const failure = await response.json().catch(() => ({}));
+    const detail = typeof failure.detail === 'string' ? failure.detail
+      : Array.isArray(failure.detail) ? failure.detail.map((entry: { msg: string }) => entry.msg).join(' · ') : 'Request failed (' + response.status + ').';
+    throw new ApiError(detail, response.status);
+  }
+  const type = response.headers.get('Content-Type') ?? '';
+  return (type.includes('json') ? response.json() : response.text()) as Promise<T>;
+}
+
+const send = <T,>(method: string, path: string, body?: unknown) => v2<T>(path, { method, body: body === undefined ? undefined : JSON.stringify(body) });
+
+function useV2<T>(path: string | null, pollMs = 0) {
+  const [data, setData] = useState<T | null>(null);
+  const [error, setError] = useState<ApiError | null>(null);
+  const refresh = useCallback(async () => {
+    if (!path) return;
+    try { setData(await v2<T>(path)); setError(null); }
+    catch (failure) { setError(failure instanceof ApiError ? failure : new ApiError(String(failure), 0)); }
+  }, [path]);
+  useEffect(() => {
+    setData(null);
+    void refresh();
+    if (!pollMs) return;
+    const timer = window.setInterval(() => void refresh(), pollMs);
+    return () => window.clearInterval(timer);
+  }, [refresh, pollMs]);
+  return { data, error, refresh };
+}
+
+async function act(label: string, run: () => Promise<unknown>, after?: () => void) {
+  try { await run(); toast.success(label); after?.(); }
+  catch (failure) { toast.error(failure instanceof Error ? failure.message : 'The request failed.'); }
+}
+
+function Problem({ error }: { error: ApiError | null }) {
+  if (!error) return null;
+  return <Notice>{error.status === 403 ? 'Your role cannot open this view. ' + error.message : error.message}</Notice>;
+}
+
+// ------------------------------------------------------------------------------------------------ types
+
+type Me = { id: string; username: string; role: string; projects: { id: string; slug: string; name: string; role: string | null }[] };
+type GpuMetrics = { util?: number; temp_c?: number; power_w?: number; mem_used_mib?: number; mem_free_mib?: number; sm_clock_mhz?: number };
+type Gpu = { id: string; index: number; model: string; catalog_id: string | null; vram_mib: number; sharing: string; mig_layout: string[]; health: string;
+  perf_factor: number; perf_source: string; reputation: number; metrics: GpuMetrics | null; workloads?: { id: string; name: string; units: number; profile: string; status: string }[] };
+type NodeRow = { id: string; name: string; kind: string; provenance: string; lifecycle: string; state: string; pool: string; site: string; os: string | null;
+  driver_version: string | null; cuda_version: string | null; last_seen: number; rtt_ms: number | null; reclaimed: boolean; gpus: Gpu[] };
+type Fleet = { nodes: NodeRow[]; summary: { nodes: number; gpus: number; allocated_units: number; online: number; real_gpus: number; simulated_gpus: number } };
+type Reason = { code: string; message: string } | null;
+type Workload = { id: string; name: string; template: string; kind: string; status: string; project: string; member: string; profile: string; count: number;
+  units: number; preemptible: boolean; placement: { gpu_id: string; node_id: string; units: number }[]; pending_reason: Reason; provenance: string; backend: string;
+  created_at: number; started_at: number | null; finished_at: number | null; runtime_s: number | null; progress: { fraction?: number; metric?: string; value?: number };
+  hold_cents: number; charged_cents: number; disputed_cents: number; over_quota: boolean; attempts: number; message: string;
+  events?: { at: number; kind: string; message: string }[] };
+type Template = { id: string; title: string; kind: string; description: string; min_vram_mib: number; metric: string };
+type Queue = { name: string; quota: number; limit: number; weight: number; used: number; pool: string | null } | null;
+type Dept = { id: string; slug: string; name: string; queue: Queue; projects: { id: string; slug: string; name: string; queue: Queue; members: { username: string; role: string }[]; grants: Queue[] }[] };
+type Grant = { id: string; project: string; project_id: string; member: string | null; pool: string; profile: string; count: number; gpu_units: number;
+  starts_at: number; ends_at: number; preemptible: boolean; status: string; reason: string; seconds_left: number | null; extensions: number };
+type Person = { id: string; username: string; role: string; full_name: string; email: string | null; status: string; mfa: boolean; last_login_at: number | null;
+  last_login_ip: string | null; failed_logins: number; created_at: number };
+type UsageRow = { name: string; allocated_gpu_hours: number; used_gpu_hours: number; idle_gpu_hours: number; verified_gpu_hours: number; energy_kwh: number;
+  carbon_kg: number; carbon_basis: string; metered_credits: number; charged_credits: number };
+type Budget = { id: string; scope_type: string; scope_id: string; period: string; limit_cents: number; spent_cents: number; burn_cents_hour: number; hard_action: string };
+type Dispute = { id: string; workload_id: string; node_id: string; cents: number; reason: string; created_at: number };
+type Check = { id: string; host: string; service: string; state: string; state_type: string; attempt: number; max_attempts: number; output: string; flapping: boolean; acknowledged: boolean; ack_by: string | null };
+type Health = { counts: Record<string, number>; problems: Check[]; alerts: { id: string; at: number; host: string; service: string; kind: string; state: string; message: string; suppressed: boolean }[] };
+type Finding = { kind: string; severity: string; subject: string; summary: string; evidence: Record<string, unknown> };
+type TwinSummary = Record<string, number>;
+type TwinResult = { name: string; capacity_gpus: number; trace: { trace: string }; summary: TwinSummary; wait_seconds: Record<string, { p50: number | null; p95: number | null; n: number }>;
+  series: { t_h: number; allocated: number; running: number; pending: number }[]; integrity?: Record<string, number | null> };
+type TwinRun = { id: string; status: string; created_at: number; created_by: string; base: Record<string, unknown>; variants: { name: string; overrides: Record<string, unknown> }[];
+  results?: TwinResult[]; comparison?: Record<string, number | string>[]; error?: string; completed?: number; fleet: boolean };
+
+const READ_ALL = ['admin', 'operator', 'auditor'];
+const credits = (cents: number | null | undefined) => cents == null ? '—' : (cents / 100).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const tooltip = { background: 'var(--panel-2)', border: '1px solid var(--border-strong)', borderRadius: 10, color: 'var(--text)' };
+const palette = ['var(--primary)', 'var(--accent)', 'var(--warning)', 'var(--danger)', 'var(--success)', 'var(--muted)', 'var(--text-2)'];
+const ago = (ts: number | null | undefined) => !ts ? 'never' : (s => s < 90 ? Math.round(s) + ' s ago' : s < 5400 ? Math.round(s / 60) + ' min ago' : Math.round(s / 3600) + ' h ago')(Date.now() / 1000 - ts);
+const hours = (s: number | null | undefined) => s == null ? '—' : s < 3600 ? Math.round(s / 60) + ' min' : num(s / 3600, 1) + ' h';
+
+function Stat({ label, value, hint }: { label: string; value: ReactNode; hint?: string }) {
+  return <Card className="p-4"><div className="text-[12.5px] text-text-2">{label}</div>
+    <div className="mt-1.5 text-2xl font-semibold tabular-nums tracking-tight">{value}</div>{hint && <p className="mt-0.5 text-xs text-muted">{hint}</p>}</Card>;
+}
+
+function Meter({ value, warn = 0.8 }: { value: number; warn?: number }) {
+  const v = Math.max(0, Math.min(1, value));
+  return <span className="inline-block h-1.5 w-16 overflow-hidden rounded-full bg-raised align-middle" aria-label={pct(v)}>
+    <span className={cn('block h-full', v >= warn ? 'bg-warning' : 'bg-primary')} style={{ width: v * 100 + '%' }} /></span>;
+}
+
+function Badge({ children, tone = 'slate' }: { children: ReactNode; tone?: 'slate' | 'green' | 'gold' | 'red' | 'blue' }) {
+  const tones = { slate: 'bg-raised text-text-2', green: 'bg-success/15 text-success', gold: 'bg-warning/15 text-warning', red: 'bg-danger-soft text-danger', blue: 'bg-primary-soft text-primary' };
+  return <span className={cn('inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-semibold', tones[tone])}>{children}</span>;
+}
+
+function Field({ label, children, hint }: { label: string; children: ReactNode; hint?: string }) {
+  return <label>{label}{children}{hint && <small className="muted">{hint}</small>}</label>;
+}
+
+// ------------------------------------------------------------------------------------------------ fleet
+
+export function FleetPage({ role }: { role: string }) {
+  const { data, error, refresh } = useV2<Fleet>('/fleet', 5000);
+  const ops = ['admin', 'operator'].includes(role);
+  return <Page title="GPU fleet" subtitle="Every node and GPU: real machines on the bridge agent or in the cluster, and simulated capacity for the twin.">
+    <Problem error={error} />
+    {data && <div className="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
+      <Stat label="Nodes ready" value={`${data.summary.online} / ${data.summary.nodes}`} />
+      <Stat label="GPUs" value={data.summary.gpus} hint={`${data.summary.real_gpus} real · ${data.summary.simulated_gpus} simulated`} />
+      <Stat label="Allocated" value={num(data.summary.allocated_units, 2)} hint="GPU units in use (fractions and MIG slices count partly)" />
+      <Stat label="Free" value={num(Math.max(0, data.summary.gpus - data.summary.allocated_units), 2)} hint="GPU units" />
+    </div>}
+    <Panel title="Nodes and GPUs" subtitle="Live utilisation, temperature and power from the agents (1 Hz), and what is running where.">
+      {!data ? <p className="muted">Loading the fleet…</p> : !data.nodes.length ? <Empty title="No GPUs yet">Enroll a teammate's machine or add simulated capacity below.</Empty> :
+        <div className="stack">{data.nodes.map(n => <NodeCard key={n.id} node={n} ops={ops} onChange={refresh} />)}</div>}
+    </Panel>
+    {ops && <AddCapacity onDone={refresh} />}
+  </Page>;
+}
+
+function NodeCard({ node, ops, onChange }: { node: NodeRow; ops: boolean; onChange: () => void }) {
+  const lifecycle = (target: string) => act(`${node.id}: ${target}`, () => send('POST', `/nodes/${node.id}/lifecycle`, { target, reason: 'from the console' }), onChange);
+  return <Card className="p-4">
+    <div className="flex flex-wrap items-center justify-between gap-2">
+      <div className="flex flex-wrap items-center gap-2"><strong className="font-mono text-[13px]">{node.id}</strong>
+        <Badge tone={node.provenance === 'real' ? 'blue' : 'slate'}>{node.kind === node.provenance ? node.kind : `${node.kind} · ${node.provenance}`}</Badge><Status value={node.state} />
+        {node.reclaimed && <Badge tone="gold">owner reclaimed</Badge>}
+        <span className="text-xs text-muted">pool {node.pool} · {node.site} · {node.os ?? 'os ?'} · driver {node.driver_version ?? '?'} · CUDA {node.cuda_version ?? '?'} · seen {ago(node.last_seen)}{node.rtt_ms != null ? ` · RTT ${num(node.rtt_ms, 0)} ms` : ''}</span></div>
+      {ops && <div className="button-row">
+        {node.lifecycle !== 'draining' && <Button size="sm" variant="outline" onClick={() => void lifecycle('draining')}>Drain</Button>}
+        {node.lifecycle !== 'ready' && <Button size="sm" variant="outline" onClick={() => void lifecycle('ready')}>Mark ready</Button>}
+        {node.lifecycle !== 'maintenance' && <Button size="sm" variant="ghost" onClick={() => void lifecycle('maintenance')}>Maintenance</Button>}
+      </div>}
+    </div>
+    <div className="table-wrap mt-3"><table><thead><tr><th>GPU</th><th>Sharing</th><th>Health</th><th>Trust</th><th>Util</th><th>Temp</th><th>Power</th><th>Memory</th><th>Running</th></tr></thead>
+      <tbody>{node.gpus.map(g => {
+        const m = g.metrics ?? {};
+        const memTotal = (m.mem_used_mib ?? 0) + (m.mem_free_mib ?? 0);
+        return <tr key={g.id}>
+          <td><strong className="text-[13px]">{g.index}: {g.model}</strong><small>{num(g.vram_mib / 1024, 0)} GB · perf ×{num(g.perf_factor, 2)} ({g.perf_source})</small></td>
+          <td>{g.sharing}{g.mig_layout?.length ? <small>{g.mig_layout.join(', ')}</small> : null}</td>
+          <td><Status value={g.health} /></td>
+          <td><Meter value={g.reputation} warn={2} /> <small className="inline">{num(g.reputation * 100, 0)}%</small></td>
+          <td>{m.util != null ? <><Meter value={m.util / 100} /> {num(m.util, 0)}%</> : '—'}</td>
+          <td className={cn((m.temp_c ?? 0) >= 83 && 'text-warning')}>{m.temp_c != null ? num(m.temp_c, 0) + ' °C' : '—'}</td>
+          <td>{m.power_w != null ? num(m.power_w, 0) + ' W' : '—'}</td>
+          <td>{memTotal ? `${num((m.mem_used_mib ?? 0) / 1024, 1)} / ${num(memTotal / 1024, 0)} GB` : '—'}</td>
+          <td>{g.workloads?.length ? g.workloads.map(w => <a key={w.id} className="block text-[12.5px]" href={'#/platform/workloads/' + w.id}>{w.name} <span className="muted">({num(w.units, 2)})</span></a>) : <span className="muted">idle</span>}</td>
+        </tr>;
+      })}</tbody></table></div>
+  </Card>;
+}
+
+function AddCapacity({ onDone }: { onDone: () => void }) {
+  const { data: cat } = useV2<{ gpus: { id: string; name: string; vram_gb: number }[] }>('/catalog');
+  const [sim, setSim] = useState({ node_id: '', pool: 'twin', gpu: 'a100-80-pcie', count: 8, sharing: 'fraction' });
+  const [enroll, setEnroll] = useState({ node_id: '', name: '', pool: 'campus', owner: '' });
+  const [token, setToken] = useState<{ enrollment_token: string; command: string } | null>(null);
+  async function simulate(event: FormEvent) {
+    event.preventDefault();
+    await act(`Simulated node ${sim.node_id} added`, () => send('POST', '/nodes/simulated', sim), onDone);
+  }
+  async function makeToken(event: FormEvent) {
+    event.preventDefault();
+    try { setToken(await send('POST', '/nodes/enrollments', { ...enroll, name: enroll.name || enroll.node_id, owner: enroll.owner || null })); onDone(); }
+    catch (failure) { toast.error(failure instanceof Error ? failure.message : 'Could not create the enrollment.'); }
+  }
+  return <div className="content-grid mt-4">
+    <Panel title="Enroll a real GPU" subtitle="A one-time token for a teammate's machine (Windows or WSL). The agent then connects out over HTTPS.">
+      <form className="stack" onSubmit={makeToken}>
+        <Field label="Node name"><input required minLength={3} maxLength={63} pattern="[a-z0-9][a-z0-9-]*" value={enroll.node_id} onChange={e => setEnroll({ ...enroll, node_id: e.target.value })} placeholder="asha-laptop" /></Field>
+        <Field label="Pool"><input value={enroll.pool} onChange={e => setEnroll({ ...enroll, pool: e.target.value })} /></Field>
+        <Field label="Owner username" hint="The owner can reclaim their GPU at any time and earns credits for the work it runs."><input value={enroll.owner} onChange={e => setEnroll({ ...enroll, owner: e.target.value })} /></Field>
+        <div className="button-row"><Button variant="primary" type="submit">Create enrollment token</Button></div>
+      </form>
+      {token && <Notice type="success">Single-use token (shown once): <code className="break-all">{token.enrollment_token}</code><br />On the GPU machine run: <code className="break-all">{token.command.replace('<server-url>', location.origin)}</code></Notice>}
+    </Panel>
+    <Panel title="Add simulated capacity" subtitle="KWOK-style nodes with modelled telemetry. Work placed here is labelled simulated everywhere and is never presented as real.">
+      <form className="stack" onSubmit={simulate}>
+        <Field label="Node name"><input required minLength={3} maxLength={63} value={sim.node_id} onChange={e => setSim({ ...sim, node_id: e.target.value })} placeholder="dgx-a" /></Field>
+        <Field label="Pool"><input value={sim.pool} onChange={e => setSim({ ...sim, pool: e.target.value })} /></Field>
+        <Field label="GPU model"><select value={sim.gpu} onChange={e => setSim({ ...sim, gpu: e.target.value })}>
+          {(cat?.gpus ?? [{ id: 'a100-80-pcie', name: 'A100 80GB PCIe', vram_gb: 80 }]).map(g => <option key={g.id} value={g.id}>{g.name} ({g.vram_gb} GB)</option>)}</select></Field>
+        <Field label="GPUs"><input type="number" min={1} max={16} value={sim.count} onChange={e => setSim({ ...sim, count: Number(e.target.value) })} /></Field>
+        <Field label="Sharing"><select value={sim.sharing} onChange={e => setSim({ ...sim, sharing: e.target.value })}>
+          <option value="whole">Whole GPUs only</option><option value="fraction">Fractions allowed</option><option value="mig">MIG partitions</option></select></Field>
+        <div className="button-row"><Button type="submit">Add simulated node</Button></div>
+      </form>
+    </Panel>
+  </div>;
+}
+
+// ------------------------------------------------------------------------------------------------ workloads
+
+const PROFILES = ['whole', 'fraction-0.5', 'fraction-0.25', 'mig-1g.10gb', 'mig-2g.20gb', 'mig-3g.40gb'];
+
+export function WorkloadsPage({ role }: { role: string }) {
+  const [filter, setFilter] = useState('active');
+  const { data, error, refresh } = useV2<Workload[]>(`/workloads?status=${filter === 'all' ? '' : filter}`, 4000);
+  return <Page title="Workloads" subtitle="Training, fine-tuning, inference and batch jobs on allocated GPUs. Each one is metered, verified and charged in credits.">
+    <Problem error={error} />
+    <SubmitWorkload onDone={refresh} />
+    <Panel title="Workload list" action={<select aria-label="Filter workloads" value={filter} onChange={e => setFilter(e.target.value)}>
+      <option value="active">Active</option><option value="all">All</option><option value="succeeded">Succeeded</option><option value="failed">Failed</option><option value="cancelled">Cancelled</option></select>}>
+      {!data ? <p className="muted">Loading…</p> : !data.length ? <Empty title="Nothing here">Submit a workload above{READ_ALL.includes(role) ? '' : ' in one of your projects'}.</Empty> :
+        <div className="table-wrap"><table><thead><tr><th>Workload</th><th>Project</th><th>Status</th><th>GPUs</th><th>Progress</th><th>Runtime</th><th className="!text-right">Charged</th></tr></thead>
+          <tbody>{data.map(w => <tr key={w.id}>
+            <td><a href={'#/platform/workloads/' + w.id}><strong className="text-[13px]">{w.name}</strong></a><small>{w.template} · {w.kind}{w.provenance === 'simulated' ? ' · simulated' : ''}{w.backend === 'kubernetes' ? ' · KAI' : ''}</small></td>
+            <td>{w.project}<small>{w.member}</small></td>
+            <td><Status value={w.status} />{w.pending_reason && <small title={w.pending_reason.message}>{w.pending_reason.code}</small>}</td>
+            <td>{w.count} × {w.profile}{w.over_quota && <small>borrowed (preemptible)</small>}</td>
+            <td>{w.progress?.fraction != null ? <><Meter value={w.progress.fraction} warn={2} /> {pct(w.progress.fraction)}</> : '—'}</td>
+            <td>{hours(w.runtime_s)}</td>
+            <td className="text-right tabular-nums">{credits(w.charged_cents)}</td>
+          </tr>)}</tbody></table></div>}
+    </Panel>
+  </Page>;
+}
+
+function SubmitWorkload({ onDone }: { onDone: () => void }) {
+  const { data: me } = useV2<Me>('/me');
+  const { data: templates } = useV2<Template[]>('/templates');
+  const [form, setForm] = useState({ project_id: '', template: 'resnet50-train', profile: 'whole', count: 1, pool: '', max_hours: 2 });
+  const [busy, setBusy] = useState(false);
+  const chosen = templates?.find(t => t.id === form.template);
+  useEffect(() => { if (me?.projects.length && !form.project_id) setForm(f => ({ ...f, project_id: me.projects[0].id })); }, [me, form.project_id]);
+  async function submit(event: FormEvent) {
+    event.preventDefault();
+    setBusy(true);
+    try {
+      const w = await send<Workload>('POST', '/workloads', { ...form, pool: form.pool || null });
+      toast.success(`Submitted ${w.name}`);
+      onDone();
+      location.hash = '/platform/workloads/' + w.id;
+    } catch (failure) { toast.error(failure instanceof Error ? failure.message : 'Submission failed.'); }
+    finally { setBusy(false); }
+  }
+  if (me && !me.projects.length) return <Notice type="info">You are not a member of any project yet. Ask an administrator to add you to one before submitting work.</Notice>;
+  return <Panel title="Submit a workload" subtitle="Credits for the expected runtime are held at submission and released for whatever is not used.">
+    <form className="grid gap-3 md:grid-cols-3" onSubmit={submit}>
+      <Field label="Project"><select required value={form.project_id} onChange={e => setForm({ ...form, project_id: e.target.value })}>
+        {(me?.projects ?? []).map(p => <option key={p.id} value={p.id}>{p.name} ({p.slug})</option>)}</select></Field>
+      <Field label="Workload"><select value={form.template} onChange={e => setForm({ ...form, template: e.target.value })}>
+        {(templates ?? []).filter(t => t.id !== 'trace-job').map(t => <option key={t.id} value={t.id}>{t.title}</option>)}</select></Field>
+      <Field label="GPU share"><select value={form.profile} onChange={e => setForm({ ...form, profile: e.target.value })}>{PROFILES.map(p => <option key={p}>{p}</option>)}</select></Field>
+      <Field label="GPUs (gang)"><input type="number" min={1} max={64} value={form.count} onChange={e => setForm({ ...form, count: Number(e.target.value) })} /></Field>
+      <Field label="Pool" hint="Leave empty for the project's default pool."><input value={form.pool} onChange={e => setForm({ ...form, pool: e.target.value })} /></Field>
+      <Field label="Maximum hours"><input type="number" min={0.1} max={336} step={0.1} value={form.max_hours} onChange={e => setForm({ ...form, max_hours: Number(e.target.value) })} /></Field>
+      {chosen && <p className="muted md:col-span-2">{chosen.description} Needs at least {num(chosen.min_vram_mib / 1024, 0)} GB of GPU memory; reports {chosen.metric}.</p>}
+      <div className="button-row md:col-span-1 md:justify-end"><Button variant="primary" type="submit" disabled={busy || !form.project_id}>Submit</Button></div>
+    </form>
+  </Panel>;
+}
+
+type Verify = { verdict: string; provenance: string; receipts: { count: number; ok: boolean | null; detail?: string }; challenges: { id: string; status: string; size: number; deadline_ms: number; issued_at: number; detail: string }[];
+  physics: { status: string; findings?: string[] }; fingerprint: { status: string; label?: string; expected?: string }; intervals: Record<string, number>;
+  gpus: { id: string; model: string; reputation: number; passport: string | null }[]; charged_cents: number; disputed_cents: number };
+type Metrics = { live: Record<string, ({ at: number } & GpuMetrics)[]>; intervals: { start: number; status: string; charged: boolean; active_fraction: number }[] };
+
+export function WorkloadDetail({ id }: { id: string }) {
+  const { data: w, error, refresh } = useV2<Workload>(`/workloads/${id}`, 4000);
+  const { data: verify } = useV2<Verify>(`/workloads/${id}/verify`, 10000);
+  const { data: metrics } = useV2<Metrics>(`/workloads/${id}/metrics`, 5000);
+  const { data: logs } = useV2<{ lines: string[] }>(`/workloads/${id}/logs?lines=300`, 5000);
+  if (error) return <Problem error={error} />;
+  if (!w) return <p className="muted">Loading workload…</p>;
+  const first = metrics ? Object.values(metrics.live)[0] ?? [] : [];
+  const series = first.map(s => ({ t: Math.round(s.at - (first[0]?.at ?? 0)), util: s.util, power: s.power_w, temp: s.temp_c }));
+  const verdictTone = verify?.verdict === 'verified' ? 'green' : verify?.verdict === 'failed' || verify?.verdict === 'suspect' ? 'red' : verify?.verdict === 'simulated' ? 'blue' : 'gold';
+  return <Page title={w.name} help="Workload detail" subtitle={`${w.template} · ${w.kind} · project ${w.project} · submitted by ${w.member}`}
+    action={<div className="button-row">
+      {['pending', 'admitted', 'running', 'suspended'].includes(w.status) && <Button variant="danger" onClick={() => void act('Cancellation requested', () => send('POST', `/workloads/${id}/cancel`), refresh)}>Cancel</Button>}
+      {['failed', 'cancelled', 'preempted'].includes(w.status) && <Button onClick={() => void act('Resubmitted from the last checkpoint', () => send('POST', `/workloads/${id}/resume`), refresh)}>Resume</Button>}
+    </div>}>
+    <div className="content-grid">
+      <Panel title="Placement and progress">
+        <dl className="form-facts">
+          <div><dt>Status</dt><dd><Status value={w.status} /> {w.message}</dd></div>
+          {w.pending_reason && <div><dt>Why waiting</dt><dd><strong>{w.pending_reason.code}</strong>: {w.pending_reason.message}</dd></div>}
+          <div><dt>Request</dt><dd>{w.count} × {w.profile} ({num(w.units, 2)} GPU units) · {w.preemptible ? 'preemptible' : 'not preemptible'}{w.over_quota ? ' · running on borrowed capacity' : ''}</dd></div>
+          <div><dt>Placed on</dt><dd>{w.placement.length ? w.placement.map(p => p.gpu_id).join(', ') : '—'}{w.backend === 'kubernetes' ? ' (KAI Scheduler)' : ''}</dd></div>
+          <div><dt>Progress</dt><dd>{w.progress?.fraction != null ? pct(w.progress.fraction) : '—'}{w.progress?.metric ? ` · ${w.progress.metric} ${num(w.progress.value, 3)}` : ''}</dd></div>
+          <div><dt>Runtime</dt><dd>{hours(w.runtime_s)} · attempt {w.attempts}</dd></div>
+          <div><dt>Credits</dt><dd>held {credits(w.hold_cents)} · charged {credits(w.charged_cents)}{w.disputed_cents ? ` · disputed ${credits(w.disputed_cents)}` : ''}</dd></div>
+        </dl>
+      </Panel>
+      <Panel title="Verification" subtitle="Was the GPU work real? Signed receipts, timed GEMM challenges, power physics and a workload fingerprint.">
+        {!verify ? <p className="muted">Checking…</p> : <dl className="form-facts">
+          <div><dt>Verdict</dt><dd><Badge tone={verdictTone}>{verify.verdict}</Badge></dd></div>
+          <div><dt>Receipts</dt><dd>{verify.receipts.count} signed, chain {verify.receipts.ok == null ? 'not started' : verify.receipts.ok ? 'intact' : 'BROKEN: ' + (verify.receipts.detail ?? '')}</dd></div>
+          <div><dt>Challenges</dt><dd>{verify.challenges.length ? verify.challenges.map(c => `${c.status} (n=${c.size})`).join(', ') : 'none yet'}</dd></div>
+          <div><dt>Physics</dt><dd>{verify.physics.status}{verify.physics.findings?.length ? ': ' + verify.physics.findings.join('; ') : ''}</dd></div>
+          <div><dt>Fingerprint</dt><dd>{verify.fingerprint.status}{verify.fingerprint.label ? ` (looks like ${verify.fingerprint.label}, expected ${verify.fingerprint.expected})` : ''}</dd></div>
+          <div><dt>10 s intervals</dt><dd>{Object.entries(verify.intervals).map(([k, v]) => `${v} ${k}`).join(' · ') || '—'}</dd></div>
+          <div><dt>GPU trust</dt><dd>{verify.gpus.map(g => `${g.model} ${num(g.reputation * 100, 0)}%`).join(', ') || '—'}</dd></div>
+        </dl>}
+        {verify?.provenance === 'simulated' && <p className="muted mt-2">This workload ran on simulated capacity: its telemetry is modelled, so these checks exercise the pipeline but prove nothing about real hardware.</p>}
+        <p className="muted mt-2">Re-check the receipts yourself: <code>pact verify {w.id.slice(0, 12)}</code></p>
+      </Panel>
+    </div>
+    <Panel title="Live metrics" subtitle="The first GPU's last ten minutes at 1 Hz.">
+      {!series.length ? <p className="muted">No live samples (the workload is not running, or its node has not reported yet).</p> :
+        <div className="h-64"><ResponsiveContainer><LineChart data={series}>
+          <CartesianGrid stroke="var(--border)" /><XAxis dataKey="t" stroke="var(--muted)" unit=" s" /><YAxis yAxisId="l" stroke="var(--muted)" domain={[0, 100]} /><YAxis yAxisId="r" orientation="right" stroke="var(--muted)" />
+          <Tooltip contentStyle={tooltip} /><Legend />
+          <Line yAxisId="l" dataKey="util" name="Utilisation %" stroke={palette[0]} dot={false} isAnimationActive={false} />
+          <Line yAxisId="l" dataKey="temp" name="Temperature °C" stroke={palette[2]} dot={false} isAnimationActive={false} />
+          <Line yAxisId="r" dataKey="power" name="Power W" stroke={palette[1]} dot={false} isAnimationActive={false} />
+        </LineChart></ResponsiveContainer></div>}
+    </Panel>
+    <Panel title="Logs"><pre className="max-h-96 overflow-auto rounded-lg bg-panel-2 p-3 font-mono text-[12px] leading-relaxed">{logs?.lines.length ? logs.lines.join('\n') : 'No log lines yet.'}</pre></Panel>
+    {w.events?.length ? <Panel title="Workload events"><ul className="stack">{w.events.slice(-30).reverse().map((e, i) => <li key={i}><small className="muted">{date(e.at)}</small> <strong>{e.kind}</strong> {e.message}</li>)}</ul></Panel> : null}
+  </Page>;
+}
+
+// ------------------------------------------------------------------------------------------------ allocations
+
+export function AllocationsPage({ role }: { role: string }) {
+  const { data: tree, error, refresh } = useV2<Dept[]>('/org', 10000);
+  const { data: grants, refresh: refreshGrants } = useV2<Grant[]>('/grants', 10000);
+  const admin = role === 'admin';
+  const projects = (tree ?? []).flatMap(d => d.projects.map(p => ({ ...p, dept: d.slug })));
+  const reload = () => { void refresh(); void refreshGrants(); };
+  return <Page title="Allocations" subtitle="Guaranteed quotas per department and project (KAI queue semantics) and time-bound GPU grants that administrators give to people.">
+    <Problem error={error} />
+    <Panel title="Quota tree" subtitle="Quota is guaranteed; above it, work may borrow idle GPUs but can be reclaimed. Limit caps borrowing (−1 means no cap).">
+      {!tree ? <p className="muted">Loading…</p> : !tree.length ? <Empty title="No departments yet">{admin ? 'Create a department and its projects with the CLI or the API.' : 'You are not in any project yet.'}</Empty> :
+        <div className="table-wrap"><table><thead><tr><th>Queue</th><th className="!text-right">Quota</th><th className="!text-right">Limit</th><th className="!text-right">Weight</th><th>In use</th><th>Members</th></tr></thead>
+          <tbody>{tree.flatMap(d => [
+            <tr key={d.id} className="bg-panel-2"><td><strong>{d.name}</strong><small>department · {d.slug}</small></td><QueueCells q={d.queue} /><td /></tr>,
+            ...d.projects.map(p => <tr key={p.id}><td className="!pl-8"><strong className="text-[13px]">{p.name}</strong><small>{p.slug}{p.grants.length ? ` · ${p.grants.length} active grant queue(s)` : ''}</small></td>
+              <QueueCells q={p.queue} /><td><small>{p.members.map(m => `${m.username} (${m.role})`).join(', ') || '—'}</small></td></tr>),
+          ])}</tbody></table></div>}
+    </Panel>
+    <div className="content-grid">
+      <Panel title="Time-bound grants" subtitle="A set amount of GPU for a set time. Grants become their own scheduling queue while active.">
+        {!grants ? <p className="muted">Loading…</p> : !grants.length ? <Empty title="No grants yet" /> :
+          <div className="stack">{grants.map(g => <Card key={g.id} className="p-3">
+            <div className="flex flex-wrap items-center justify-between gap-2"><div><strong className="text-[13px]">{g.count} × {g.profile}</strong> <span className="muted">in {g.pool} for {g.project}{g.member ? ` (${g.member})` : ''}</span></div><Status value={g.status} /></div>
+            <small className="muted">{date(g.starts_at)} → {date(g.ends_at)}{g.seconds_left != null && g.status === 'active' ? ` · ${hours(g.seconds_left)} left` : ''}{g.preemptible ? ' · preemptible' : ''}{g.reason ? ` · ${g.reason}` : ''}</small>
+            {admin && ['requested', 'scheduled', 'active'].includes(g.status) && <div className="button-row mt-2">
+              {g.status === 'requested' && <Button size="sm" variant="primary" onClick={() => void act('Grant approved', () => send('POST', `/grants/${g.id}/approve`), reload)}>Approve</Button>}
+              <Button size="sm" variant="outline" onClick={() => { const h = window.prompt('Extend by how many hours?', '2'); if (h) void act('Grant extended', () => send('POST', `/grants/${g.id}/extend`, { hours: Number(h) }), reload); }}>Extend</Button>
+              <Button size="sm" variant="danger" onClick={() => { const r = window.prompt('Reason for revoking (shown to the user)?', ''); if (r !== null) void act('Grant revoked', () => send('POST', `/grants/${g.id}/revoke`, { reason: r }), reload); }}>Revoke</Button>
+            </div>}
+          </Card>)}</div>}
+      </Panel>
+      <GrantForm admin={admin} projects={projects} onDone={reload} />
+    </div>
+  </Page>;
+}
+
+function QueueCells({ q }: { q: Queue }) {
+  if (!q) return <><td /><td /><td /><td /></>;
+  const share = q.quota > 0 ? q.used / q.quota : q.used > 0 ? 1 : 0;
+  return <><td className="text-right tabular-nums">{q.quota < 0 ? '∞' : num(q.quota, 2)}</td><td className="text-right tabular-nums">{q.limit < 0 ? '—' : num(q.limit, 2)}</td>
+    <td className="text-right tabular-nums">{num(q.weight, 2)}</td><td><Meter value={share} warn={1.0001} /> {num(q.used, 2)}{q.quota > 0 && q.used > q.quota ? <small className="text-warning">borrowing</small> : null}</td></>;
+}
+
+function GrantForm({ admin, projects, onDone }: { admin: boolean; projects: { id: string; name: string; slug: string; dept: string }[]; onDone: () => void }) {
+  const [form, setForm] = useState({ project_id: '', pool: 'campus', profile: 'whole', count: 1, start: '', hours: 4, member: '', preemptible: false, reason: '' });
+  useEffect(() => { if (projects.length && !form.project_id) setForm(f => ({ ...f, project_id: projects[0].id })); }, [projects, form.project_id]);
+  async function submit(event: FormEvent) {
+    event.preventDefault();
+    const body = { ...form, starts_at: form.start ? new Date(form.start).getTime() / 1000 : null, member: form.member || null };
+    await act(admin ? 'Grant created' : 'Request sent to the administrators', () => send('POST', admin ? '/grants' : '/grants/request', body), onDone);
+  }
+  return <Panel title={admin ? 'Grant GPUs' : 'Request GPUs'} help="Grant GPUs" subtitle={admin ? 'Conflicts with existing grants in the pool are refused with the overlapping grants listed.' : 'An administrator approves or declines your request.'}>
+    <form className="stack" onSubmit={submit}>
+      <Field label="Project"><select required value={form.project_id} onChange={e => setForm({ ...form, project_id: e.target.value })}>{projects.map(p => <option key={p.id} value={p.id}>{p.name} ({p.dept}/{p.slug})</option>)}</select></Field>
+      <div className="grid grid-cols-3 gap-2">
+        <Field label="Pool"><input required value={form.pool} onChange={e => setForm({ ...form, pool: e.target.value })} /></Field>
+        <Field label="Share"><select value={form.profile} onChange={e => setForm({ ...form, profile: e.target.value })}>{PROFILES.map(p => <option key={p}>{p}</option>)}</select></Field>
+        <Field label="Count"><input type="number" min={1} max={64} value={form.count} onChange={e => setForm({ ...form, count: Number(e.target.value) })} /></Field>
+      </div>
+      <div className="grid grid-cols-2 gap-2">
+        <Field label="Starts" hint="Empty = now."><input type="datetime-local" value={form.start} onChange={e => setForm({ ...form, start: e.target.value })} /></Field>
+        <Field label="Hours"><input type="number" min={0.25} step={0.25} max={4320} value={form.hours} onChange={e => setForm({ ...form, hours: Number(e.target.value) })} /></Field>
+      </div>
+      {admin && <Field label="For one person (username)" hint="Empty = anyone in the project."><input value={form.member} onChange={e => setForm({ ...form, member: e.target.value })} /></Field>}
+      <Field label="Reason"><input maxLength={300} value={form.reason} onChange={e => setForm({ ...form, reason: e.target.value })} placeholder="Thesis experiments, deadline 20 Dec" /></Field>
+      <label className="flex items-center gap-2"><input type="checkbox" checked={form.preemptible} onChange={e => setForm({ ...form, preemptible: e.target.checked })} /> Preemptible (cheaper, can be reclaimed)</label>
+      <div className="button-row"><Button variant="primary" type="submit" disabled={!form.project_id}>{admin ? 'Create grant' : 'Send request'}</Button></div>
+    </form>
+  </Panel>;
+}
+
+// ------------------------------------------------------------------------------------------------ people
+
+export function PeoplePage({ role }: { role: string }) {
+  const [q, setQ] = useState('');
+  const { data, error, refresh } = useV2<Person[]>(`/users${q ? '?q=' + encodeURIComponent(q) : ''}`, 0);
+  const admin = role === 'admin';
+  const { data: me } = useV2<Me>('/me');
+  const [secret, setSecret] = useState<{ who: string; password: string } | null>(null);
+  async function reset(p: Person) {
+    if (!window.confirm(`Reset the password of ${p.username}? Their sessions end and they get a temporary password.`)) return;
+    try { const r = await send<{ temporary_password: string }>('POST', `/users/${p.id}/reset-password`); setSecret({ who: p.username, password: r.temporary_password }); }
+    catch (failure) { toast.error(failure instanceof Error ? failure.message : 'Reset failed.'); }
+  }
+  return <Page title="People and access" subtitle="Who can sign in, with which role, how they authenticate and when they last did. Every change here is written to the tamper-evident audit chain.">
+    <Problem error={error} />
+    {secret && <Notice type="success">Temporary password for <strong>{secret.who}</strong> (shown once; they must change it): <code>{secret.password}</code></Notice>}
+    <Panel title="Directory" action={<input aria-label="Search people" placeholder="Search usernames" value={q} onChange={e => setQ(e.target.value)} />}>
+      {!data ? <p className="muted">Loading…</p> : <div className="table-wrap"><table><thead><tr><th>Person</th><th>Role</th><th>Status</th><th>MFA</th><th>Last sign-in</th><th>Failed</th>{admin && <th>Actions</th>}</tr></thead>
+        <tbody>{data.map(p => <tr key={p.id}>
+          <td><strong className="text-[13px]">{p.full_name || p.username}</strong><small>{p.username}{p.email ? ' · ' + p.email : ''}</small></td>
+          <td>{admin && p.username !== me?.username ? <select className="min-w-[8.5rem]" aria-label={`Role of ${p.username}`} value={p.role} onChange={e => void act(`${p.username} is now ${e.target.value}`, () => send('POST', `/users/${p.id}/role`, { role: e.target.value }), refresh)}>
+            {['admin', 'operator', 'auditor', 'researcher', 'producer', 'consumer', 'reviewer', 'submitter'].map(r => <option key={r}>{r}</option>)}</select> : p.role}</td>
+          <td><Status value={p.status} /></td>
+          <td>{p.mfa ? <Badge tone="green">enrolled</Badge> : <Badge>none</Badge>}</td>
+          <td>{ago(p.last_login_at)}<small>{p.last_login_ip ?? ''}</small></td>
+          <td className={cn(p.failed_logins > 2 && 'text-warning')}>{p.failed_logins}</td>
+          {admin && <td>{p.username === me?.username ? <span className="muted">you</span> : <div className="flex min-w-[15rem] flex-wrap gap-1">
+            {p.status === 'active'
+              ? <Button size="sm" variant="outline" onClick={() => void act(`${p.username} suspended`, () => send('POST', `/users/${p.id}/status`, { status: 'suspended', reason: 'from the console' }), refresh)}>Suspend</Button>
+              : <Button size="sm" variant="outline" onClick={() => void act(`${p.username} reactivated`, () => send('POST', `/users/${p.id}/status`, { status: 'active' }), refresh)}>Activate</Button>}
+            <Button size="sm" variant="ghost" onClick={() => void reset(p)}>Reset password</Button>
+            {p.mfa && <Button size="sm" variant="ghost" onClick={() => void act('MFA reset', () => send('POST', `/users/${p.id}/mfa-reset`), refresh)}>Reset MFA</Button>}
+            <Button size="sm" variant="ghost" onClick={() => void act('Sessions ended', () => send('POST', `/users/${p.id}/revoke-sessions`), refresh)}>Sign out everywhere</Button>
+          </div>}</td>}
+        </tr>)}</tbody></table></div>}
+    </Panel>
+    {admin && <AddPerson onDone={(who, password) => { setSecret({ who, password }); void refresh(); }} />}
+  </Page>;
+}
+
+function AddPerson({ onDone }: { onDone: (who: string, password: string) => void }) {
+  const [form, setForm] = useState({ username: '', full_name: '', email: '', role: 'researcher' });
+  const [csv, setCsv] = useState('');
+  async function submit(event: FormEvent) {
+    event.preventDefault();
+    try { const r = await send<{ username: string; temporary_password: string }>('POST', '/users', { ...form, email: form.email || null }); onDone(r.username, r.temporary_password); setForm({ ...form, username: '', full_name: '', email: '' }); }
+    catch (failure) { toast.error(failure instanceof Error ? failure.message : 'Could not create the user.'); }
+  }
+  async function bulk(event: FormEvent) {
+    event.preventDefault();
+    await act('Import finished', () => send('POST', '/users/import', { csv }));
+  }
+  return <div className="content-grid">
+    <Panel title="Add a person" subtitle="They get a temporary password that must be changed at first sign-in.">
+      <form className="stack" onSubmit={submit}>
+        <Field label="Username"><input required pattern="[a-z][a-z0-9._-]{1,63}" value={form.username} onChange={e => setForm({ ...form, username: e.target.value })} /></Field>
+        <Field label="Full name"><input value={form.full_name} onChange={e => setForm({ ...form, full_name: e.target.value })} /></Field>
+        <Field label="Email"><input type="email" value={form.email} onChange={e => setForm({ ...form, email: e.target.value })} /></Field>
+        <Field label="Role"><select value={form.role} onChange={e => setForm({ ...form, role: e.target.value })}>{['researcher', 'consumer', 'producer', 'operator', 'auditor', 'admin'].map(r => <option key={r}>{r}</option>)}</select></Field>
+        <div className="button-row"><Button variant="primary" type="submit">Create</Button></div>
+      </form>
+    </Panel>
+    <Panel title="Import a class list" subtitle="CSV with a header row: username, role, full_name, email, department, projects.">
+      <form className="stack" onSubmit={bulk}>
+        <textarea rows={7} value={csv} onChange={e => setCsv(e.target.value)} placeholder={'username,role,full_name,email\nasha,researcher,Asha R,asha@example.edu'} />
+        <div className="button-row"><Button type="submit" disabled={csv.length < 10}>Import</Button></div>
+      </form>
+    </Panel>
+  </div>;
+}
+
+// ------------------------------------------------------------------------------------------------ usage, budgets, disputes
+
+export function UsagePage({ role }: { role: string }) {
+  const [days, setDays] = useState(30);
+  const { data: usage, error } = useV2<UsageRow[]>(`/usage?days=${days}`, 30000);
+  const { data: budgets } = useV2<Budget[]>('/budgets', 30000);
+  const { data: disputes, refresh: refreshDisputes } = useV2<Dispute[]>('/disputes', 30000);
+  const { data: reconcile } = useV2<{ ok: boolean; charged_cents: number; paid_out_cents: number; held_cents: number; ledger_held_cents: number }>(['admin', 'auditor'].includes(role) ? '/credits/reconcile' : null, 60000);
+  const admin = role === 'admin';
+  const total = (usage ?? []).reduce((acc, r) => ({ alloc: acc.alloc + r.allocated_gpu_hours, used: acc.used + r.used_gpu_hours, kwh: acc.kwh + r.energy_kwh, co2: acc.co2 + r.carbon_kg, cr: acc.cr + r.charged_credits }), { alloc: 0, used: 0, kwh: 0, co2: 0, cr: 0 });
+  return <Page title="Usage and budgets" subtitle="How much GPU work each project did, at what rate and for how long; what it cost in credits, energy and carbon.">
+    <Problem error={error} />
+    <div className="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-5">
+      <Stat label="Allocated" value={num(total.alloc, 1) + ' h'} hint="GPU-hours" />
+      <Stat label="Busy" value={total.alloc ? pct(total.used / total.alloc) : '—'} hint="share of allocated time the GPU was working" />
+      <Stat label="Charged" value={num(total.cr, 2) + ' cr'} hint="verified intervals only" />
+      <Stat label="Energy" value={num(total.kwh, 2) + ' kWh'} />
+      <Stat label="Carbon" value={num(total.co2, 2) + ' kg'} hint={usage?.[0]?.carbon_basis} />
+    </div>
+    <Panel title="GPU usage by project" action={<select aria-label="Period" value={days} onChange={e => setDays(Number(e.target.value))}><option value={7}>7 days</option><option value={30}>30 days</option><option value={90}>90 days</option></select>}>
+      {!usage ? <p className="muted">Loading…</p> : !usage.length ? <Empty title="No metered usage in this period" /> :
+        <div className="table-wrap"><table><thead><tr><th>Project</th><th className="!text-right">Allocated h</th><th className="!text-right">Busy h</th><th className="!text-right">Idle h</th><th className="!text-right">Verified h</th><th className="!text-right">kWh</th><th className="!text-right">kg CO₂</th><th className="!text-right">Charged cr</th></tr></thead>
+          <tbody>{usage.map(r => <tr key={r.name}><td><strong className="text-[13px]">{r.name}</strong></td>
+            {[r.allocated_gpu_hours, r.used_gpu_hours, r.idle_gpu_hours, r.verified_gpu_hours, r.energy_kwh, r.carbon_kg, r.charged_credits].map((v, i) => <td key={i} className="text-right tabular-nums">{num(v, 2)}</td>)}</tr>)}</tbody></table></div>}
+    </Panel>
+    <div className="content-grid">
+      <Panel title="Budgets" subtitle="Soft thresholds alert; the hard limit blocks new work or suspends running work.">
+        {!budgets ? <p className="muted">Loading…</p> : !budgets.length ? <Empty title="No budgets set" /> : <div className="stack">{budgets.map(b => <div key={b.id}>
+          <div className="flex justify-between text-[13px]"><span>{b.scope_type} {b.scope_id.slice(0, 10)} · {b.period}</span><span className="tabular-nums">{credits(b.spent_cents)} / {credits(b.limit_cents)} cr</span></div>
+          <Meter value={b.limit_cents ? b.spent_cents / b.limit_cents : 0} /> <small className="muted">burn {credits(b.burn_cents_hour)} cr/h · at the limit: {b.hard_action}</small></div>)}</div>}
+      </Panel>
+      <Panel title="Open disputes" subtitle="Time that ran but could not be verified is not charged until an administrator reviews the evidence.">
+        {!disputes ? <p className="muted">Loading…</p> : !disputes.length ? <Empty title="No open disputes" /> : <div className="stack">{disputes.map(d => <Card key={d.id} className="p-3">
+          <div className="text-[13px]"><a href={'#/platform/workloads/' + d.workload_id}>workload {d.workload_id.slice(0, 10)}</a> on {d.node_id}: {credits(d.cents)} cr</div><small className="muted">{d.reason}</small>
+          {admin && <div className="button-row mt-2">
+            <Button size="sm" onClick={() => void act('Charged', () => send('POST', `/disputes/${d.id}`, { decision: 'charge' }), refreshDisputes)}>Charge (work was real)</Button>
+            <Button size="sm" variant="outline" onClick={() => void act('Waived', () => send('POST', `/disputes/${d.id}`, { decision: 'waive' }), refreshDisputes)}>Waive</Button></div>}
+        </Card>)}</div>}
+      </Panel>
+    </div>
+    {reconcile && <Panel title="Ledger check" subtitle="Double-entry check: every credit charged to a project was paid out to a GPU owner or the platform, and holds match the ledger.">
+      <p>{reconcile.ok ? <Badge tone="green">balanced</Badge> : <Badge tone="red">MISMATCH</Badge>} charged {credits(reconcile.charged_cents)} · paid out {credits(reconcile.paid_out_cents)} · held {credits(reconcile.held_cents)} (ledger {credits(reconcile.ledger_held_cents)})</p>
+    </Panel>}
+  </Page>;
+}
+
+// ------------------------------------------------------------------------------------------------ monitoring
+
+export function HealthPage({ role }: { role: string }) {
+  const { data, error, refresh } = useV2<Health>('/monitoring', 8000);
+  const ops = ['admin', 'operator'].includes(role);
+  const tone = (s: string) => s === 'CRITICAL' ? 'red' : s === 'WARNING' ? 'gold' : s === 'UNKNOWN' || s === 'UNREACHABLE' ? 'slate' : 'green';
+  return <Page title="Fleet health" subtitle="Nagios-style checks per node and GPU: soft states retry before becoming hard, flapping is damped, and planned downtime silences alerts.">
+    <Problem error={error} />
+    {data && <div className="mb-4 flex flex-wrap gap-2">{Object.entries(data.counts).map(([k, v]) => <Badge key={k} tone={tone(k) as 'red'}>{v} {k}</Badge>)}</div>}
+    <Panel title="Problems">
+      {!data ? <p className="muted">Loading…</p> : !data.problems.length ? <Empty title="All checks OK" /> :
+        <div className="table-wrap"><table><thead><tr><th>Host</th><th>Check</th><th>State</th><th>Output</th>{ops && <th />}</tr></thead>
+          <tbody>{data.problems.map(c => <tr key={c.id}>
+            <td><strong className="font-mono text-[12.5px]">{c.host}</strong></td><td>{c.service}</td>
+            <td><Badge tone={tone(c.state) as 'red'}>{c.state}</Badge> <small>{c.state_type} {c.attempt}/{c.max_attempts}{c.flapping ? ' · flapping' : ''}{c.acknowledged ? ` · ack ${c.ack_by}` : ''}</small></td>
+            <td><small>{c.output}</small></td>
+            {ops && <td><div className="button-row">
+              {!c.acknowledged && <Button size="sm" variant="outline" onClick={() => { const m = window.prompt('Acknowledge with a comment:', 'Looking into it'); if (m) void act('Acknowledged', () => send('POST', `/monitoring/checks/${c.id}/ack`, { comment: m }), refresh); }}>Acknowledge</Button>}
+              <Button size="sm" variant="ghost" onClick={() => { const h = window.prompt(`Schedule downtime for ${c.host} (hours):`, '2'); if (h) void act('Downtime scheduled', () => send('POST', '/monitoring/downtime', { host: c.host, hours: Number(h), comment: 'scheduled from the console' }), refresh); }}>Downtime</Button>
+            </div></td>}
+          </tr>)}</tbody></table></div>}
+    </Panel>
+    <Panel title="Notifications">
+      {!data ? null : !data.alerts.length ? <Empty title="No notifications yet" /> : <ul className="stack">{data.alerts.slice(0, 40).map(a => <li key={a.id} className={cn(a.suppressed && 'opacity-60')}>
+        <small className="muted">{date(a.at)}</small> <Badge tone={tone(a.state) as 'red'}>{a.kind}</Badge> <span className="font-mono text-[12px]">{a.host}</span> {a.service}: {a.message}{a.suppressed ? ' (suppressed)' : ''}</li>)}</ul>}
+    </Panel>
+  </Page>;
+}
+
+// ------------------------------------------------------------------------------------------------ integrity
+
+export function IntegrityPage() {
+  const [days, setDays] = useState(7);
+  const { data, error } = useV2<{ findings: Finding[]; counts: Record<string, number>; errors: Record<string, string> }>(`/integrity?days=${days}`, 60000);
+  const { data: chain } = useV2<{ ok: boolean; entries: number; broken_at?: number; reason?: string }>('/audit/verify', 60000);
+  const [open, setOpen] = useState<number | null>(null);
+  const tone = (s: string) => s === 'critical' ? 'red' : s === 'warning' ? 'gold' : 'slate';
+  return <Page title="Integrity" subtitle="Abuse the per-interval checks cannot see alone: idle hoarding, self-dealing, credit rings, separation of duties, and nodes that only work when challenged.">
+    <Problem error={error} />
+    <Panel title="Findings" subtitle="Evidence for a person to review, never automatic punishment. Open a finding for the numbers it rests on."
+      action={<select aria-label="Window" value={days} onChange={e => setDays(Number(e.target.value))}><option value={1}>1 day</option><option value={7}>7 days</option><option value={30}>30 days</option></select>}>
+      {data && Object.keys(data.errors).length > 0 && <Notice>Some detectors failed: {Object.entries(data.errors).map(([k, v]) => `${k}: ${v}`).join('; ')}</Notice>}
+      {!data ? <p className="muted">Scanning…</p> : !data.findings.length ? <Empty title="Nothing suspicious in this window" /> :
+        <div className="stack">{data.findings.map((f, i) => <Card key={i} className="p-3">
+          <button type="button" className="w-full text-left" onClick={() => setOpen(open === i ? null : i)} aria-expanded={open === i}>
+            <div className="flex flex-wrap items-center gap-2"><Badge tone={tone(f.severity) as 'red'}>{f.severity}</Badge><Badge>{f.kind.replace('_', ' ')}</Badge><strong className="text-[13px]">{f.subject}</strong></div>
+            <p className="mt-1 text-[13px]">{f.summary}</p></button>
+          {open === i && <pre className="mt-2 max-h-72 overflow-auto rounded-lg bg-panel-2 p-2 font-mono text-[11.5px]">{JSON.stringify(f.evidence, null, 2)}</pre>}
+        </Card>)}</div>}
+    </Panel>
+    <Panel title="Audit chain" subtitle="Every administrative action is a hash-chained entry; editing or deleting any past entry breaks the chain from that point.">
+      {!chain ? <p className="muted">Verifying…</p> : chain.ok ? <p><Badge tone="green">intact</Badge> {chain.entries} entries verified.</p>
+        : <Notice>Chain broken at entry {chain.broken_at}: {chain.reason}</Notice>}
+    </Panel>
+  </Page>;
+}
+
+// ------------------------------------------------------------------------------------------------ digital twin
+
+const VARIANTS: Record<string, Record<string, unknown>> = {
+  'Spread instead of bin-pack': { strategy: 'spread' },
+  'No reclaim or priority preemption': { reclaim: false },
+  'No verification': { verification: false },
+  'Higher load (1.2)': { synthetic_load: 1.2 },
+  'Checkpoint every 30 min': { checkpoint_minutes: 30 },
+  'Quotas at 100% of capacity': { quota_fraction: 1.0 },
+};
+
+export function TwinPage({ role }: { role: string }) {
+  const { data: runs, error, refresh } = useV2<TwinRun[]>('/twin/runs', 3000);
+  const [selected, setSelected] = useState<string | null>(null);
+  const { data: run } = useV2<TwinRun>(selected ? `/twin/runs/${selected}` : null, 3000);
+  const ops = ['admin', 'operator'].includes(role);
+  useEffect(() => { if (!selected && runs?.length) setSelected(runs[0].id); }, [runs, selected]);
+  return <Page title="Digital twin" subtitle="Simulate the platform on a real Alibaba GPU-cluster trace (or synthetic load, or the current fleet) and compare what-if policies before changing them. Results are simulations.">
+    <Problem error={error} />
+    {ops && <TwinForm onStarted={id => { setSelected(id); void refresh(); }} />}
+    <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(0,2.2fr)]">
+      <Panel title="Runs">{!runs ? <p className="muted">Loading…</p> : !runs.length ? <Empty title="No runs yet" /> :
+        <div className="stack max-h-[36rem] overflow-auto">{runs.map(r => <button type="button" key={r.id} onClick={() => setSelected(r.id)} className={cn('rounded-lg border p-2.5 text-left', selected === r.id ? 'border-primary-line bg-primary-soft' : 'border-border')}>
+          <div className="flex items-center justify-between"><strong className="font-mono text-[12.5px]">{r.id}</strong><Status value={r.status} /></div>
+          <small className="muted">{r.fleet ? 'current fleet' : String(r.base.trace)} · {String(r.base.nodes)} nodes · {String(r.base.hours)} h · {r.variants.length} variant(s) · {r.created_by} · {ago(r.created_at)}</small></button>)}</div>}
+      </Panel>
+      <Panel title="Results" subtitle="Same seed and trace for every variant, so differences come from the change alone.">
+        {!run ? <p className="muted">Pick a run.</p> : run.status === 'failed' ? <Notice>{run.error}</Notice> : !run.results?.length ? <p className="muted">Simulating…</p> : <TwinResults run={run} />}
+      </Panel>
+    </div>
+  </Page>;
+}
+
+function TwinForm({ onStarted }: { onStarted: (id: string) => void }) {
+  const [base, setBase] = useState({ trace: 'openb', nodes: 32, hours: 24, strategy: 'binpack', tenants: 4, mtbf_hours: 0, dishonest_fraction: 0, synthetic_load: 0.85, seed: 7 });
+  const [variants, setVariants] = useState<string[]>(['Spread instead of bin-pack']);
+  const [fleet, setFleet] = useState(false);
+  async function submit(event: FormEvent) {
+    event.preventDefault();
+    try {
+      const r = await send<TwinRun>('POST', '/twin/runs', { base, fleet, variants: variants.map(name => ({ name, overrides: VARIANTS[name] })) });
+      toast.success('Simulation started'); onStarted(r.id);
+    } catch (failure) { toast.error(failure instanceof Error ? failure.message : 'Could not start.'); }
+  }
+  const set = (k: string, v: unknown) => setBase({ ...base, [k]: v });
+  return <Panel title="Run a what-if">
+    <form className="grid gap-3 md:grid-cols-4" onSubmit={submit}>
+      <Field label="Workload"><select value={fleet ? 'fleet' : base.trace} onChange={e => { setFleet(e.target.value === 'fleet'); if (e.target.value !== 'fleet') set('trace', e.target.value); }}>
+        <option value="openb">Alibaba GPU trace (openb)</option><option value="synthetic">Synthetic DL cluster</option><option value="fleet">Our current fleet</option></select></Field>
+      <Field label="Nodes"><input type="number" min={1} max={400} value={base.nodes} disabled={fleet} onChange={e => set('nodes', Number(e.target.value))} /></Field>
+      <Field label="Hours"><input type="number" min={0.5} max={336} value={base.hours} onChange={e => set('hours', Number(e.target.value))} /></Field>
+      <Field label="Placement"><select value={base.strategy} onChange={e => set('strategy', e.target.value)}><option value="binpack">Bin-pack</option><option value="spread">Spread</option></select></Field>
+      <Field label="Offered load" hint="Share of capacity the arrivals ask for."><input type="number" min={0.1} max={3} step={0.05} value={base.synthetic_load} onChange={e => set('synthetic_load', Number(e.target.value))} /></Field>
+      <Field label="GPU MTBF (hours)" hint="0 = no failures."><input type="number" min={0} value={base.mtbf_hours} onChange={e => set('mtbf_hours', Number(e.target.value))} /></Field>
+      <Field label="Dishonest nodes" hint="Share that bill for work they do not do."><input type="number" min={0} max={1} step={0.05} value={base.dishonest_fraction} onChange={e => set('dishonest_fraction', Number(e.target.value))} /></Field>
+      <Field label="Seed"><input type="number" value={base.seed} onChange={e => set('seed', Number(e.target.value))} /></Field>
+      <fieldset className="md:col-span-3"><legend className="text-[13px]">Compare against</legend><div className="flex flex-wrap gap-3">{Object.keys(VARIANTS).map(name =>
+        <label key={name} className="flex items-center gap-1.5 text-[13px]"><input type="checkbox" checked={variants.includes(name)} onChange={e => setVariants(e.target.checked ? [...variants, name] : variants.filter(v => v !== name))} />{name}</label>)}</div></fieldset>
+      <div className="button-row md:justify-end"><Button variant="primary" type="submit">Simulate</Button></div>
+    </form>
+  </Panel>;
+}
+
+function TwinResults({ run }: { run: TwinRun }) {
+  const results = run.results ?? [];
+  const keys: [string, string, (v: number) => string][] = [['allocation_rate', 'Allocated', pct], ['busy_rate', 'Busy', pct], ['mean_fragmentation', 'Fragmentation', pct],
+    ['preemptions', 'Preemptions', v => num(v, 0)], ['lost_gpu_hours', 'Lost GPU-h', v => num(v, 1)], ['energy_kwh', 'kWh', v => num(v, 0)], ['carbon_kg', 'kg CO₂', v => num(v, 0)],
+    ['jain_fairness', 'Fairness (Jain)', v => num(v, 3)], ['jobs_completed', 'Jobs done', v => num(v, 0)]];
+  const chart = (results[0]?.series ?? []).map((point, i) => Object.fromEntries([['t', point.t_h], ...results.map(r => [r.name, r.series[i]?.allocated ?? null])]));
+  const kinds = [...new Set(results.flatMap(r => Object.keys(r.wait_seconds)))];
+  return <div className="stack">
+    <small className="muted">{results[0].trace.trace} · {results[0].capacity_gpus} GPUs</small>
+    <div className="table-wrap"><table><thead><tr><th>Metric</th>{results.map(r => <th key={r.name} className="!text-right">{r.name}</th>)}</tr></thead>
+      <tbody>{keys.map(([k, label, fmt]) => <tr key={k}><td>{label}</td>{results.map(r => <td key={r.name} className="text-right tabular-nums">{r.summary[k] != null ? fmt(r.summary[k]) : '—'}</td>)}</tr>)}
+        {kinds.map(kind => <tr key={kind}><td>Wait p95, {kind}</td>{results.map(r => <td key={r.name} className="text-right tabular-nums">{hours(r.wait_seconds[kind]?.p95)}</td>)}</tr>)}
+        {results.some(r => r.integrity) && <tr><td>Fake share of billing</td>{results.map(r => <td key={r.name} className="text-right tabular-nums">{r.integrity ? pct(r.integrity.fake_share_of_billing as number) : '—'}</td>)}</tr>}
+      </tbody></table></div>
+    <div className="h-60"><ResponsiveContainer><LineChart data={chart}>
+      <CartesianGrid stroke="var(--border)" /><XAxis dataKey="t" stroke="var(--muted)" unit=" h" /><YAxis stroke="var(--muted)" domain={[0, 1]} tickFormatter={v => Math.round(v * 100) + '%'} />
+      <Tooltip contentStyle={tooltip} formatter={v => pct(typeof v === 'number' ? v : null)} /><Legend />
+      {results.map((r, i) => <Line key={r.name} dataKey={r.name} stroke={palette[i % palette.length]} dot={false} strokeWidth={2} isAnimationActive={false} />)}
+    </LineChart></ResponsiveContainer></div>
+  </div>;
+}
+
+// ------------------------------------------------------------------------------------------------ routing
+
+export function PlatformRoute({ route, role }: { route: string; role: string }) {
+  const parts = route.split('/');  // ['', 'platform', page, id]
+  const page = parts[2] ?? 'fleet';
+  if (page === 'workloads' && parts[3]) return <WorkloadDetail key={parts[3]} id={parts[3]} />;
+  if (page === 'workloads') return <WorkloadsPage role={role} />;
+  if (page === 'allocations') return <AllocationsPage role={role} />;
+  if (page === 'people') return <PeoplePage role={role} />;
+  if (page === 'usage') return <UsagePage role={role} />;
+  if (page === 'health') return <HealthPage role={role} />;
+  if (page === 'integrity') return <IntegrityPage />;
+  if (page === 'twin') return <TwinPage role={role} />;
+  return <FleetPage role={role} />;
+}

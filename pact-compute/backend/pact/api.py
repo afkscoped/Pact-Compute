@@ -29,6 +29,9 @@ from .explain import router as explain_router
 from .membership import router as membership_router
 from .campus_api import router as campus_router
 from .credits_api import router as credits_router
+from .platform import models as platform_models  # noqa: F401  (registers the v2 tables on Base)
+from .platform import controller as platform_controller
+from .platform.api import install as install_platform
 
 
 @asynccontextmanager
@@ -36,7 +39,9 @@ async def startup(_app):
     if sqlite:
         Base.metadata.create_all(engine)
     bootstrap()
+    platform_controller.start()
     yield
+    platform_controller.stop()
 
 
 # Interactive docs and the schema list every route, including administrative ones, so they are opt-in (PACT_API_DOCS=1).
@@ -677,6 +682,7 @@ app.include_router(membership_router)
 app.include_router(incidents_router)
 app.include_router(campus_router)
 app.include_router(credits_router)
+install_platform(app)
 
 if (FRONTEND / 'assets').is_dir():
     app.mount('/assets', StaticFiles(directory=FRONTEND / 'assets'), name='web-assets')

@@ -28,6 +28,7 @@ from pact.api import app  # noqa: E402
 from pact.db import Login, Member, Membership, Organization, ResearchRun, engine, session, sha  # noqa: E402
 from pact.policy import EXAMPLE  # noqa: E402
 from pact.security import COOKIE, password_digest  # noqa: E402
+from v2_policy import V2_POLICY  # noqa: E402  (the /api/v2 platform routes; exercised by test_platform_authz)
 
 PASSWORD = 'authz-matrix-password-1'
 ROLES = ('admin', 'operator', 'reviewer', 'researcher', 'submitter', 'consumer', 'producer')
@@ -133,8 +134,9 @@ def route_table():
 
 def test_every_route_is_classified():
     actual = route_table()
-    assert actual - set(POLICY) == set(), f'Unclassified routes (state who may call them): {sorted(actual - set(POLICY))}'
-    assert set(POLICY) - actual == set(), f'Stale policy entries: {sorted(set(POLICY) - actual)}'
+    known = set(POLICY) | set(V2_POLICY)
+    assert actual - known == set(), f'Unclassified routes (state who may call them): {sorted(actual - known)}'
+    assert known - actual == set(), f'Stale policy entries: {sorted(known - actual)}'
     assert {r.path for r in app.routes if not isinstance(r, APIRoute) and type(r).__name__ == 'Route'} <= FRAMEWORK
 
 

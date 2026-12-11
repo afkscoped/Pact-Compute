@@ -1,6 +1,6 @@
 import { lazy, Suspense, useEffect, useRef, useState, type FormEvent } from 'react';
 import { createRoot } from 'react-dom/client';
-import { Activity, ArrowRight, BarChart3, BookOpen, CalendarCheck, ChevronsUpDown, Coins, Cpu, Database, FileCheck2, FlaskConical, GraduationCap, KeyRound, LayoutDashboard, LifeBuoy, Lightbulb, ListOrdered, LogOut, Menu, Moon, Play, ScanSearch, Search, ShieldCheck, Sparkles, Store, Sun, Users, Wand2 } from 'lucide-react';
+import { Activity, ArrowRight, BarChart3, BookOpen, Boxes, CalendarCheck, CalendarClock, ChevronsUpDown, Coins, Cpu, Database, FileCheck2, FlaskConical, Gauge, GraduationCap, HeartPulse, KeyRound, LayoutDashboard, LifeBuoy, Lightbulb, ListOrdered, LogOut, Menu, Moon, Network, Play, ScanSearch, Search, Server, ShieldAlert, ShieldCheck, Sparkles, Store, Sun, UserCog, Users, Wand2 } from 'lucide-react';
 import { Toaster } from 'sonner';
 import '@fontsource-variable/inter';
 import '@fontsource-variable/jetbrains-mono';
@@ -33,6 +33,7 @@ const SimulationLab = lazy(() => campus().then(m => ({ default: m.SimulationLab 
 const StudyResults = lazy(() => campus().then(m => ({ default: m.StudyResults })));
 const CAMPUS = ['/campus', '/campus/policies', '/campus/audit', '/campus/simulate', '/campus/results'];
 const Credits = lazy(() => import('./credits').then(m => ({ default: m.Credits })));
+const PlatformRoute = lazy(() => import('./platform').then(m => ({ default: m.PlatformRoute })));
 const CreditChip = lazy(() => import('./credits').then(m => ({ default: m.CreditChip })));
 
 type Theme = 'dark' | 'light';
@@ -52,7 +53,8 @@ function useTheme() {
   return [theme, flip] as const;
 }
 
-type NavItem = { path: string; title: string; icon: typeof Activity; group: string };
+type NavItem = { path: string; title: string; icon: typeof Activity; group: string; roles?: string[] };
+const PLATFORM_READ = ['admin', 'operator', 'auditor'];
 const nav: NavItem[] = [
   { path: '/learn', title: 'Learn', icon: Lightbulb, group: 'Start here' },
   { path: '/', title: 'Overview', icon: LayoutDashboard, group: 'Workspace' },
@@ -65,6 +67,14 @@ const nav: NavItem[] = [
   { path: '/team', title: 'Team', icon: Users, group: 'Workspace' },
   { path: '/incidents', title: 'Incidents', icon: LifeBuoy, group: 'Workspace' },
   { path: '/explain', title: 'Explainable AI', icon: BookOpen, group: 'Workspace' },
+  { path: '/platform/fleet', title: 'GPU fleet', icon: Server, group: 'GPU platform' },
+  { path: '/platform/workloads', title: 'Workloads', icon: Boxes, group: 'GPU platform' },
+  { path: '/platform/allocations', title: 'Allocations', icon: CalendarClock, group: 'GPU platform' },
+  { path: '/platform/usage', title: 'Usage and budgets', icon: Gauge, group: 'GPU platform', roles: PLATFORM_READ },
+  { path: '/platform/people', title: 'People and access', icon: UserCog, group: 'GPU platform', roles: PLATFORM_READ },
+  { path: '/platform/health', title: 'Fleet health', icon: HeartPulse, group: 'GPU platform', roles: PLATFORM_READ },
+  { path: '/platform/integrity', title: 'Integrity', icon: ShieldAlert, group: 'GPU platform', roles: ['admin', 'auditor'] },
+  { path: '/platform/twin', title: 'Digital twin', icon: Network, group: 'GPU platform', roles: PLATFORM_READ },
   { path: '/campus', title: 'Campus overview', icon: GraduationCap, group: 'Campus research' },
   { path: '/campus/policies', title: 'Policy studio', icon: Wand2, group: 'Campus research' },
   { path: '/campus/audit', title: 'Audit lab', icon: ScanSearch, group: 'Campus research' },
@@ -247,8 +257,9 @@ function Shell({ user, logout }: { user: User; logout: () => Promise<void> }) {
   const mainRef = useRef<HTMLElement>(null);
   const participant = user.role === 'producer' || user.role === 'consumer';
   const links = participant ? nav.filter(item => (user.role === 'producer'
-    ? ['/learn', '/market', '/bookings', '/capacity', '/credits', '/team', '/explain', ...CAMPUS]
-    : ['/learn', '/', '/market', '/bookings', '/jobs', '/agreements', '/credits', '/team', '/explain', ...CAMPUS]).includes(item.path)).map(item => item.path === '/' && user.role === 'consumer' ? { ...item, title: 'Home' } : item) : nav.filter(item => item.path !== '/incidents' || ['admin', 'operator'].includes(user.role));
+    ? ['/learn', '/market', '/bookings', '/capacity', '/credits', '/team', '/explain', '/platform/fleet', '/platform/workloads', '/platform/allocations', ...CAMPUS]
+    : ['/learn', '/', '/market', '/bookings', '/jobs', '/agreements', '/credits', '/team', '/explain', '/platform/workloads', '/platform/allocations', ...CAMPUS]).includes(item.path)).map(item => item.path === '/' && user.role === 'consumer' ? { ...item, title: 'Home' } : item)
+    : nav.filter(item => (item.path !== '/incidents' || ['admin', 'operator'].includes(user.role)) && (!item.roles || item.roles.includes(user.role)));
   const refresh = () => requestRefresh(value => value + 1);
   async function signOut() {
     setSigningOut(true);
@@ -305,6 +316,7 @@ function Shell({ user, logout }: { user: User; logout: () => Promise<void> }) {
     else if (route.startsWith('/research/') && id) screen = <ResearchResult key={id} id={id} user={user} />;
     else if (route === '/data') screen = <DataSources datasets={datasets} onChange={refresh} />;
     else if (route === '/learn') screen = <Learn user={user} datasets={datasets} />;
+    else if (route.startsWith('/platform')) screen = <PlatformRoute route={route} role={user.role} />;
     else if (route === '/campus') screen = <CampusOverview />;
     else if (route === '/campus/policies') screen = <PolicyStudio />;
     else if (route === '/campus/audit') screen = <AuditLab />;

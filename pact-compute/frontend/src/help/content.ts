@@ -247,6 +247,52 @@ export const PAGE_HELP: Record<string, PageHelp> = {
     what: 'Guides for every role, how to read the research results, where the data comes from, and a dictionary.',
     steps: { default: ['Start with "What PACT does".', 'Open the guide for your role and follow its steps.', 'Use the dictionary whenever a word is unclear.'] },
   },
+  // GPU platform (/api/v2)
+  'GPU fleet': {
+    what: 'Every GPU the platform can schedule: teammates\' machines on the bridge agent, cluster nodes, and simulated capacity, with live utilisation, temperature and power.',
+    steps: { default: ['Check that nodes are Ready and seen recently.', 'Look at Running to see which workloads use each GPU.', 'Operators: enroll a real GPU with a one-time token, or add simulated capacity for the twin.'] },
+    read: 'Trust is the GPU\'s verification reputation (0-100%). Perf is its speed relative to the reference GPU (RTX 3060 Laptop); "estimated" until a passport benchmark is measured.',
+    data: 'Live 1 Hz samples from NVML via the agent. Simulated nodes have modelled telemetry and are labelled simulated.',
+  },
+  'Workloads': {
+    what: 'Submit and follow GPU jobs: training, fine-tuning, inference, embeddings and batch work.',
+    steps: { default: ['Pick a project, a workload and how much GPU it needs.', 'Submit; credits for the expected runtime are held.', 'Open the workload to follow progress, metrics, logs and verification.'] },
+    read: 'A pending workload always shows why it waits (for example over quota, gang waiting, no capacity).',
+  },
+  'Workload detail': {
+    what: 'One workload: where it runs, how far it got, its live GPU metrics, logs, and whether its GPU work was verified.',
+    steps: { default: ['Read Why waiting if it has not started.', 'Watch Live metrics while it runs.', 'Check the Verification verdict before trusting the charge.'] },
+  },
+  'Allocations': {
+    what: 'GPU quotas per department and project, and time-bound grants of a set amount of GPU for a set time.',
+    steps: { admin: ['Set quotas so the sum fits the fleet.', 'Grant GPUs for a window; conflicting grants are refused with the overlap shown.', 'Approve, extend or revoke grants as needs change.'], default: ['See your project\'s quota and usage.', 'Request GPUs for a time window; an administrator approves it.'] },
+    read: 'Quota is guaranteed. Above it, work may borrow idle GPUs but can be reclaimed when the owner needs them back.',
+  },
+  'People and access': {
+    what: 'Every account: identity, role, status, MFA, last sign-in and failed attempts. Administrators manage access here.',
+    steps: { admin: ['Add people or import a class list.', 'Change roles, suspend or reactivate accounts.', 'Reset passwords or MFA, or end someone\'s sessions everywhere.'], default: ['Read who has access and when they last signed in.'] },
+    data: 'From the identity tables; every change is appended to the hash-chained audit log.',
+  },
+  'Usage and budgets': {
+    what: 'How much GPU each project used, how busy it was, what it cost in credits, energy and carbon, and how budgets stand.',
+    steps: { default: ['Pick a period.', 'Compare allocated with busy hours to spot idle allocations.', 'Review open disputes: time that could not be verified is not charged until reviewed.'] },
+    data: 'Metered in 10-second intervals. Carbon = GPU energy x PUE x the configured grid intensity (labelled with its source).',
+  },
+  'Fleet health': {
+    what: 'Health checks for every node and GPU, in the style of Nagios: heartbeat, temperature, XID errors, ECC, throttling, power and idle allocations.',
+    steps: { default: ['Read Problems: HARD states are confirmed, SOFT states are still retrying.', 'Acknowledge a problem you are handling.', 'Schedule downtime before planned maintenance so it does not alert.'] },
+  },
+  'Integrity': {
+    what: 'Cross-checks for abuse that single measurements miss: idle hoarding, paying your own GPU, credit rings between members, approving your own grants, and nodes that only work when challenged.',
+    steps: { default: ['Open each finding and read its evidence.', 'Decide with the people involved; findings are not automatic penalties.', 'Check that the audit chain is intact.'] },
+    data: 'Meter intervals, the credit ledger, the audit log, challenge records and stored telemetry. The challenge-gaming detector learns a behaviour automaton (AALpy RPNI) per node.',
+  },
+  'Digital twin': {
+    what: 'A simulator of the platform driven by a real Alibaba GPU-cluster trace (or synthetic load, or our own fleet) to compare policies before changing them.',
+    steps: { default: ['Choose the workload, size and duration.', 'Tick the what-if variants to compare.', 'Read the table and the allocation chart; every variant uses the same seed and trace.'] },
+    read: 'Results are simulations and are labelled so. Arrival times in the openb replay are compressed; sizes, fractions, priorities and durations are real.',
+    data: 'Alibaba openb trace (ATC 2023), hash-checked in PACT-Compute-data-preflight; NESO half-hourly carbon intensity.',
+  },
 };
 
 /** Help for each panel, keyed by the panel title (or the `help` key the panel passes). */
@@ -343,6 +389,34 @@ export const PANEL_HELP: Record<string, PanelHelp> = {
   'How to read charts and tables': { plain: 'The conventions every chart and table in PACT follows.' },
   'Dictionary': { plain: 'Every technical word used in PACT, explained simply. Type to search.' },
   'Where the data comes from': { plain: 'Every dataset and model input used by the research, whether it is real, modelled or generated, and how it was used.', terms: ['Provenance'] },
+  // GPU platform (/api/v2)
+  'Nodes and GPUs': { plain: 'Each machine and its GPUs, with what is running on them right now.', read: 'Util, temperature and power are live. Trust falls when a GPU fails a verification challenge.' },
+  'Enroll a real GPU': { plain: 'Creates a single-use token a teammate pastes into the agent on their GPU machine.' },
+  'Add simulated capacity': { plain: 'Adds modelled GPUs for testing and the twin. They never count as real work.', origin: 'modelled' },
+  'Workload list': { plain: 'Your workloads (or everyone\'s, for operators) with status, GPU share, progress and cost.' },
+  'Submit a workload': { plain: 'Starts a new GPU job in one of your projects.' },
+  'Placement and progress': { plain: 'Where the workload runs, why it waits if it does, how far it got and what it cost so far.' },
+  'Verification': { plain: 'Evidence that the GPU really did the work: signed progress receipts, timed matrix challenges, power physics and a usage fingerprint.', read: 'Only verified 10-second intervals are charged; the rest become disputes.' },
+  'Live metrics': { plain: 'Utilisation, temperature and power of the workload\'s first GPU over the last ten minutes.', origin: 'live' },
+  'Logs': { plain: 'The last lines the workload printed, streamed by the agent.' },
+  'Workload events': { plain: 'What happened to the workload and when: submitted, placed, preempted, checkpointed, finished.' },
+  'Quota tree': { plain: 'Departments and projects with their guaranteed GPU quota, borrowing limit, fair-share weight and current use.' },
+  'Time-bound grants': { plain: 'Grants of a set amount of GPU for a set time, with their status and time left.' },
+  'Grant GPUs': { plain: 'Give (or, for non-administrators, request) a set amount of GPU for a time window.' },
+  'Directory': { plain: 'Everyone who can sign in, with role, status, MFA and last sign-in.' },
+  'Add a person': { plain: 'Creates an account with a temporary password.' },
+  'Import a class list': { plain: 'Creates many accounts from a CSV file at once.' },
+  'GPU usage by project': { plain: 'Allocated, busy, idle and verified GPU-hours with energy, carbon and credits per project.' },
+  'Budgets': { plain: 'Credit limits per project or person and how much of each is spent.', read: 'At the hard limit new work is blocked or running work is suspended, as configured.' },
+  'Open disputes': { plain: 'GPU time that could not be verified and is waiting for an administrator\'s decision.' },
+  'Ledger check': { plain: 'A double-entry check that every credit charged was paid out and every hold is accounted for.' },
+  'Problems': { plain: 'Checks that are not OK, with their soft/hard state and the plugin output.' },
+  'Notifications': { plain: 'Alerts the platform sent (or suppressed during downtime or flapping).' },
+  'Findings': { plain: 'Possible abuse found across intervals, people and money, with the evidence behind each.' },
+  'Audit chain': { plain: 'Whether the hash-chained log of administrative actions is intact.' },
+  'Run a what-if': { plain: 'Starts a simulation of the platform with the chosen policy and the variants to compare.', origin: 'modelled' },
+  'Runs': { plain: 'Past and running simulations.' },
+  'Results': { plain: 'Allocation, waiting time, preemptions, energy and fairness for each variant, plus allocation over time.', origin: 'modelled' },
 };
 
 export const ROLE_GUIDES: { id: string; title: string; who: string; login: string; steps: { title: string; detail: string; to: string }[] }[] = [

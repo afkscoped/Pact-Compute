@@ -2,6 +2,7 @@
 .local/
 .venv/
 .gpu-venv/
+.venv-agent/
 __pycache__/
 .pytest_cache/
 *.py[cod]
