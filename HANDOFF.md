@@ -241,9 +241,9 @@ Legend:
   - [ ] Re-run it on another node and compare the outputs/hashes.
   - [ ] A mismatch disputes the intervals and cuts reputation.
   - [ ] Tests.
-- [ ] **R4 (P2, T)** Sybil detection.
-  - [ ] The same GPU UUID or board serial claimed by two nodes or accounts is flagged as an integrity finding and blocked from grants.
-  - [ ] Tests.
+- [x] **R4 (P2, T)** Sybil detection. (12 Dec 2026, branch `sasha/R4-sybil-detection`)
+  - [x] The same GPU UUID claimed by two nodes or accounts is flagged as an integrity finding and blocked from grants. Board serials are not collected by the agent yet, so only the UUID is compared.
+  - [x] Tests (`tests/test_platform_sybil.py`).
 - [ ] **R5 (P2, T)** Verifier evaluation for the report. Run each case with fixed seeds and report detection and false-alarm rates per layer:
   - [ ] honest agent;
   - [ ] replayed telemetry;
@@ -326,6 +326,7 @@ Legend:
 * Simulated telemetry is labelled `simulated`, and the console says so. Do not present it as real measurements.
 
 ### 6. Progress log
+- 2026-12-12 (branch `sasha/R4-sybil-detection`): R4 done. `inventory.gpu_claims` finds NVIDIA UUIDs claimed by more than one non-retired node, in any organisation. The earliest-enrolled claim keeps working; later claims are left out of scheduling (`build_state`) and of grant pool capacity (`pool_capacity_units`), and show a "duplicate GPU" reason in the fleet view. New `sybil` integrity detector: critical for a blocked copy, warning for the original; claims in other organisations are counted, never named. Verified: 3 new tests (2 fail before the change), full suite 599 passed / 10 skipped, frontend build + 41 tests, and two agents enrolling the same UUID through the HTTP routes. Left: board serials (agent change), and a blocked copy that was enrolled first by mistake has to be retired by an admin (no "swap which one is real" button).
 - 2026-12-12: Merged into `main` (PR #7). CI found a flaky reclaim tie-break (in-quota job reclaimed before borrowed work when start times tied) and a stale migration-head test; both fixed. CI applied migration 0009 cleanly on PostgreSQL 18.
 - 2026-12-11: Platform implemented; live Kubernetes verified on Docker Desktop; audit and plan written (`PACT-Compute_Plan_v3.md`); this handoff written. Next: H1, H2, R1, C1, U1.
 

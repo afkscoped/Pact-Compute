@@ -1386,7 +1386,7 @@ def twin_defaults(p: P):
 
 @router.get('/integrity')
 def integrity_scan(p: P, days: float = Query(7.0, ge=0.1, le=90), only: str | None = None):
-    """Cross-interval abuse detectors (hoarding, self-dealing, credit rings, separation of duties, challenge gaming)."""
+    """Cross-interval abuse detectors (hoarding, self-dealing, credit rings, separation of duties, challenge gaming, sybil GPUs)."""
     need(p, 'admin', 'auditor')
     from . import integrity
     with session() as db:

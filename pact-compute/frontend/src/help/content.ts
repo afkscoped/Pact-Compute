@@ -283,9 +283,9 @@ export const PAGE_HELP: Record<string, PageHelp> = {
     steps: { default: ['Read Problems: HARD states are confirmed, SOFT states are still retrying.', 'Acknowledge a problem you are handling.', 'Schedule downtime before planned maintenance so it does not alert.'] },
   },
   'Integrity': {
-    what: 'Cross-checks for abuse that single measurements miss: idle hoarding, paying your own GPU, credit rings between members, approving your own grants, and nodes that only work when challenged.',
+    what: 'Cross-checks for abuse that single measurements miss: idle hoarding, paying your own GPU, credit rings between members, approving your own grants, nodes that only work when challenged, and one physical GPU registered by two machines or accounts (sybil).',
     steps: { default: ['Open each finding and read its evidence.', 'Decide with the people involved; findings are not automatic penalties.', 'Check that the audit chain is intact.'] },
-    data: 'Meter intervals, the credit ledger, the audit log, challenge records and stored telemetry. The challenge-gaming detector learns a behaviour automaton (AALpy RPNI) per node.',
+    data: 'Meter intervals, the credit ledger, the audit log, challenge records and stored telemetry. The challenge-gaming detector learns a behaviour automaton (AALpy RPNI) per node. The sybil check compares the NVIDIA UUIDs that agents report: the first registration keeps working, later copies are blocked from scheduling and grants until one node is retired.',
   },
   'Digital twin': {
     what: 'A simulator of the platform driven by a real Alibaba GPU-cluster trace (or synthetic load, or our own fleet) to compare policies before changing them.',

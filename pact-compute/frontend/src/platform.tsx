@@ -62,7 +62,7 @@ function Problem({ error }: { error: ApiError | null }) {
 type Me = { id: string; username: string; role: string; projects: { id: string; slug: string; name: string; role: string | null }[] };
 type GpuMetrics = { util?: number; temp_c?: number; power_w?: number; mem_used_mib?: number; mem_free_mib?: number; sm_clock_mhz?: number };
 type Gpu = { id: string; index: number; model: string; catalog_id: string | null; vram_mib: number; sharing: string; mig_layout: string[]; health: string;
-  perf_factor: number; perf_source: string; reputation: number; metrics: GpuMetrics | null; workloads?: { id: string; name: string; units: number; profile: string; status: string }[] };
+  perf_factor: number; perf_source: string; reputation: number; metrics: GpuMetrics | null; sybil: string | null; workloads?: { id: string; name: string; units: number; profile: string; status: string }[] };
 type NodeRow = { id: string; name: string; kind: string; provenance: string; lifecycle: string; state: string; pool: string; site: string; os: string | null;
   driver_version: string | null; cuda_version: string | null; last_seen: number; rtt_ms: number | null; reclaimed: boolean; gpus: Gpu[] };
 type Fleet = { nodes: NodeRow[]; summary: { nodes: number; gpus: number; allocated_units: number; online: number; real_gpus: number; simulated_gpus: number } };
@@ -161,7 +161,7 @@ function NodeCard({ node, ops, onChange }: { node: NodeRow; ops: boolean; onChan
         return <tr key={g.id}>
           <td><strong className="text-[13px]">{g.index}: {g.model}</strong><small>{num(g.vram_mib / 1024, 0)} GB · perf ×{num(g.perf_factor, 2)} ({g.perf_source})</small></td>
           <td>{g.sharing}{g.mig_layout?.length ? <small>{g.mig_layout.join(', ')}</small> : null}</td>
-          <td><Status value={g.health} /></td>
+          <td><Status value={g.health} />{g.sybil && <span title={g.sybil}><Badge tone="red">duplicate GPU</Badge><small>{g.sybil}</small></span>}</td>
           <td><Meter value={g.reputation} warn={2} /> <small className="inline">{num(g.reputation * 100, 0)}%</small></td>
           <td>{m.util != null ? <><Meter value={m.util / 100} /> {num(m.util, 0)}%</> : '—'}</td>
           <td className={cn((m.temp_c ?? 0) >= 83 && 'text-warning')}>{m.temp_c != null ? num(m.temp_c, 0) + ' °C' : '—'}</td>
@@ -561,7 +561,7 @@ export function IntegrityPage() {
   const { data: chain } = useV2<{ ok: boolean; entries: number; broken_at?: number; reason?: string }>('/audit/verify', 60000);
   const [open, setOpen] = useState<number | null>(null);
   const tone = (s: string) => s === 'critical' ? 'red' : s === 'warning' ? 'gold' : 'slate';
-  return <Page title="Integrity" subtitle="Abuse the per-interval checks cannot see alone: idle hoarding, self-dealing, credit rings, separation of duties, and nodes that only work when challenged.">
+  return <Page title="Integrity" subtitle="Abuse the per-interval checks cannot see alone: idle hoarding, self-dealing, credit rings, separation of duties, nodes that only work when challenged, and one GPU registered twice.">
     <Problem error={error} />
     <Panel title="Findings" subtitle="Evidence for a person to review, never automatic punishment. Open a finding for the numbers it rests on."
       action={<select aria-label="Window" value={days} onChange={e => setDays(Number(e.target.value))}><option value={1}>1 day</option><option value={7}>7 days</option><option value={30}>30 days</option></select>}>
