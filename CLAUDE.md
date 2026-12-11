@@ -38,6 +38,16 @@ Full launcher: `.\scripts\start.ps1 [-NoGpu] [-SkipImport]`, stop with `.\script
 - Smallest correct change following existing patterns; add/update tests; commit often; update HANDOFF.md.
 - Work on a feature branch per task (HANDOFF.md section 2; the old `sasha-work` branch no longer exists). Never push to main/force-push/rewrite history.
 
+## Working rules
+(Additions to Conventions above and Safety rules below, which still apply.)
+- Work only on `sasha/` branches, never on `main`. Never push unless told to.
+- Read the code, its callers and its tests before changing anything. Match existing patterns.
+- Get a test baseline first. Every behaviour change gets a test; a bug fix gets a failing test first.
+- Keep changes in scope. No unrelated refactors.
+- Before each commit: full backend suite, frontend build and `npm.cmd test`, and `git diff --stat` to check only intended files changed. Restore any evidence file changed by accident (e.g. `reports/final-validation/contention-postgres.json`).
+- For each task, tick HANDOFF.md section 4 and add a dated progress-log line.
+- After each task, report what changed, the test counts before and after, and anything risky.
+
 ## Safety rules
 - Never print/log/commit `.env` values or dump env vars. Don't read `.local/`, `*.db`, `local-credentials.json`, `market-credentials.json` beyond need. Use placeholders in docs.
 - The PostgreSQL in `.env` is a teammate's real DB: no drop/truncate/reset/downgrade/destructive tests. `alembic upgrade head` only if needed. Tell the user before any deliberate real-DB smoke check.
