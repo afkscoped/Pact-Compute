@@ -17,7 +17,7 @@ from sqlalchemy import func, select
 
 from .. import credits as ledger
 from ..db import LedgerEntry, Member, Wallet
-from . import settings, verification
+from . import feed, settings, verification
 from .models import Alert, Budget, Dispute, Gpu, MeterInterval, Node, Project, Workload, WorkloadEvent
 
 INTERVAL = 10.0
@@ -238,6 +238,7 @@ def meter(db, workload, now=None, samples_for=None, challenge_failed_at=None):
         start = end
     workload.metered_until = start
     if out:
+        feed.metered(db, workload, len(out))
         db.flush()
         settle_incremental(db, workload)
     return out
@@ -335,8 +336,10 @@ def enforce_budgets(db, org_id, now=None):
             state = 'WARNING' if threshold < 1 else 'CRITICAL'
             message = (f'{who} budget passed {threshold:.0%}: now at {ratio:.0%} ({spent / 100:.2f} of {b.limit_cents / 100:.2f} '
                        f'credits this {b.period}){when}')
-            db.add(Alert(org_id=org_id, check_id=b.id, host=b.scope_type, service=f'budget/{b.scope_id}', kind='BUDGET', state=state,
-                         message=message, at=now))
+            budget_alert = Alert(org_id=org_id, check_id=b.id, host=b.scope_type, service=f'budget/{b.scope_id}', kind='BUDGET', state=state,
+                                 message=message, at=now)
+            db.add(budget_alert)
+            feed.alert(db, budget_alert)
             notify(db, org_id, {'kind': 'BUDGET', 'host': b.scope_type, 'service': f'budget/{name}', 'state': state,
                                 'message': message, 'at': now})
         if spent >= b.limit_cents + b.overdraft_cents and b.hard_action == 'suspend':
@@ -345,6 +348,7 @@ def enforce_budgets(db, org_id, now=None):
                 w.status = 'suspending'
                 w.message = f'Suspended: the {b.scope_type} {b.period} budget is used up. It resumes from its checkpoint when credits are added.'
                 db.add(WorkloadEvent(workload_id=w.id, kind='BudgetSuspend', message=w.message))
+                feed.workload(db, w, 'BudgetSuspend')
                 actions.append(w.id)
     return actions
 

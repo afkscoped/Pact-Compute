@@ -6,18 +6,20 @@ with scopes, used by the `pact` CLI). Node agents authenticate with `Authorizati
 consumer/researcher/submitter (their projects), producer (their nodes and earnings). Project leads manage their
 project's members and request grants.
 """
+import asyncio
 import time
 from typing import Annotated, Literal
 
 from fastapi import APIRouter, Cookie, Depends, Header, HTTPException, Query, Request, Response
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, StreamingResponse
+from starlette.concurrency import run_in_threadpool
 from pydantic import BaseModel, Field
 from sqlalchemy import desc, func, select
 
 from ..config import COOKIE_SECURE, SESSION_SECONDS
 from ..db import LedgerEntry, Member, session
 from ..security import COOKIE
-from . import (allocation, audit_chain, catalog, identity, inventory, logs, metering, monitoring, orgtree, settings, shield,
+from . import (allocation, audit_chain, catalog, feed, identity, inventory, logs, metering, monitoring, orgtree, settings, shield,
                verification)
 from .identity import AuthError, Principal
 from .models import (Budget, Challenge, Department, Dispute, Gpu, Grant, MeterInterval, Node, PlatformRule, Project, Receipt,
@@ -1378,6 +1380,58 @@ def twin_defaults(p: P):
     return {'config': asdict(engine.TwinConfig()), 'limits': twin.LIMITS,
             'traces': {'openb': 'Alibaba GPU-sharing trace (ATC 2023), replayed in creation order on a node sample',
                        'synthetic': 'Poisson arrivals with a diurnal cycle and heavy-tailed durations (illustrative)'}}
+
+
+# ---------------------------------------------------------------- Live feed (Server-Sent Events)
+
+@router.get('/stream')
+async def live_stream(request: Request, authorization: Annotated[str | None, Header()] = None,
+                      raw: Annotated[str | None, Cookie(alias=COOKIE)] = None, last_event_id: Annotated[str | None, Header()] = None):
+    """Notices of workload events, alerts and metering lines the caller may see, plus a telemetry tick every few seconds.
+    Read-only: the session or token is checked without a write and re-checked on every poll (see platform/feed.py)."""
+    bearer = _bearer(authorization)
+
+    def start():
+        with session() as db:
+            p = feed.authenticate(db, raw, bearer)
+            newest = db.scalar(select(func.max(feed.Event.seq))) or 0
+        return p, newest
+    p, newest = await run_in_threadpool(start)
+    if p is None:
+        raise HTTPException(401, 'Sign in, or pass an API token: Authorization: Bearer pact_...')
+    slot = feed.acquire(p.id)
+    if slot is None:
+        raise HTTPException(429, f'At most {feed.MAX_STREAMS} live streams per person. Close another tab and try again.')
+    cursor = min(int(last_event_id), newest) if last_event_id and last_event_id.isdecimal() and len(last_event_id) < 18 else newest
+
+    def read(cursor, gaps):
+        with session() as db:
+            return feed.poll(db, p, cursor, gaps, raw, bearer)
+
+    async def stream():
+        position, gaps, last_tick = cursor, {}, 0.0
+        try:
+            yield 'retry: 3000\nevent: ready\ndata: {}\n\n'
+            stop = time.monotonic() + feed.WINDOW
+            while time.monotonic() < stop and not await request.is_disconnected():
+                allowed, position, notices, more = await run_in_threadpool(read, position, gaps)
+                if not allowed:
+                    yield 'event: end\ndata: {"reason": "signed_out"}\n\n'
+                    return
+                for line in notices:
+                    yield line
+                now = time.monotonic()
+                if now - last_tick >= feed.TELEMETRY_EVERY:
+                    last_tick = now
+                    yield f'event: telemetry\ndata: {{"at": {time.time():.3f}}}\n\n'
+                elif not notices:
+                    yield ': keepalive\n\n'
+                if not more:  # draining a backlog (reconnect after a burst) does not wait between full pages
+                    await asyncio.sleep(feed.PAUSE)
+        finally:
+            feed.release(p.id, slot)
+
+    return StreamingResponse(stream(), media_type='text/event-stream', headers={'X-Accel-Buffering': 'no', 'Cache-Control': 'no-store'})
 
 
 # ---------------------------------------------------------------- Grid carbon

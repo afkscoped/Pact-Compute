@@ -105,6 +105,7 @@ V2_POLICY = {
     ('POST', '/api/v2/controller/tick'): (AUTHED, OPS),
     ('GET', '/api/v2/controller/status'): (AUTHED, READ_ALL),
     ('GET', '/api/v2/integrity'): (AUTHED, AUDIT),
+    ('GET', '/api/v2/stream'): (AUTHED, None),  # live notices, scoped per role inside (platform/feed.py)
     ('GET', '/api/v2/carbon'): (AUTHED, None),  # public NESO grid data, same for every tenant
     # cluster and twin
     ('GET', '/api/v2/k8s/manifests'): (AUTHED, OPS),

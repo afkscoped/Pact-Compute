@@ -1,0 +1,104 @@
+// Live feed client for the GPU platform console (no React, so it can be unit-tested with `node --test`).
+// One EventSource on /api/v2/stream per tab. Notices only say "something changed"; pages refetch their scoped REST
+// route. If the stream is unsupported, refused or keeps failing, the status becomes 'polling' and pages keep their
+// original polling interval; the feed retries after a minute.
+
+export type Topic = 'workload' | 'alert' | 'meter' | 'telemetry';
+export type LiveStatus = 'connecting' | 'live' | 'polling';
+export const TOPICS: Topic[] = ['workload', 'alert', 'meter', 'telemetry'];
+export const MAX_FAILURES = 3;   // consecutive errors without a successful open
+export const RETRY_MS = 60_000;  // try the stream again after falling back to polling
+const CLOSED = 2;                // EventSource.CLOSED: the browser gave up (for example 401 or 429)
+
+export type SourceLike = {
+  readyState: number;
+  onopen: ((event: unknown) => void) | null;
+  onerror: ((event: unknown) => void) | null;
+  addEventListener(type: string, listener: (event: { data: string }) => void): void;
+  close(): void;
+};
+
+/** While the stream is live, a page that listens to topics still polls, four times less often, for anything a notice
+ *  does not cover (for example progress bars). Without the stream it polls exactly as before. */
+export function pollEvery(status: LiveStatus, pollMs: number, listens: boolean): number {
+  if (!pollMs) return 0;
+  return status === 'live' && listens ? Math.min(pollMs * 4, 60_000) : pollMs;
+}
+
+/** Run `fn` at most once per `ms`; a call inside the quiet period runs once at its end, so the last change is shown. */
+export function throttle(fn: () => void, ms: number, now: () => number = Date.now,
+                         schedule: (run: () => void, delay: number) => unknown = setTimeout): () => void {
+  let last = -Infinity;
+  let pending = false;
+  return () => {
+    const wait = last + ms - now();
+    if (wait <= 0) { last = now(); fn(); return; }
+    if (pending) return;
+    pending = true;
+    schedule(() => { pending = false; last = now(); fn(); }, wait);
+  };
+}
+
+export class LiveFeed {
+  status: LiveStatus = 'connecting';
+  private failures = 0;
+  private source: SourceLike | null = null;
+  private stopped = false;
+  private topicListeners = new Map<Topic, Set<() => void>>();
+  private statusListeners = new Set<(status: LiveStatus) => void>();
+  private open: () => SourceLike | null;
+  private schedule: (run: () => void, delay: number) => unknown;
+
+  constructor(open: () => SourceLike | null, schedule: (run: () => void, delay: number) => unknown = setTimeout) {
+    this.open = open;
+    this.schedule = schedule;
+  }
+
+  start(): void {
+    if (this.stopped) return;
+    this.failures = 0;
+    const source = this.open();
+    this.source = source;
+    if (!source) { this.setStatus('polling'); return; }  // EventSource unsupported
+    this.setStatus('connecting');
+    source.onopen = () => { this.failures = 0; this.setStatus('live'); };
+    source.onerror = () => {
+      // A normal end of the server's window also lands here, and the browser reconnects with Last-Event-ID.
+      this.failures += 1;
+      if (source.readyState === CLOSED || this.failures >= MAX_FAILURES) this.fallBack(true);
+    };
+    source.addEventListener('end', () => this.fallBack(false));  // signed out or suspended: stop, do not retry
+    for (const topic of TOPICS) source.addEventListener(topic, () => this.emit(topic));
+  }
+
+  subscribe(topics: Topic[], listener: () => void): () => void {
+    for (const topic of topics) {
+      if (!this.topicListeners.has(topic)) this.topicListeners.set(topic, new Set());
+      this.topicListeners.get(topic)!.add(listener);
+    }
+    return () => { for (const topic of topics) this.topicListeners.get(topic)?.delete(listener); };
+  }
+
+  onStatus(listener: (status: LiveStatus) => void): () => void {
+    this.statusListeners.add(listener);
+    return () => { this.statusListeners.delete(listener); };
+  }
+
+  private emit(topic: Topic): void {
+    for (const listener of [...(this.topicListeners.get(topic) ?? [])]) listener();
+  }
+
+  private fallBack(retry: boolean): void {
+    this.source?.close();
+    this.source = null;
+    this.setStatus('polling');
+    if (retry) this.schedule(() => this.start(), RETRY_MS);
+    else this.stopped = true;
+  }
+
+  private setStatus(status: LiveStatus): void {
+    if (status === this.status) return;
+    this.status = status;
+    for (const listener of [...this.statusListeners]) listener(status);
+  }
+}

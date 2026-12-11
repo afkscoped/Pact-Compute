@@ -15,7 +15,7 @@ import urllib.request
 
 from sqlalchemy import select
 
-from . import audit_chain, sentinel, settings
+from . import audit_chain, feed, sentinel, settings
 from .models import Alert, Check, Downtime, Gpu, Node, Workload
 
 HEARTBEAT = 'agent_heartbeat'
@@ -64,6 +64,7 @@ def record(db, org_id, host, service, state, output, perfdata='', now=None, max_
         alert = Alert(org_id=org_id, check_id=row.id, host=host, service=service, kind=kind, state=cs.state, message=output[:400], at=now,
                       suppressed=why)
         db.add(alert)
+        feed.alert(db, alert)
         if hook and why is None:
             _webhook(hook, {'kind': kind, 'host': host, 'service': service, 'state': cs.state, 'message': output, 'at': now})
     if outcome.event_handler and handler and cs.state_type == 'HARD' and cs.state == 'CRITICAL':
@@ -176,8 +177,10 @@ def acknowledge(db, actor, check_id, comment):
     if not row or row.org_id != actor.org_id or row.state in ('OK', 'PENDING'):
         return None
     row.acknowledged, row.ack_by, row.ack_comment = True, actor.username, comment[:300]
-    db.add(Alert(org_id=actor.org_id, check_id=row.id, host=row.host, service=row.service, kind='ACKNOWLEDGEMENT', state=row.state,
-                 message=f'{actor.username}: {comment}'[:400]))
+    ack = Alert(org_id=actor.org_id, check_id=row.id, host=row.host, service=row.service, kind='ACKNOWLEDGEMENT', state=row.state,
+                message=f'{actor.username}: {comment}'[:400])
+    db.add(ack)
+    feed.alert(db, ack)
     audit_chain.append(db, actor.org_id, actor, 'check.acknowledge', 'check', row.id, comment=comment)
     return row
 

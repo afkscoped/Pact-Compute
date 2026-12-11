@@ -15,7 +15,7 @@ from sqlalchemy import or_, select
 from sqlalchemy.orm.attributes import flag_modified
 
 from ..db import Member
-from . import audit_chain, catalog, inventory, metering, orgtree, settings, shield, verification
+from . import audit_chain, catalog, feed, inventory, metering, orgtree, settings, shield, verification
 from .models import (Challenge, Department, Gpu, Grant, Node, PlatformRule, Project, ProjectMember, Queue, Receipt,
                      UserProfile, Workload, WorkloadEvent)
 from .scheduler import GpuState, QueueState, Request, Running, schedule
@@ -34,6 +34,7 @@ class AllocationError(Exception):
 
 def event(db, workload, kind, message, **details):
     db.add(WorkloadEvent(workload_id=workload.id, kind=kind, message=message[:500], details=details))
+    feed.workload(db, workload, kind)
 
 
 def set_json(row, column, key, value):

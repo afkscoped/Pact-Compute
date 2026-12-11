@@ -6,6 +6,7 @@ import { toast } from 'sonner';
 import { date, Empty, Notice, num, pct, Page, Panel, Status } from './shared';
 import { Button, Card } from './ui';
 import { cn } from './lib/cn';
+import { LiveFeed, pollEvery, throttle, type LiveStatus, type SourceLike, type Topic } from './live';
 
 // ------------------------------------------------------------------------------------------------ data access
 
@@ -29,9 +30,37 @@ async function v2<T>(path: string, init: RequestInit = {}): Promise<T> {
 
 const send = <T,>(method: string, path: string, body?: unknown) => v2<T>(path, { method, body: body === undefined ? undefined : JSON.stringify(body) });
 
-function useV2<T>(path: string | null, pollMs = 0) {
+// One live stream per tab (GET /api/v2/stream), opened the first time a platform page listens to it.
+let feed: LiveFeed | null = null;
+function liveFeed() {
+  if (!feed) {
+    // The browser's EventSource has the small surface LiveFeed uses (SourceLike); its DOM handler types are just wider.
+    feed = new LiveFeed(() => typeof EventSource === 'undefined' ? null : new EventSource('/api/v2/stream') as unknown as SourceLike);
+    feed.start();
+  }
+  return feed;
+}
+
+function useLiveStatus(enabled = true): LiveStatus {
+  const [status, setStatus] = useState<LiveStatus>(() => enabled ? liveFeed().status : 'polling');
+  useEffect(() => {
+    if (!enabled) return;
+    const hub = liveFeed();
+    setStatus(hub.status);
+    return hub.onStatus(setStatus);
+  }, [enabled]);
+  return status;
+}
+
+/** Load a v2 route. With `topics`, it also refreshes as soon as a matching live notice arrives; polling stays as the
+ *  fallback (unchanged when the stream is down, four times slower while it is live). */
+function useV2<T>(path: string | null, pollMs = 0, topics: Topic[] = []) {
   const [data, setData] = useState<T | null>(null);
   const [error, setError] = useState<ApiError | null>(null);
+  const listens = topics.length > 0;
+  const topicKey = topics.join(',');
+  const status = useLiveStatus(listens);
+  const every = pollEvery(status, pollMs, listens);
   const refresh = useCallback(async () => {
     if (!path) return;
     try { setData(await v2<T>(path)); setError(null); }
@@ -40,11 +69,24 @@ function useV2<T>(path: string | null, pollMs = 0) {
   useEffect(() => {
     setData(null);
     void refresh();
-    if (!pollMs) return;
-    const timer = window.setInterval(() => void refresh(), pollMs);
+  }, [refresh]);
+  useEffect(() => {
+    if (!every) return;
+    const timer = window.setInterval(() => void refresh(), every);
     return () => window.clearInterval(timer);
-  }, [refresh, pollMs]);
+  }, [refresh, every]);
+  useEffect(() => {
+    if (!topicKey || !path) return;
+    return liveFeed().subscribe(topicKey.split(',') as Topic[], throttle(() => void refresh(), 1000));
+  }, [refresh, topicKey, path]);
   return { data, error, refresh };
+}
+
+function LiveIndicator() {
+  const status = useLiveStatus();
+  return <p className="mb-2 flex items-center justify-end gap-1.5 text-[12px] text-muted" role="status" aria-live="polite">
+    <span aria-hidden="true" className={cn('h-2 w-2 rounded-full', status === 'live' ? 'bg-success' : status === 'connecting' ? 'bg-warning' : 'bg-muted')} />
+    {status === 'live' ? 'Live updates' : status === 'connecting' ? 'Connecting to live updates…' : 'Live updates unavailable: refreshing every few seconds'}</p>;
 }
 
 async function act(label: string, run: () => Promise<unknown>, after?: () => void) {
@@ -152,7 +194,7 @@ function Field({ label, children, hint }: { label: string; children: ReactNode; 
 // ------------------------------------------------------------------------------------------------ fleet
 
 export function FleetPage({ role }: { role: string }) {
-  const { data, error, refresh } = useV2<Fleet>('/fleet', 5000);
+  const { data, error, refresh } = useV2<Fleet>('/fleet', 5000, ['telemetry', 'alert', 'workload']);
   const ops = ['admin', 'operator'].includes(role);
   return <Page title="GPU fleet" subtitle="Every node and GPU: real machines on the bridge agent or in the cluster, and simulated capacity for the twin.">
     <Problem error={error} />
@@ -248,7 +290,7 @@ const PROFILES = ['whole', 'fraction-0.5', 'fraction-0.25', 'mig-1g.10gb', 'mig-
 
 export function WorkloadsPage({ role }: { role: string }) {
   const [filter, setFilter] = useState('active');
-  const { data, error, refresh } = useV2<Workload[]>(`/workloads?status=${filter === 'all' ? '' : filter}`, 4000);
+  const { data, error, refresh } = useV2<Workload[]>(`/workloads?status=${filter === 'all' ? '' : filter}`, 4000, ['workload']);
   return <Page title="Workloads" subtitle="Training, fine-tuning, inference and batch jobs on allocated GPUs. Each one is metered, verified and charged in credits.">
     <Problem error={error} />
     <SubmitWorkload onDone={refresh} />
@@ -310,10 +352,10 @@ type Verify = { verdict: string; provenance: string; receipts: { count: number; 
 type Metrics = { live: Record<string, ({ at: number } & GpuMetrics)[]>; intervals: { start: number; status: string; charged: boolean; active_fraction: number }[] };
 
 export function WorkloadDetail({ id }: { id: string }) {
-  const { data: w, error, refresh } = useV2<Workload>(`/workloads/${id}`, 4000);
-  const { data: verify } = useV2<Verify>(`/workloads/${id}/verify`, 10000);
-  const { data: metrics } = useV2<Metrics>(`/workloads/${id}/metrics`, 5000);
-  const { data: logs } = useV2<{ lines: string[] }>(`/workloads/${id}/logs?lines=300`, 5000);
+  const { data: w, error, refresh } = useV2<Workload>(`/workloads/${id}`, 4000, ['workload', 'meter']);
+  const { data: verify } = useV2<Verify>(`/workloads/${id}/verify`, 10000, ['meter']);
+  const { data: metrics } = useV2<Metrics>(`/workloads/${id}/metrics`, 5000, ['telemetry']);
+  const { data: logs } = useV2<{ lines: string[] }>(`/workloads/${id}/logs?lines=300`, 5000, ['workload', 'telemetry']);
   if (error) return <Problem error={error} />;
   if (!w) return <p className="muted">Loading workload…</p>;
   const first = metrics ? Object.values(metrics.live)[0] ?? [] : [];
@@ -512,11 +554,11 @@ function AddPerson({ onDone }: { onDone: (who: string, password: string) => void
 
 export function UsagePage({ role }: { role: string }) {
   const [days, setDays] = useState(30);
-  const { data: usage, error } = useV2<UsageRow[]>(`/usage?days=${days}`, 30000);
-  const { data: budgets } = useV2<Budget[]>('/budgets', 30000);
-  const { data: projectCredits } = useV2<ProjectCredits[]>('/projects', 30000);
+  const { data: usage, error } = useV2<UsageRow[]>(`/usage?days=${days}`, 30000, ['meter']);
+  const { data: budgets } = useV2<Budget[]>('/budgets', 30000, ['meter', 'alert']);
+  const { data: projectCredits } = useV2<ProjectCredits[]>('/projects', 30000, ['meter']);
   const { data: grid } = useV2<CarbonFeed>('/carbon', 300000);
-  const { data: disputes, refresh: refreshDisputes } = useV2<Dispute[]>('/disputes', 30000);
+  const { data: disputes, refresh: refreshDisputes } = useV2<Dispute[]>('/disputes', 30000, ['meter']);
   const { data: reconcile } = useV2<{ ok: boolean; charged_cents: number; paid_out_cents: number; held_cents: number; ledger_held_cents: number }>(['admin', 'auditor'].includes(role) ? '/credits/reconcile' : null, 60000);
   const admin = role === 'admin';
   const total = (usage ?? []).reduce((acc, r) => ({ alloc: acc.alloc + r.allocated_gpu_hours, used: acc.used + r.used_gpu_hours, kwh: acc.kwh + r.energy_kwh, co2: acc.co2 + r.carbon_kg, cr: acc.cr + r.charged_credits }), { alloc: 0, used: 0, kwh: 0, co2: 0, cr: 0 });
@@ -715,7 +757,11 @@ function TwinResults({ run }: { run: TwinRun }) {
 export function PlatformRoute({ route, role }: { route: string; role: string }) {
   const parts = route.split('/');  // ['', 'platform', page, id]
   const page = parts[2] ?? 'fleet';
-  if (page === 'workloads' && parts[3]) return <WorkloadDetail key={parts[3]} id={parts[3]} />;
+  return <><LiveIndicator />{platformPage(page, parts[3], role)}</>;
+}
+
+function platformPage(page: string, id: string | undefined, role: string) {
+  if (page === 'workloads' && id) return <WorkloadDetail key={id} id={id} />;
   if (page === 'workloads') return <WorkloadsPage role={role} />;
   if (page === 'allocations') return <AllocationsPage role={role} />;
   if (page === 'people') return <PeoplePage role={role} />;
