@@ -256,10 +256,10 @@ Legend:
   - [ ] Add `GET /api/v2/stream` (Server-Sent Events): job events, telemetry ticks, alerts, ledger lines.
   - [ ] Authorize it per role, like the REST routes, and add it to `tests/v2_policy.py`.
   - [ ] The console uses it, with polling as the fallback.
-- [ ] **C2 (P2, T)** Live carbon.
-  - [ ] Fetch GB carbon intensity from the free NESO API (no key), cached, with the existing file as fallback.
-  - [ ] Show it on the energy page.
-  - [ ] The twin can use the live series.
+- [x] **C2 (P2, T)** Live carbon. (12 Dec 2026, branch `sasha/C2-live-carbon`)
+  - [x] Fetch GB carbon intensity from the free NESO API (no key), cached, with the existing file as fallback (`carbon.gb_feed`, `GET /api/v2/carbon`).
+  - [x] Show it on the energy page (there is no separate energy page: *Usage and budgets* → Grid carbon now).
+  - [x] The twin can use the live series (`carbon: live` in the run settings; the result records `carbon_source`).
 - [ ] **C3 (P2, T)** Budget forecasting.
   - [ ] Projected empty date per project.
   - [ ] Alerts at 50/80/100 %.
@@ -326,6 +326,7 @@ Legend:
 * Simulated telemetry is labelled `simulated`, and the console says so. Do not present it as real measurements.
 
 ### 6. Progress log
+- 2026-12-12 (branch `sasha/C2-live-carbon`): C2 done. `pact.carbon.gb_feed` serves the NESO 24 h forecast, refetched after 30 min, with at most one attempt per 5 min after a failure; it falls back to the last fetch ("cached", with its age) and then to the recorded October 2025 file by time of day ("recorded, not today's grid"). `PACT_LIVE_CARBON=0` turns the fetch off; under pytest it is off unless a test turns it on. New route `GET /api/v2/carbon` (any signed-in role; in `tests/v2_policy.py`). Console: *Grid carbon now* panel with the 24 h chart and the cleanest half hour; twin form option *Grid carbon: live*. Verified: 4 new tests (fail before), full suite 602 passed / 10 skipped, frontend build + 41 tests, and a real call to the NESO API (1.7 s first call, cached after). Left: the usage report's carbon figure still uses the configured `energy.grid_g_per_kwh`, not the live series (a per-interval carbon join is a bigger change).
 - 2026-12-12: Merged into `main` (PR #7). CI found a flaky reclaim tie-break (in-quota job reclaimed before borrowed work when start times tied) and a stale migration-head test; both fixed. CI applied migration 0009 cleanly on PostgreSQL 18.
 - 2026-12-11: Platform implemented; live Kubernetes verified on Docker Desktop; audit and plan written (`PACT-Compute_Plan_v3.md`); this handoff written. Next: H1, H2, R1, C1, U1.
 
