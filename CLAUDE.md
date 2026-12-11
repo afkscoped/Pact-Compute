@@ -1,5 +1,7 @@
 # CLAUDE.md — PACT-Compute
 
+**Status 12 December 2026 (read first):** the GPU allocation platform 2.0 (`pact-compute/backend/pact/platform/`, `/api/v2`, migration 0009, live-verified Kubernetes backend) is on branch `claude/gpu-allocation-platform-b27b86`. The current handoff, run instructions (incl. Docker/Kubernetes) and task board are in the top section of HANDOFF.md; a prompt for teammates' coding agents is in TEAMMATE_MASTER_PROMPT.md. Current test baseline: 596 backend passed / 9 skipped, 41 frontend tests. The notes below are older context.
+
 Current review assignment (13 November 2026): remain on `sasha-work`, do not push/merge or change production. Current RC assessment, commands, commit plan and external blockers are in reports/release-candidate/RELEASE_ASSESSMENT.md and PROGRESS.md. The prior milestone is retained in reports/final-validation; older totals below are historical. Status 5 December 2026: the RC work has since been committed (commits `046dfdb`, `05906fc`); this checkout is on `main` (remotes `origin` = afkscoped fork, `upstream` = nit-hesh-b-s), there is no local `sasha-work` branch. Re-verified that day: 265 backend passed / 6 skipped, frontend build + 33 tests pass. Use fresh isolated databases and preserve private env files. Do not regenerate old evidence against changed source.
 
 Private GPU exchange: React+TS frontend, FastAPI backend, SQLAlchemy/Alembic (PostgreSQL or SQLite), research worker, native GPU runner, research experiments.
@@ -27,7 +29,7 @@ Full launcher: `.\scripts\start.ps1 [-NoGpu] [-SkipImport]`, stop with `.\script
 
 ## Conventions
 - Smallest correct change following existing patterns; add/update tests; commit often; update HANDOFF.md.
-- Work only on branch `sasha-work`. Never push to main/force-push/rewrite history.
+- Work on a feature branch per task (HANDOFF.md section 2; the old `sasha-work` branch no longer exists). Never push to main/force-push/rewrite history.
 
 ## Safety rules
 - Never print/log/commit `.env` values or dump env vars. Don't read `.local/`, `*.db`, `local-credentials.json`, `market-credentials.json` beyond need. Use placeholders in docs.

@@ -1,0 +1,12 @@
+# Workload image for Kubernetes GPU nodes: the PACT workload programs + CUDA PyTorch.
+# Build from pact-compute/:  docker build -f deploy/k8s/Dockerfile.workloads -t pact-workloads:latest .
+# For k3d:                   k3d image import pact-workloads:latest -c pact-dev
+# (KWOK fake nodes never pull or run images; this is only needed for real GPU nodes in the cluster.)
+FROM pytorch/pytorch:2.7.1-cuda12.8-cudnn9-runtime
+ENV PYTHONUNBUFFERED=1 PYTHONPATH=/app/backend
+WORKDIR /app
+RUN useradd -u 1000 -m pact && mkdir /work && chown pact /work
+COPY backend/pact/__init__.py backend/pact/
+COPY backend/pact/platform/__init__.py backend/pact/platform/
+COPY backend/pact/platform/workloads backend/pact/platform/workloads
+USER 1000

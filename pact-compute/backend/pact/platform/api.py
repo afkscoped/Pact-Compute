@@ -1,0 +1,1393 @@
+"""HTTP API v2 for the GPU allocation platform: /api/v2/...
+
+Authentication: the console's session cookie, or `Authorization: Bearer pact_<prefix>_<secret>` (personal API token
+with scopes, used by the `pact` CLI). Node agents authenticate with `Authorization: Bearer node_<secret>` on
+/api/v2/agent/*. Roles: admin (everything), operator (fleet, monitoring, nodes), auditor (read everything),
+consumer/researcher/submitter (their projects), producer (their nodes and earnings). Project leads manage their
+project's members and request grants.
+"""
+import time
+from typing import Annotated, Literal
+
+from fastapi import APIRouter, Cookie, Depends, Header, HTTPException, Query, Request, Response
+from fastapi.responses import JSONResponse
+from pydantic import BaseModel, Field
+from sqlalchemy import desc, func, select
+
+from ..config import COOKIE_SECURE, SESSION_SECONDS
+from ..db import LedgerEntry, Member, session
+from ..security import COOKIE
+from . import (allocation, audit_chain, catalog, identity, inventory, logs, metering, monitoring, orgtree, settings, shield,
+               verification)
+from .identity import AuthError, Principal
+from .models import (Budget, Challenge, Department, Dispute, Gpu, Grant, MeterInterval, Node, PlatformRule, Project, Receipt,
+                     TelemetrySample, Workload)
+from .workloads import catalogue as template_catalogue
+
+router = APIRouter(prefix='/api/v2', tags=['platform'])
+ERRORS = (AuthError, orgtree.OrgError, allocation.AllocationError, inventory.InventoryError, metering.BudgetError)
+READ_ALL = ('admin', 'operator', 'auditor')
+
+
+def error_response(_request, error):
+    body = {'detail': getattr(error, 'message', str(error)), 'code': getattr(error, 'code', None)}
+    details = getattr(error, 'details', None)
+    if details:
+        body['details'] = details
+    return JSONResponse(body, status_code=getattr(error, 'status', 400))
+
+
+def install(app):
+    for kind in ERRORS:
+        app.add_exception_handler(kind, error_response)
+    app.add_exception_handler(shield.RuleError, lambda _r, e: JSONResponse({'detail': str(e), 'code': 'rule'}, status_code=400))
+    app.include_router(router)
+
+
+# ---------------------------------------------------------------- authentication
+
+def _bearer(authorization):
+    if authorization and authorization.lower().startswith('bearer '):
+        return authorization[7:].strip()
+    return None
+
+
+def principal(request: Request, authorization: Annotated[str | None, Header()] = None,
+              raw: Annotated[str | None, Cookie(alias=COOKIE)] = None) -> Principal:
+    token = _bearer(authorization)
+    with session(write=True) as db:
+        p = identity.token_principal(db, token, request.client.host if request.client else None) if token and token.startswith('pact_') else None
+        if p is None and raw:
+            p = identity.session_principal(db, raw)
+    if p is None:
+        raise HTTPException(401, 'Sign in, or pass an API token: Authorization: Bearer pact_...')
+    return p
+
+
+P = Annotated[Principal, Depends(principal)]
+
+
+def need(p: Principal, *roles, scope=None):
+    if roles and p.role not in roles:
+        raise HTTPException(403, f'This needs one of these roles: {", ".join(roles)}.')
+    if scope and not p.can(scope):
+        raise HTTPException(403, f'This API token lacks the "{scope}" scope.')
+
+
+def write_scope(p, scope):
+    if not p.can(scope):
+        raise HTTPException(403, f'This API token lacks the "{scope}" scope.')
+
+
+def project_or_404(db, p, project_id, manage=False, member=False):
+    project = db.get(Project, project_id) or db.scalar(select(Project).where(Project.org_id == p.org_id, Project.slug == project_id))
+    if not project or project.org_id != p.org_id:
+        raise HTTPException(404, 'Project not found.')
+    if manage and not orgtree.can_manage_project(db, p, project):
+        raise HTTPException(403, 'Only the project lead, department admin or an administrator can do this.')
+    if member and p.role not in READ_ALL and orgtree.membership(db, p.id, project.id) is None:
+        raise HTTPException(403, 'You are not a member of this project.')
+    return project
+
+
+def workload_or_404(db, p, workload_id):
+    w = db.get(Workload, workload_id)
+    if not w or w.org_id != p.org_id:
+        raise HTTPException(404, 'Workload not found.')
+    if p.role not in READ_ALL and w.member_id != p.id and orgtree.membership(db, p.id, w.project_id) is None:
+        raise HTTPException(404, 'Workload not found.')
+    return w
+
+
+def set_cookie(response, token):
+    response.set_cookie(COOKIE, token, httponly=True, samesite='strict', secure=COOKIE_SECURE, max_age=SESSION_SECONDS)
+
+
+class LoginBody(BaseModel):
+    username: str = Field(min_length=1, max_length=64)
+    password: str = Field(min_length=1, max_length=200)
+    code: str | None = Field(default=None, max_length=20)
+
+
+@router.post('/auth/login')
+def login(body: LoginBody, request: Request, response: Response):
+    failure = None
+    with session(write=True) as db:
+        try:
+            token, member = identity.login(db, body.username, body.password, body.code, request.client.host if request.client else None,
+                                           request.headers.get('user-agent'))
+            me = identity.user_summary(db, member)
+        except AuthError as error:
+            failure = error  # commit the failure counter and auth event, then report
+    if failure:
+        raise failure
+    set_cookie(response, token)
+    return me
+
+
+@router.post('/auth/logout')
+def logout(response: Response, raw: Annotated[str | None, Cookie(alias=COOKIE)] = None):
+    if raw:
+        with session(write=True) as db:
+            identity.logout(db, raw)
+    response.delete_cookie(COOKIE)
+    return {'status': 'signed_out'}
+
+
+@router.get('/me')
+def me(p: P):
+    with session() as db:
+        member = db.get(Member, p.id)
+        projects = [{'id': pr.id, 'slug': pr.slug, 'name': pr.name, 'role': orgtree.membership(db, p.id, pr.id)} for pr in orgtree.my_projects(db, p)]
+        nodes = [inventory.node_view(db, n) for n in db.scalars(select(Node).where(Node.owner_member_id == p.id))]
+        return {**identity.user_summary(db, member), 'via': p.via, 'scopes': list(p.scopes) or ['*'], 'mfa_session': p.mfa,
+                'projects': projects, 'nodes': nodes}
+
+
+class PasswordBody(BaseModel):
+    current: str = Field(min_length=1, max_length=200)
+    new: str = Field(min_length=12, max_length=200)
+
+
+@router.post('/me/password')
+def change_password(body: PasswordBody, p: P):
+    with session(write=True) as db:
+        identity.change_password(db, p, body.current, body.new)
+    return {'status': 'changed'}
+
+
+class CodeBody(BaseModel):
+    code: str = Field(min_length=6, max_length=20)
+
+
+@router.post('/me/mfa/begin')
+def mfa_begin(p: P):
+    with session(write=True) as db:
+        return identity.mfa_begin(db, db.get(Member, p.id))
+
+
+@router.post('/me/mfa/confirm')
+def mfa_confirm(body: CodeBody, p: P):
+    with session(write=True) as db:
+        return identity.mfa_confirm(db, db.get(Member, p.id), body.code)
+
+
+class TokenBody(BaseModel):
+    name: str = Field(min_length=1, max_length=80)
+    scopes: list[str] = Field(default_factory=lambda: ['read'])
+    days: int | None = Field(default=90, ge=1, le=366)
+
+
+@router.get('/me/tokens')
+def my_tokens(p: P):
+    with session() as db:
+        return identity.user_detail(db, p.org_id, p.id)['tokens']
+
+
+@router.post('/me/tokens')
+def new_token(body: TokenBody, p: P):
+    if p.via == 'token':
+        raise HTTPException(403, 'Create API tokens from a signed-in browser session.')
+    with session(write=True) as db:
+        return identity.create_token(db, p, body.name, body.scopes, body.days)
+
+
+@router.delete('/me/tokens/{token_id}')
+def drop_token(token_id: str, p: P):
+    with session(write=True) as db:
+        identity.revoke_token(db, p, token_id, p.id)
+    return {'status': 'revoked'}
+
+
+class SshBody(BaseModel):
+    name: str = Field(min_length=1, max_length=80)
+    public_key: str = Field(min_length=20, max_length=4000)
+
+
+@router.post('/me/ssh-keys')
+def add_key(body: SshBody, p: P):
+    with session(write=True) as db:
+        return identity.add_ssh_key(db, p, body.name, body.public_key)
+
+
+# ---------------------------------------------------------------- users (administration)
+
+class UserBody(BaseModel):
+    username: str = Field(min_length=2, max_length=64)
+    role: str = 'consumer'
+    full_name: str = Field(default='', max_length=120)
+    email: str | None = Field(default=None, max_length=200)
+    phone: str | None = Field(default=None, max_length=40)
+    external_id: str | None = Field(default=None, max_length=80)
+    department_id: str | None = None
+    project_ids: list[str] = Field(default_factory=list)
+
+
+@router.get('/users')
+def users(p: P, q: str | None = None, status: str | None = None):
+    need(p, 'admin', 'auditor', 'operator')
+    with session() as db:
+        return identity.directory(db, p.org_id, q, status)
+
+
+@router.post('/users')
+def create_user(body: UserBody, p: P):
+    need(p, 'admin', scope='admin')
+    with session(write=True) as db:
+        member, temporary = identity.create_user(db, p, body.username, body.role, body.full_name, body.email, body.department_id,
+                                                 body.project_ids, external_id=body.external_id, phone=body.phone)
+        return {**identity.user_summary(db, member), 'temporary_password': temporary}
+
+
+class CsvBody(BaseModel):
+    csv: str = Field(min_length=10, max_length=500_000)
+
+
+@router.post('/users/import')
+def import_users(body: CsvBody, p: P):
+    need(p, 'admin', scope='admin')
+    with session(write=True) as db:
+        return identity.import_csv(db, p, body.csv)
+
+
+@router.get('/users/{member_id}')
+def user_detail(member_id: str, p: P):
+    if p.id != member_id:
+        need(p, 'admin', 'auditor')
+    with session() as db:
+        return identity.user_detail(db, p.org_id, member_id)
+
+
+class StatusBody(BaseModel):
+    status: Literal['active', 'suspended', 'deactivated']
+    reason: str = Field(default='', max_length=300)
+
+
+@router.post('/users/{member_id}/status')
+def user_status(member_id: str, body: StatusBody, p: P):
+    need(p, 'admin', scope='admin')
+    with session(write=True) as db:
+        identity.set_status(db, p, member_id, body.status, body.reason)
+        return identity.user_summary(db, db.get(Member, member_id))
+
+
+class RoleBody(BaseModel):
+    role: str
+
+
+@router.post('/users/{member_id}/role')
+def user_role(member_id: str, body: RoleBody, p: P):
+    need(p, 'admin', scope='admin')
+    with session(write=True) as db:
+        identity.set_role(db, p, member_id, body.role)
+        return identity.user_summary(db, db.get(Member, member_id))
+
+
+@router.post('/users/{member_id}/reset-password')
+def user_reset_password(member_id: str, p: P):
+    need(p, 'admin', scope='admin')
+    with session(write=True) as db:
+        return {'temporary_password': identity.reset_password(db, p, member_id)}
+
+
+@router.post('/users/{member_id}/mfa-reset')
+def user_mfa_reset(member_id: str, p: P):
+    need(p, 'admin', scope='admin')
+    with session(write=True) as db:
+        identity.mfa_reset(db, p, member_id)
+    return {'status': 'reset'}
+
+
+@router.post('/users/{member_id}/revoke-sessions')
+def user_revoke_sessions(member_id: str, p: P):
+    need(p, 'admin', scope='admin')
+    with session(write=True) as db:
+        target = db.get(Member, member_id)
+        if not target or target.org_id != p.org_id:
+            raise HTTPException(404, 'User not found.')
+        count = identity.revoke_sessions(db, member_id)
+        audit_chain.append(db, p.org_id, p, 'user.revoke_sessions', 'member', member_id, count=count)
+    return {'revoked': count}
+
+
+@router.delete('/users/{member_id}/tokens/{token_id}')
+def user_revoke_token(member_id: str, token_id: str, p: P):
+    need(p, 'admin', scope='admin')
+    with session(write=True) as db:
+        identity.revoke_token(db, p, token_id, member_id)
+        audit_chain.append(db, p.org_id, p, 'user.revoke_token', 'member', member_id, token_id=token_id)
+    return {'status': 'revoked'}
+
+
+# ---------------------------------------------------------------- organisation tree and quotas
+
+def _usage(db, org_id):
+    queues, _, running, _, _ = allocation.build_state(db, org_id, time.time())
+    from .scheduler import usage
+    return usage(queues, running)
+
+
+@router.get('/org')
+def org_tree(p: P):
+    with session() as db:
+        tree = orgtree.tree(db, p.org_id, _usage(db, p.org_id))
+        if p.role not in READ_ALL:
+            mine = {pr.id for pr in orgtree.my_projects(db, p)}
+            for dept in tree:
+                dept['projects'] = [pr for pr in dept['projects'] if pr['id'] in mine]
+            tree = [d for d in tree if d['projects']]
+        return tree
+
+
+class DepartmentBody(BaseModel):
+    slug: str
+    name: str = Field(min_length=1, max_length=120)
+    quota: float = -1
+    limit: float = -1
+    admin_member_id: str | None = None
+
+
+@router.post('/departments')
+def create_department(body: DepartmentBody, p: P):
+    need(p, 'admin', scope='admin')
+    with session(write=True) as db:
+        d = orgtree.create_department(db, p, body.slug, body.name, body.quota, body.limit, body.admin_member_id)
+        return {'id': d.id, 'slug': d.slug}
+
+
+class QuotaBody(BaseModel):
+    quota: float | None = None
+    limit: float | None = None
+    weight: float | None = Field(default=None, ge=0, le=100)
+    priority: int | None = Field(default=None, ge=0, le=1000)
+    pool: str | None = None
+
+
+@router.patch('/departments/{department_id}/quota')
+def department_quota(department_id: str, body: QuotaBody, p: P):
+    need(p, 'admin', scope='admin')
+    with session(write=True) as db:
+        return orgtree.queue_view(orgtree.set_department_quota(db, p, department_id, body.quota if body.quota is not None else -1,
+                                                               body.limit if body.limit is not None else -1))
+
+
+class ProjectBody(BaseModel):
+    department_id: str
+    slug: str
+    name: str = Field(min_length=1, max_length=120)
+    quota: float = 0
+    limit: float = -1
+    weight: float = 1
+    priority: int = 0
+    lead_member_id: str | None = None
+    pool: str | None = None
+    trusted: bool = False
+
+
+@router.post('/projects')
+def create_project(body: ProjectBody, p: P):
+    need(p, 'admin', scope='admin')
+    with session(write=True) as db:
+        pr = orgtree.create_project(db, p, body.department_id, body.slug, body.name, body.quota, body.limit, body.weight, body.priority,
+                                    body.lead_member_id, body.pool, body.trusted)
+        return {'id': pr.id, 'slug': pr.slug}
+
+
+@router.get('/projects')
+def projects(p: P):
+    with session() as db:
+        usage = _usage(db, p.org_id)
+        out = []
+        for pr in orgtree.my_projects(db, p):
+            proj = metering.projection(db, p.org_id, pr.id)
+            out.append({'id': pr.id, 'slug': pr.slug, 'name': pr.name, 'role': orgtree.membership(db, p.id, pr.id),
+                        'queue': orgtree.queue_view(orgtree.project_queue(db, pr.id), usage), 'credits': proj})
+        return out
+
+
+@router.patch('/projects/{project_id}/quota')
+def project_quota(project_id: str, body: QuotaBody, p: P):
+    need(p, 'admin', scope='admin')
+    with session(write=True) as db:
+        project = project_or_404(db, p, project_id)
+        return orgtree.queue_view(orgtree.set_quota(db, p, project.id, body.quota, body.limit, body.weight, body.priority, body.pool))
+
+
+class MemberBody(BaseModel):
+    username: str
+    role: Literal['lead', 'member', 'viewer'] = 'member'
+
+
+@router.post('/projects/{project_id}/members')
+def add_project_member(project_id: str, body: MemberBody, p: P):
+    write_scope(p, 'allocations:write')
+    with session(write=True) as db:
+        project = project_or_404(db, p, project_id, manage=True)
+        member = db.scalar(select(Member).where(Member.username == body.username, Member.org_id == p.org_id))
+        if not member:
+            raise HTTPException(404, 'User not found.')
+        if body.role == 'lead' and p.role != 'admin':
+            raise HTTPException(403, 'Only administrators appoint project leads.')
+        orgtree.add_member(db, p, project.id, member.id, body.role)
+    return {'status': 'added'}
+
+
+@router.delete('/projects/{project_id}/members/{member_id}')
+def remove_project_member(project_id: str, member_id: str, p: P):
+    write_scope(p, 'allocations:write')
+    with session(write=True) as db:
+        project = project_or_404(db, p, project_id, manage=True)
+        orgtree.remove_member(db, p, project.id, member_id)
+    return {'status': 'removed'}
+
+
+# ---------------------------------------------------------------- grants (time-bound allocations)
+
+class GrantBody(BaseModel):
+    project_id: str
+    pool: str
+    profile: str = 'whole'
+    count: int = Field(default=1, ge=1, le=64)
+    starts_at: float | None = None
+    hours: float = Field(gt=0, le=24 * 180)
+    member: str | None = None
+    preemptible: bool = False
+    budget_cents: int | None = Field(default=None, ge=0)
+    reason: str = Field(default='', max_length=300)
+
+
+@router.get('/grants')
+def grants(p: P, status: str | None = None):
+    with session() as db:
+        stmt = select(Grant).where(Grant.org_id == p.org_id).order_by(desc(Grant.starts_at))
+        if status:
+            stmt = stmt.where(Grant.status == status)
+        rows = list(db.scalars(stmt.limit(500)))
+        if p.role not in READ_ALL:
+            mine = {pr.id for pr in orgtree.my_projects(db, p)}
+            rows = [g for g in rows if g.project_id in mine]
+        return [allocation.grant_view(db, g) for g in rows]
+
+
+def _grant_args(db, p, body):
+    project = project_or_404(db, p, body.project_id)
+    member_id = None
+    if body.member:
+        member = db.scalar(select(Member).where(Member.username == body.member, Member.org_id == p.org_id))
+        if not member:
+            raise HTTPException(404, 'User not found.')
+        member_id = member.id
+    starts = body.starts_at or time.time()
+    return project, member_id, starts, starts + body.hours * 3600
+
+
+@router.post('/grants')
+def create_grant(body: GrantBody, p: P):
+    need(p, 'admin', scope='allocations:write')
+    with session(write=True) as db:
+        project, member_id, starts, ends = _grant_args(db, p, body)
+        g = allocation.create_grant(db, p, project.id, body.pool, body.profile, body.count, starts, ends, member_id, body.preemptible,
+                                    body.budget_cents, body.reason)
+        return allocation.grant_view(db, g)
+
+
+@router.post('/grants/request')
+def request_grant(body: GrantBody, p: P):
+    write_scope(p, 'allocations:write')
+    with session(write=True) as db:
+        project, member_id, starts, ends = _grant_args(db, p, body)
+        if orgtree.membership(db, p.id, project.id) is None and p.role != 'admin':
+            raise HTTPException(403, 'You can only request GPUs for your own projects.')
+        g = allocation.create_grant(db, p, project.id, body.pool, body.profile, body.count, starts, ends, member_id or p.id, body.preemptible,
+                                    body.budget_cents, body.reason, status='requested')
+        return allocation.grant_view(db, g)
+
+
+@router.post('/grants/{grant_id}/approve')
+def approve_grant(grant_id: str, p: P):
+    need(p, 'admin', scope='allocations:write')
+    with session(write=True) as db:
+        return allocation.grant_view(db, allocation.approve_grant(db, p, grant_id))
+
+
+class ExtendBody(BaseModel):
+    hours: float = Field(gt=0, le=24 * 30)
+
+
+@router.post('/grants/{grant_id}/extend')
+def extend_grant(grant_id: str, body: ExtendBody, p: P):
+    need(p, 'admin', scope='allocations:write')
+    with session(write=True) as db:
+        return allocation.grant_view(db, allocation.extend_grant(db, p, grant_id, body.hours * 3600))
+
+
+class ReasonBody(BaseModel):
+    reason: str = Field(default='', max_length=300)
+
+
+@router.post('/grants/{grant_id}/revoke')
+def revoke_grant(grant_id: str, body: ReasonBody, p: P):
+    need(p, 'admin', scope='allocations:write')
+    with session(write=True) as db:
+        return allocation.grant_view(db, allocation.revoke_grant(db, p, grant_id, body.reason))
+
+
+# ---------------------------------------------------------------- workloads
+
+@router.get('/templates')
+def templates(_p: P):
+    return template_catalogue()
+
+
+class WorkloadBody(BaseModel):
+    project_id: str
+    template: str
+    name: str | None = Field(default=None, max_length=63)
+    profile: str = 'whole'
+    count: int = Field(default=1, ge=1, le=64)
+    pool: str | None = None
+    grant_id: str | None = None
+    max_hours: float | None = Field(default=None, gt=0, le=24 * 14)
+    params: dict = Field(default_factory=dict)
+    kind: str | None = None
+    preemptible: bool | None = None
+
+
+@router.post('/workloads')
+def submit_workload(body: WorkloadBody, p: P):
+    write_scope(p, 'workloads:write')
+    with session(write=True) as db:
+        project = project_or_404(db, p, body.project_id)
+        w = allocation.submit(db, p, project.id, body.template, body.name, body.profile, body.count, body.pool, body.grant_id,
+                              body.max_hours * 3600 if body.max_hours else None, body.params, body.kind, body.preemptible)
+        return allocation.workload_view(db, w)
+
+
+@router.get('/workloads')
+def list_workloads(p: P, status: str | None = None, project: str | None = None, mine: bool = False, limit: int = Query(200, le=1000)):
+    with session() as db:
+        stmt = select(Workload).where(Workload.org_id == p.org_id).order_by(desc(Workload.created_at))
+        if status == 'active':
+            stmt = stmt.where(Workload.status.in_(allocation.ACTIVE + ('pending', 'suspended')))
+        elif status:
+            stmt = stmt.where(Workload.status == status)
+        if project:
+            stmt = stmt.where(Workload.project_id == project_or_404(db, p, project).id)
+        if mine:
+            stmt = stmt.where(Workload.member_id == p.id)
+        rows = list(db.scalars(stmt.limit(limit)))
+        if p.role not in READ_ALL:
+            allowed = {pr.id for pr in orgtree.my_projects(db, p)}
+            rows = [w for w in rows if w.project_id in allowed or w.member_id == p.id]
+        return [allocation.workload_view(db, w) for w in rows]
+
+
+@router.get('/workloads/{workload_id}')
+def get_workload(workload_id: str, p: P):
+    with session() as db:
+        return allocation.workload_view(db, workload_or_404(db, p, workload_id), detail=True)
+
+
+@router.post('/workloads/{workload_id}/cancel')
+def cancel_workload(workload_id: str, p: P):
+    write_scope(p, 'workloads:write')
+    with session(write=True) as db:
+        workload_or_404(db, p, workload_id)
+        return allocation.workload_view(db, allocation.cancel(db, p, workload_id))
+
+
+@router.post('/workloads/{workload_id}/resume')
+def resume_workload(workload_id: str, p: P):
+    write_scope(p, 'workloads:write')
+    with session(write=True) as db:
+        workload_or_404(db, p, workload_id)
+        return allocation.workload_view(db, allocation.resume(db, p, workload_id))
+
+
+@router.get('/workloads/{workload_id}/logs')
+def workload_logs(workload_id: str, p: P, lines: int = Query(200, le=2000)):
+    with session() as db:
+        workload_or_404(db, p, workload_id)
+    return {'lines': logs.tail(workload_id, lines)}
+
+
+@router.get('/workloads/{workload_id}/metrics')
+def workload_metrics(workload_id: str, p: P, since: float = 0):
+    with session() as db:
+        w = workload_or_404(db, p, workload_id)
+        series = {}
+        for place in w.placement:
+            live = [{'at': t, **m} for t, m in inventory.HUB.series(place['gpu_id'], since or (time.time() - 600))]
+            series[place['gpu_id']] = live
+        stored = [{'at': s.at, 'gpu_id': s.gpu_id, **s.metrics} for s in inventory.workload_samples(db, w.id, since)]
+        intervals = [{'start': m.start, 'end': m.end, 'status': m.status, 'charged': m.charged, 'cost_millicents': m.cost_millicents,
+                      'energy_j': m.energy_j, 'active_fraction': m.active_fraction}
+                     for m in db.scalars(select(MeterInterval).where(MeterInterval.workload_id == w.id).order_by(MeterInterval.start))]
+        return {'live': series, 'history': stored[-2000:], 'intervals': intervals[-2000:], 'progress': w.progress}
+
+
+@router.get('/workloads/{workload_id}/verify')
+def verify_workload(workload_id: str, p: P):
+    """Everything an outside party needs to check that this workload's GPU time was real work: the receipt chain,
+    challenges on its GPUs, telemetry consistency and fingerprint, interval statuses, and what was charged."""
+    with session() as db:
+        w = workload_or_404(db, p, workload_id)
+        receipts = [{'seq': r.seq, 'payload': r.payload, 'prev_hash': r.prev_hash, 'hash': r.hash, 'signature': r.signature}
+                    for r in db.scalars(select(Receipt).where(Receipt.workload_id == w.id).order_by(Receipt.seq))]
+        node_keys = {n.id: n.public_key for n in db.scalars(select(Node).where(Node.id.in_([pl['node_id'] for pl in w.placement] or ['-'])))}
+        key = next(iter(node_keys.values()), None) if len(node_keys) == 1 else None
+        chain = verification.verify_receipts(receipts, key) if receipts else {'ok': None, 'detail': 'No progress receipts.'}
+        gpu_ids = [pl['gpu_id'] for pl in w.placement]
+        challenges = [{'id': c.id, 'gpu_id': c.gpu_id, 'status': c.status, 'size': c.size, 'deadline_ms': c.deadline_ms, 'issued_at': c.issued_at,
+                       'detail': c.detail} for c in db.scalars(select(Challenge).where(
+                          (Challenge.workload_id == w.id) | (Challenge.gpu_id.in_(gpu_ids or ['-']) & (Challenge.issued_at >= (w.admitted_at or w.created_at) - 60)
+                                                             & (Challenge.issued_at <= (w.finished_at or time.time())))).order_by(Challenge.issued_at))]
+        by_gpu = {}
+        for s in inventory.workload_samples(db, w.id):
+            by_gpu.setdefault(s.gpu_id, []).append({'at': s.at, **s.metrics})
+        if not by_gpu and w.started_at:  # nothing persisted yet (or simulated telemetry, which is never stored): live buffer
+            end = w.finished_at or time.time()
+            for gid in gpu_ids:
+                live = [{**m, 'at': at} for at, m in inventory.HUB.series(gid, w.started_at) if at <= end]
+                if live:
+                    by_gpu[gid] = live
+        specs = {gid: catalog.gpus().get(g.catalog_id) for gid in gpu_ids if (g := db.get(Gpu, gid))}
+        physics = verification.physics_multi({gid: (rows, specs.get(gid)) for gid, rows in by_gpu.items()}) \
+            or {'status': 'unknown', 'findings': ['No telemetry yet.']}
+        first = next(iter(by_gpu), None)
+        fp = verification.fingerprint(by_gpu[first], w.kind, specs.get(first)) if first else {'status': 'unknown'}
+        statuses = dict(db.execute(select(MeterInterval.status, func.count()).where(MeterInterval.workload_id == w.id).group_by(MeterInterval.status)).all())
+        verdict = 'verified'
+        if chain.get('ok') is False or any(c['status'] == 'failed' for c in challenges):
+            verdict = 'failed'
+        elif physics['status'] == 'suspect' or fp.get('status') == 'suspect' or statuses.get('suspect'):
+            verdict = 'suspect'
+        elif w.provenance == 'simulated':
+            verdict = 'simulated'  # twin capacity: modelled telemetry, nothing to prove
+        elif not by_gpu and not receipts:
+            verdict = 'unverified'
+        return {'workload': allocation.workload_view(db, w), 'verdict': verdict, 'provenance': w.provenance, 'node_public_keys': node_keys,
+                'receipts': {'count': len(receipts), **chain, 'last': receipts[-1]['payload'] if receipts else None},
+                'challenges': challenges, 'physics': physics, 'fingerprint': fp, 'intervals': statuses,
+                'charged_cents': w.charged_cents, 'disputed_cents': w.disputed_cents,
+                'gpus': [{'id': g.id, 'model': g.model, 'reputation': round(verification.reputation(g.rep_alpha, g.rep_beta), 3),
+                          'passport': g.passport.get('check')} for g in (db.get(Gpu, i) for i in gpu_ids) if g]}
+
+
+@router.get('/workloads/{workload_id}/receipts')
+def workload_receipts(workload_id: str, p: P):
+    with session() as db:
+        w = workload_or_404(db, p, workload_id)
+        return [{'seq': r.seq, 'at': r.at, 'payload': r.payload, 'prev_hash': r.prev_hash, 'hash': r.hash, 'signature': r.signature}
+                for r in db.scalars(select(Receipt).where(Receipt.workload_id == w.id).order_by(Receipt.seq))]
+
+
+# ---------------------------------------------------------------- fleet, nodes, GPUs, slicing
+
+@router.get('/catalog')
+def gpu_catalog(_p: P):
+    return {'gpus': list(catalog.gpus().values()), 'reference': catalog.REFERENCE_GPU,
+            'mig': {gid: {name: {'compute': prof.compute, 'memory': prof.memory, 'units': round(prof.units, 4), 'max_count': prof.max_count,
+                              'starts': list(prof.starts)} for name, prof in table.items()} for gid, table in catalog.MIG.items()}}
+
+
+@router.get('/fleet')
+def fleet(p: P):
+    with session() as db:
+        nodes = inventory.fleet(db, p.org_id)
+        if p.role not in READ_ALL:
+            for n in nodes:
+                n['labels'] = {}
+                n['owner_member_id'] = None
+        running = {}
+        for w in db.scalars(select(Workload).where(Workload.org_id == p.org_id, Workload.status.in_(allocation.ACTIVE))):
+            for pl in w.placement:
+                running.setdefault(pl['gpu_id'], []).append({'id': w.id, 'name': w.name, 'units': pl.get('units', 1), 'profile': pl.get('profile'),
+                                                             'status': w.status})
+        for n in nodes:
+            for g in n['gpus']:
+                g['workloads'] = running.get(g['id'], [])
+        total = sum(len(n['gpus']) for n in nodes)
+        used = sum(sum(x['units'] for x in g['workloads']) for n in nodes for g in n['gpus'])
+        return {'nodes': nodes, 'summary': {'nodes': len(nodes), 'gpus': total, 'allocated_units': round(used, 3),
+                                            'online': sum(1 for n in nodes if n['state'] == 'ready'),
+                                            'real_gpus': sum(len(n['gpus']) for n in nodes if n['provenance'] == 'real'),
+                                            'simulated_gpus': sum(len(n['gpus']) for n in nodes if n['provenance'] == 'simulated')}}
+
+
+@router.get('/nodes/{node_id}')
+def node_detail(node_id: str, p: P):
+    with session() as db:
+        node = db.get(Node, node_id)
+        if not node or node.org_id != p.org_id or (p.role not in READ_ALL and node.owner_member_id != p.id):
+            raise HTTPException(404, 'Node not found.')
+        view = inventory.node_view(db, node)
+        view['checks'] = [monitoring.check_view(c) for c in db.scalars(select(monitoring.Check).where(monitoring.Check.host == node.id))]
+        view['workloads'] = [allocation.workload_view(db, w) for w in inventory.running_on(db, node.id)]
+        view['earned_cents'] = int(db.scalar(select(func.coalesce(func.sum(LedgerEntry.amount), 0)).where(
+            LedgerEntry.kind == 'payout', LedgerEntry.key.like(f'ppayout:%:{node.id}'))))
+        return view
+
+
+class EnrollmentBody(BaseModel):
+    node_id: str = Field(min_length=3, max_length=63)
+    name: str = Field(min_length=1, max_length=120)
+    pool: str = Field(default='campus', min_length=1, max_length=40)
+    owner: str | None = None
+    site: str = Field(default='campus', max_length=40)
+    max_temp_c: float | None = Field(default=None, ge=50, le=95)
+    max_power_w: float | None = Field(default=None, ge=10, le=1000)
+
+
+@router.post('/nodes/enrollments')
+def create_enrollment(body: EnrollmentBody, p: P):
+    need(p, 'admin', 'operator', scope='admin')
+    with session(write=True) as db:
+        owner_id = None
+        if body.owner:
+            owner = db.scalar(select(Member).where(Member.username == body.owner, Member.org_id == p.org_id))
+            if not owner:
+                raise HTTPException(404, 'Owner not found.')
+            owner_id = owner.id
+        limits = {k: v for k, v in {'max_temp_c': body.max_temp_c, 'max_power_w': body.max_power_w}.items() if v}
+        node, token = inventory.create_enrollment(db, p, body.node_id, body.name, body.pool, owner_id, body.site, 'bridge', limits)
+        return {'node_id': node.id, 'enrollment_token': token,
+                'command': f'python -m pact.platform.agent enroll --server <server-url> --token {token}'}
+
+
+class SimulatedBody(BaseModel):
+    node_id: str = Field(min_length=3, max_length=63)
+    pool: str = Field(default='twin', max_length=40)
+    gpu: str = 'a100-80-pcie'
+    count: int = Field(default=8, ge=1, le=16)
+    sharing: Literal['whole', 'fraction', 'mig'] = 'whole'
+    site: str = 'twin'
+
+
+@router.post('/nodes/simulated')
+def create_simulated(body: SimulatedBody, p: P):
+    need(p, 'admin', 'operator', scope='admin')
+    with session(write=True) as db:
+        node = inventory.create_simulated_node(db, p, body.node_id, body.pool, body.gpu, body.count, body.site, body.sharing)
+        return inventory.node_view(db, node)
+
+
+@router.post('/nodes/{node_id}/challenge')
+def challenge_node(node_id: str, p: P, gpu_index: int = 0):
+    """On-demand proof-of-GPU challenge, answered by the node agent within its deadline (see `pact verify node`)."""
+    need(p, 'admin', 'operator', 'auditor')
+    with session(write=True) as db:
+        node = db.get(Node, node_id)
+        gpu = db.get(Gpu, f'{node_id}:{gpu_index}')
+        if not node or node.org_id != p.org_id or not gpu:
+            raise HTTPException(404, 'Node or GPU not found.')
+        if node.kind == 'simulated':
+            raise HTTPException(400, 'Simulated nodes cannot answer hardware challenges.')
+        running = allocation._running_on_gpu(db, gpu.id)
+        ch = allocation.issue_challenge(db, gpu, node, running.id if running else None)
+        audit_chain.append(db, p.org_id, p, 'challenge.issue', 'gpu', gpu.id, challenge=ch.id)
+        return {'id': ch.id, 'size': ch.size, 'deadline_ms': ch.deadline_ms, 'status': ch.status}
+
+
+@router.get('/challenges/{challenge_id}')
+def challenge_status(challenge_id: str, p: P):
+    with session() as db:
+        ch = db.get(Challenge, challenge_id)
+        node = db.get(Node, ch.node_id) if ch else None
+        if not ch or node.org_id != p.org_id:
+            raise HTTPException(404, 'Challenge not found.')
+        return {'id': ch.id, 'gpu_id': ch.gpu_id, 'status': ch.status, 'size': ch.size, 'deadline_ms': ch.deadline_ms, 'issued_at': ch.issued_at,
+                'committed_at': ch.committed_at, 'rows': ch.rows, 'detail': ch.detail}
+
+
+class LifecycleBody(BaseModel):
+    target: Literal['ready', 'draining', 'maintenance', 'retired', 'burn-in']
+    reason: str = Field(default='', max_length=300)
+
+
+@router.post('/nodes/{node_id}/lifecycle')
+def node_lifecycle(node_id: str, body: LifecycleBody, p: P):
+    need(p, 'admin', 'operator', scope='admin')
+    with session(write=True) as db:
+        if body.target == 'draining':
+            for w in inventory.running_on(db, node_id):
+                allocation.stop(db, w, 'pending', f'Node {node_id} is being drained by {p.username}: {body.reason}'.strip(': '))
+        return inventory.node_view(db, inventory.transition(db, p, node_id, body.target, body.reason))
+
+
+class SharingBody(BaseModel):
+    mode: Literal['whole', 'fraction', 'mig', 'timeslice']
+    mig_layout: list[str] | None = None
+
+
+@router.post('/gpus/{gpu_id}/sharing')
+def gpu_sharing(gpu_id: str, body: SharingBody, p: P):
+    need(p, 'admin', 'operator', scope='admin')
+    with session(write=True) as db:
+        return inventory.gpu_view(inventory.set_sharing(db, p, gpu_id, body.mode, body.mig_layout))
+
+
+@router.get('/gpus/{gpu_id}/metrics')
+def gpu_metrics(gpu_id: str, p: P, since: float = 0, stored: bool = False):
+    with session() as db:
+        gpu = db.get(Gpu, gpu_id)
+        node = db.get(Node, gpu.node_id) if gpu else None
+        if not gpu or node.org_id != p.org_id:
+            raise HTTPException(404, 'GPU not found.')
+        if stored:
+            return inventory.history(db, gpu_id, since or time.time() - 86400)
+    return [{'at': t, **m} for t, m in inventory.HUB.series(gpu_id, since or time.time() - 600)]
+
+
+@router.get('/metrics', include_in_schema=False)
+def prometheus(p: P):
+    """Prometheus text exposition with DCGM-compatible metric names, so Grafana dashboards built for dcgm-exporter work."""
+    need(p, *READ_ALL)
+    from fastapi.responses import PlainTextResponse
+    lines = []
+    with session() as db:
+        for node in db.scalars(select(Node).where(Node.org_id == p.org_id)):
+            for gpu in db.scalars(select(Gpu).where(Gpu.node_id == node.id)):
+                latest = inventory.HUB.latest(gpu.id)
+                metrics = latest[1] if latest else gpu.last_metrics or {}
+                labels = f'gpu="{gpu.index}",UUID="{gpu.uuid or gpu.id}",Hostname="{node.id}",modelName="{gpu.model}",provenance="{node.provenance}"'
+                for key, name in inventory.DCGM.items():
+                    if metrics.get(key) is not None:
+                        lines.append(f'{name}{{{labels}}} {metrics[key]}')
+    return PlainTextResponse('\n'.join(lines) + '\n')
+
+
+# ---------------------------------------------------------------- node agent protocol
+
+def node_from(authorization):
+    token = _bearer(authorization)
+    if not token or not token.startswith('node_'):
+        raise HTTPException(401, 'Node token required.')
+    with session() as db:
+        node = inventory.node_for_token(db, token)
+        if not node:
+            raise HTTPException(401, 'Unknown or retired node.')
+        return node.id
+
+
+class EnrollBody(BaseModel):
+    token: str = Field(min_length=10, max_length=200)
+    inventory: dict
+    public_key: str | None = Field(default=None, max_length=2000)
+    agent_version: str | None = Field(default=None, max_length=32)
+
+
+@router.post('/agent/enroll')
+def agent_enroll(body: EnrollBody):
+    with session(write=True) as db:
+        node, token = inventory.enroll(db, body.token, body.inventory, body.public_key, body.agent_version)
+        return {'node_id': node.id, 'node_token': token, 'pool': node.pool, 'heartbeat_seconds': 2}
+
+
+class SyncBody(BaseModel):
+    clock: float | None = None
+    rtt_ms: float | None = None
+    inventory: dict | None = None
+    passport: list[dict] | None = None
+    telemetry: list[dict] = Field(default_factory=list, max_length=600)
+    checks: list[dict] = Field(default_factory=list, max_length=50)
+    workloads: list[dict] = Field(default_factory=list, max_length=64)
+    reclaimed: bool | None = None
+
+
+@router.post('/agent/sync')
+def agent_sync(body: SyncBody, authorization: Annotated[str | None, Header()] = None):
+    node_id = node_from(authorization)
+    payload = body.model_dump(exclude_none=True)
+    with session(write=True) as db:
+        return allocation.agent_sync(db, db.get(Node, node_id), payload)
+
+
+class CommitBody(BaseModel):
+    root: str = Field(min_length=64, max_length=64, pattern='^[0-9a-f]{64}$')
+
+
+@router.post('/agent/challenges/{challenge_id}/commit')
+def challenge_commit(challenge_id: str, body: CommitBody, authorization: Annotated[str | None, Header()] = None):
+    node_id = node_from(authorization)
+    with session(write=True) as db:
+        return allocation.challenge_commit(db, db.get(Node, node_id), challenge_id, body.root)
+
+
+class RevealBody(BaseModel):
+    reveals: list[dict] = Field(max_length=64)
+
+
+@router.post('/agent/challenges/{challenge_id}/reveal')
+def challenge_reveal(challenge_id: str, body: RevealBody, authorization: Annotated[str | None, Header()] = None):
+    node_id = node_from(authorization)
+    with session() as db:
+        ch = db.get(Challenge, challenge_id)
+        if not ch or ch.node_id != node_id or ch.status != 'committed':
+            raise HTTPException(404, 'No committed challenge with that id.')
+        seed, size, root, rows = ch.seed, ch.size, ch.commitment, list(ch.rows)
+    ok, detail = allocation.challenge_reveal_check(seed, size, root, rows, body.reveals)  # CPU work outside the write lock
+    with session(write=True) as db:
+        ch = allocation.challenge_finish(db, challenge_id, ok, detail)
+        return {'status': ch.status, 'detail': ch.detail}
+
+
+# ---------------------------------------------------------------- monitoring
+
+@router.get('/monitoring')
+def monitoring_overview(p: P):
+    need(p, *READ_ALL)
+    with session() as db:
+        return monitoring.overview(db, p.org_id)
+
+
+class AckBody(BaseModel):
+    comment: str = Field(min_length=3, max_length=300)
+
+
+@router.post('/monitoring/checks/{check_id}/ack')
+def acknowledge(check_id: str, body: AckBody, p: P):
+    need(p, 'admin', 'operator')
+    with session(write=True) as db:
+        row = monitoring.acknowledge(db, p, check_id, body.comment)
+        if not row:
+            raise HTTPException(404, 'No problem with that id to acknowledge.')
+        return monitoring.check_view(row)
+
+
+class DowntimeBody(BaseModel):
+    host: str
+    hours: float = Field(gt=0, le=24 * 14)
+    starts_at: float | None = None
+    comment: str = Field(min_length=3, max_length=300)
+
+
+@router.post('/monitoring/downtime')
+def downtime(body: DowntimeBody, p: P):
+    need(p, 'admin', 'operator')
+    with session(write=True) as db:
+        node = db.get(Node, body.host)
+        if not node or node.org_id != p.org_id:
+            raise HTTPException(404, 'No node with that name.')
+        start = body.starts_at or time.time()
+        row = monitoring.schedule_downtime(db, p, body.host, start, start + body.hours * 3600, body.comment)
+        return {'id': row.id, 'host': row.host, 'starts_at': row.starts_at, 'ends_at': row.ends_at}
+
+
+# ---------------------------------------------------------------- credits, budgets, usage, disputes
+
+@router.get('/credits/projects/{project_id}')
+def project_credits(project_id: str, p: P):
+    with session() as db:
+        project = project_or_404(db, p, project_id, member=True)
+        account = metering.project_wallet(db, p.org_id, project.id)
+        entries = [{'at': e.created_at, 'kind': e.kind, 'amount': e.amount, 'held_delta': e.held_delta, 'note': e.note, 'ref_id': e.ref_id}
+                   for e in db.scalars(select(LedgerEntry).where(LedgerEntry.wallet_id == account.id).order_by(desc(LedgerEntry.created_at)).limit(200))]
+        budgets = [budget_view(b) for b in db.scalars(select(Budget).where(Budget.scope_type == 'project', Budget.scope_id == project.id))]
+        return {'project': project.slug, **metering.projection(db, p.org_id, project.id), 'ledger': entries, 'budgets': budgets}
+
+
+class FundBody(BaseModel):
+    credits: float = Field(gt=-100000, le=100000)
+    note: str = Field(default='', max_length=200)
+
+
+@router.post('/credits/projects/{project_id}/fund')
+def fund_project(project_id: str, body: FundBody, p: P):
+    need(p, 'admin', scope='admin')
+    with session(write=True) as db:
+        project = project_or_404(db, p, project_id)
+        metering.fund_project(db, p, project.id, int(round(body.credits * 100)), body.note or None)
+        return metering.projection(db, p.org_id, project.id)
+
+
+def budget_view(b):
+    return {'id': b.id, 'scope_type': b.scope_type, 'scope_id': b.scope_id, 'period': b.period, 'limit_cents': b.limit_cents,
+            'burn_limit_cents_hour': b.burn_limit_cents_hour, 'max_concurrent_units': b.max_concurrent_units,
+            'soft_thresholds': b.soft_thresholds, 'hard_action': b.hard_action, 'overdraft_cents': b.overdraft_cents}
+
+
+class BudgetBody(BaseModel):
+    scope_type: Literal['project', 'member']
+    scope: str
+    period: Literal['week', 'month', 'total'] = 'month'
+    limit_credits: float = Field(ge=0, le=10_000_000)
+    burn_limit_credits_hour: float | None = Field(default=None, ge=0)
+    max_concurrent_gpus: float | None = Field(default=None, ge=0, le=1000)
+    soft_thresholds: list[float] = Field(default_factory=lambda: [0.5, 0.8, 0.95])
+    hard_action: Literal['suspend', 'block'] = 'suspend'
+    overdraft_credits: float = Field(default=0, ge=0)
+
+
+@router.get('/budgets')
+def budgets(p: P):
+    need(p, *READ_ALL)
+    with session() as db:
+        out = []
+        for b in db.scalars(select(Budget).where(Budget.org_id == p.org_id)):
+            spent = metering.spent_cents(db, p.org_id, b.scope_type, b.scope_id, metering.period_start(b.period))
+            out.append({**budget_view(b), 'spent_cents': round(spent, 2),
+                        'burn_cents_hour': round(metering.burn_rate(db, p.org_id, b.scope_type, b.scope_id), 2)})
+        return out
+
+
+@router.post('/budgets')
+def create_budget(body: BudgetBody, p: P):
+    need(p, 'admin', scope='admin')
+    with session(write=True) as db:
+        if body.scope_type == 'project':
+            scope_id = project_or_404(db, p, body.scope).id
+        else:
+            member = db.scalar(select(Member).where(Member.username == body.scope, Member.org_id == p.org_id))
+            if not member:
+                raise HTTPException(404, 'User not found.')
+            scope_id = member.id
+        existing = db.scalar(select(Budget).where(Budget.org_id == p.org_id, Budget.scope_type == body.scope_type, Budget.scope_id == scope_id,
+                                                  Budget.period == body.period))
+        row = existing or Budget(org_id=p.org_id, scope_type=body.scope_type, scope_id=scope_id, period=body.period, limit_cents=0)
+        row.limit_cents = int(body.limit_credits * 100)
+        row.burn_limit_cents_hour = int(body.burn_limit_credits_hour * 100) if body.burn_limit_credits_hour is not None else None
+        row.max_concurrent_units = body.max_concurrent_gpus
+        row.soft_thresholds = sorted(t for t in body.soft_thresholds if 0 < t <= 1.5)
+        row.hard_action, row.overdraft_cents = body.hard_action, int(body.overdraft_credits * 100)
+        if not existing:
+            db.add(row)
+        db.flush()
+        audit_chain.append(db, p.org_id, p, 'budget.set', body.scope_type, scope_id, **body.model_dump())
+        return budget_view(row)
+
+
+@router.delete('/budgets/{budget_id}')
+def delete_budget(budget_id: str, p: P):
+    need(p, 'admin', scope='admin')
+    with session(write=True) as db:
+        row = db.get(Budget, budget_id)
+        if not row or row.org_id != p.org_id:
+            raise HTTPException(404, 'Budget not found.')
+        db.delete(row)
+        audit_chain.append(db, p.org_id, p, 'budget.delete', row.scope_type, row.scope_id)
+    return {'status': 'deleted'}
+
+
+@router.get('/usage')
+def usage_report(p: P, days: float = Query(30, gt=0, le=366), group: Literal['project', 'member'] = 'project'):
+    need(p, *READ_ALL)
+    with session() as db:
+        rows = metering.usage_report(db, p.org_id, time.time() - days * 86400, group)
+        names = {pr.id: pr.slug for pr in db.scalars(select(Project).where(Project.org_id == p.org_id))} if group == 'project' else \
+            {m.id: m.username for m in db.scalars(select(Member).where(Member.org_id == p.org_id))}
+        for r in rows:
+            r['name'] = names.get(r[group], r[group])
+        return rows
+
+
+@router.get('/disputes')
+def disputes(p: P, status: str = 'open'):
+    need(p, *READ_ALL)
+    with session() as db:
+        return [{'id': d.id, 'workload_id': d.workload_id, 'node_id': d.node_id, 'cents': d.cents, 'reason': d.reason, 'status': d.status,
+                 'created_at': d.created_at, 'resolved_by': d.resolved_by}
+                for d in db.scalars(select(Dispute).where(Dispute.org_id == p.org_id, Dispute.status == status).order_by(desc(Dispute.created_at)))]
+
+
+class DisputeBody(BaseModel):
+    decision: Literal['charge', 'waive']
+
+
+@router.post('/disputes/{dispute_id}')
+def resolve_dispute(dispute_id: str, body: DisputeBody, p: P):
+    need(p, 'admin', scope='admin')
+    with session(write=True) as db:
+        d = metering.resolve_dispute(db, p, dispute_id, body.decision)
+        return {'id': d.id, 'status': d.status}
+
+
+@router.get('/credits/reconcile')
+def reconcile(p: P):
+    need(p, 'admin', 'auditor')
+    with session() as db:
+        return metering.reconcile(db, p.org_id)
+
+
+# ---------------------------------------------------------------- policy shield rules
+
+def rule_view(r):
+    return {'id': r.id, 'source': r.source, 'pattern': r.pattern, 'params': r.params, 'ltlf': r.ltlf, 'status': r.status,
+            'created_by': r.created_by, 'created_at': r.created_at, 'blocked_count': r.blocked_count}
+
+
+@router.get('/rules')
+def rules(p: P):
+    with session() as db:
+        return {'rules': [rule_view(r) for r in db.scalars(select(PlatformRule).where(PlatformRule.org_id == p.org_id).order_by(PlatformRule.created_at))],
+                'patterns': shield.catalogue()}
+
+
+class RuleBody(BaseModel):
+    source: str = Field(min_length=5, max_length=400)
+    activate: bool = False
+
+
+@router.post('/rules')
+def create_rule(body: RuleBody, p: P):
+    need(p, 'admin', scope='admin')
+    rule = shield.compile_rule(body.source)
+    with session(write=True) as db:
+        row = PlatformRule(org_id=p.org_id, source=body.source, pattern=rule.pattern, params=rule.params, ltlf=rule.ltlf,
+                           status='active' if body.activate else 'draft', created_by=p.username)
+        db.add(row)
+        db.flush()
+        audit_chain.append(db, p.org_id, p, 'rule.create', 'rule', row.id, source=body.source, ltlf=rule.ltlf, status=row.status)
+        return rule_view(row)
+
+
+class RuleStatusBody(BaseModel):
+    status: Literal['draft', 'active', 'disabled']
+
+
+@router.post('/rules/{rule_id}/status')
+def rule_status(rule_id: str, body: RuleStatusBody, p: P):
+    need(p, 'admin', scope='admin')
+    with session(write=True) as db:
+        row = db.get(PlatformRule, rule_id)
+        if not row or row.org_id != p.org_id:
+            raise HTTPException(404, 'Rule not found.')
+        row.status = body.status
+        audit_chain.append(db, p.org_id, p, f'rule.{body.status}', 'rule', row.id)
+        return rule_view(row)
+
+
+class RuleCheckBody(BaseModel):
+    action: dict
+
+
+@router.post('/rules/check')
+def rule_check(body: RuleCheckBody, p: P):
+    """Dry run: would the active rules allow this admit/place action? Returns the counterexample if not."""
+    with session() as db:
+        return {'violation': shield.check(allocation.active_rules(db, p.org_id), body.action)}
+
+
+# ---------------------------------------------------------------- audit, settings, controller
+
+@router.get('/audit')
+def audit(p: P, limit: int = Query(200, le=2000), target_type: str | None = None, target_id: str | None = None):
+    need(p, 'admin', 'auditor')
+    with session() as db:
+        return audit_chain.recent(db, p.org_id, limit, target_type, target_id)
+
+
+@router.get('/audit/verify')
+def audit_verify(p: P):
+    need(p, 'admin', 'auditor')
+    with session() as db:
+        return audit_chain.verify(db)
+
+
+@router.get('/settings')
+def get_settings(p: P):
+    need(p, *READ_ALL)
+    with session() as db:
+        return {key: settings.get(db, p.org_id, key) for key in settings.DEFAULTS}
+
+
+@router.put('/settings/{key}')
+def put_settings(key: str, body: dict, p: P):
+    need(p, 'admin', scope='admin')
+    if key not in settings.DEFAULTS:
+        raise HTTPException(404, 'Unknown settings group.')
+    with session(write=True) as db:
+        return settings.put(db, p, key, body)
+
+
+@router.post('/controller/tick')
+def controller_tick(p: P):
+    need(p, 'admin', 'operator')
+    from . import controller
+    return controller.run_once(p.org_id)
+
+
+@router.get('/controller/status')
+def controller_status(p: P):
+    need(p, *READ_ALL)
+    from . import controller
+    with session() as db:
+        pending = db.scalar(select(func.count()).select_from(Workload).where(Workload.org_id == p.org_id, Workload.status == 'pending'))
+        active = db.scalar(select(func.count()).select_from(Workload).where(Workload.org_id == p.org_id, Workload.status.in_(allocation.ACTIVE)))
+        cluster = settings.get(db, p.org_id, 'cluster')
+    return {**controller.STATUS, 'pending': pending, 'active': active, 'backend': cluster['backend'], 'strategy': cluster['strategy']}
+
+
+@router.get('/departments')
+def departments(p: P):
+    with session() as db:
+        return [{'id': d.id, 'slug': d.slug, 'name': d.name} for d in db.scalars(select(Department).where(Department.org_id == p.org_id))]
+
+
+@router.get('/telemetry/{gpu_id}/stored')
+def stored_telemetry(gpu_id: str, p: P, hours: float = Query(24, gt=0, le=24 * 31)):
+    need(p, *READ_ALL)
+    with session() as db:
+        gpu = db.get(Gpu, gpu_id)
+        node = db.get(Node, gpu.node_id) if gpu else None
+        if not node or node.org_id != p.org_id:
+            raise HTTPException(404, 'GPU not found.')
+        rows = db.scalars(select(TelemetrySample).where(TelemetrySample.gpu_id == gpu_id, TelemetrySample.at >= time.time() - hours * 3600)
+                          .order_by(TelemetrySample.at))
+        return [{'at': r.at, 'workload_id': r.workload_id, **r.metrics} for r in rows]
+
+
+# ---------------------------------------------------------------- Kubernetes (KAI Scheduler) integration
+
+@router.post('/k8s/admission/{key}', include_in_schema=False)
+def k8s_admission(key: str, review: dict):
+    """Validating admission webhook called by the Kubernetes API server (TLS terminated by the ingress/service). The API
+    server cannot send our bearer tokens, so the webhook URL carries a secret path segment (PACT_K8S_WEBHOOK_KEY);
+    without it configured the endpoint does not exist."""
+    import hmac
+    import os
+    expected = os.getenv('PACT_K8S_WEBHOOK_KEY') or ''
+    if len(expected) < 24 or not hmac.compare_digest(key.encode(), expected.encode()):
+        raise HTTPException(404, 'Not found.')
+    from .k8s import backend as kube_backend
+    with session(write=True) as db:
+        return kube_backend.admission(db, review)
+
+
+@router.get('/k8s/manifests')
+def k8s_manifests(p: P, server_url: str | None = None):
+    """Everything to apply on a cluster for the current organisation, as YAML: priority classes, namespaces, network
+    policies, quotas, the KAI queue tree, KWOK nodes for simulated pools, fake-gpu-operator values and the webhook."""
+    need(p, 'admin', 'operator')
+    from fastapi.responses import PlainTextResponse
+    from .k8s import manifests as m
+    with session() as db:
+        cfg = settings.get(db, p.org_id, 'cluster')
+        prefix = cfg.get('namespace_prefix') or 'pact-'
+        from .models import Queue as QueueRow
+        queues = list(db.scalars(select(QueueRow).where(QueueRow.org_id == p.org_id)))
+        by_id = {q.id: q for q in queues}
+        docs = m.priority_classes()
+        depts = {d.id: d for d in db.scalars(select(Department).where(Department.org_id == p.org_id))}
+        for pr in db.scalars(select(Project).where(Project.org_id == p.org_id)):
+            docs += [m.namespace(pr.slug, depts[pr.department_id].slug, prefix), m.network_policy(pr.slug, prefix)]
+        for kind in ('department', 'project', 'grant'):
+            docs += [m.queue(q, by_id[q.parent_id].name if q.parent_id in by_id else None) for q in queues if q.kind == kind and q.active]
+        pools = {}
+        for n in db.scalars(select(Node).where(Node.org_id == p.org_id, Node.kind == 'simulated')):
+            gpus = list(db.scalars(select(Gpu).where(Gpu.node_id == n.id).order_by(Gpu.index)))
+            docs.append(m.kwok_node(n, gpus))
+            if gpus:
+                pools[m.shape_pool(gpus)] = (gpus[0].catalog_id, len(gpus))
+        if server_url:
+            docs.append(m.admission_webhook(server_url))
+        text = m.to_yaml(docs)
+        if pools:
+            import yaml
+            text += '\n# fake-gpu-operator values (helm upgrade -i gpu-operator ... -f values.yaml):\n# ' + \
+                yaml.safe_dump(m.fake_gpu_operator_values(pools), sort_keys=False).replace('\n', '\n# ')
+    return PlainTextResponse(text, media_type='application/yaml')
+
+
+@router.get('/k8s/fake-gpu-values')
+def k8s_fake_gpu_values(p: P):
+    """Helm values for run-ai/fake-gpu-operator matching the simulated nodes the platform will create as KWOK nodes:
+    one operator pool per node shape. Re-run `helm upgrade` with these after adding a node of a new shape."""
+    need(p, 'admin', 'operator')
+    import yaml
+    from fastapi.responses import PlainTextResponse
+    from .k8s import manifests as m
+    with session() as db:
+        shapes = {'pact-a100-80-pcie-x8': ('a100-80-pcie', 8)}  # a default so a fresh cluster has one GPU shape
+        for n in db.scalars(select(Node).where(Node.org_id == p.org_id, Node.kind == 'simulated')):
+            gpus = list(db.scalars(select(Gpu).where(Gpu.node_id == n.id).order_by(Gpu.index)))
+            if gpus:
+                shapes[m.shape_pool(gpus)] = (gpus[0].catalog_id, len(gpus))
+    return PlainTextResponse(yaml.safe_dump(m.fake_gpu_operator_values(shapes), sort_keys=False), media_type='application/yaml')
+
+
+@router.get('/k8s/status')
+def k8s_status(p: P):
+    need(p, *READ_ALL)
+    from .k8s import backend as kube_backend
+    from .k8s.kube import KubeError
+    with session() as db:
+        cfg = settings.get(db, p.org_id, 'cluster')
+        client = kube_backend.client_for(db, p.org_id)
+    mode = 'kubernetes' if cfg['backend'] == 'kubernetes' else 'hybrid' if cfg.get('kubernetes_pools') else 'embedded'
+    out = {**kube_backend.STATUS, 'backend': cfg['backend'], 'mode': mode, 'kubernetes_pools': cfg.get('kubernetes_pools') or [],
+           'kubectl': client.available()}
+    if client.available():
+        try:
+            out['server_version'] = client.version().get('serverVersion', {}).get('gitVersion')
+        except KubeError as error:
+            out['cluster_error'] = str(error)[:200]
+    return out
+
+
+# ---------------------------------------------------------------- Digital twin (what-if simulation)
+
+class TwinIn(BaseModel):
+    base: dict = Field(default_factory=dict)
+    variants: list[dict] = Field(default_factory=list)
+    fleet: bool = False  # simulate on the organisation's current inventory instead of a trace sample
+
+
+@router.post('/twin/runs', status_code=202)
+def twin_start(body: TwinIn, p: P):
+    need(p, 'admin', 'operator', scope='admin')
+    from .twin import service as twin
+    fleet = None
+    with session(write=True) as db:
+        if body.fleet:
+            fleet = twin.fleet_from_db(db, p.org_id)
+            if not fleet:
+                raise HTTPException(409, 'The fleet has no ready GPUs with a known model to simulate.')
+        try:
+            doc = twin.start(p.org_id, p.username, body.base, body.variants, fleet)
+        except twin.TwinError as error:
+            raise HTTPException(400, str(error))
+        audit_chain.append(db, p.org_id, p, 'twin.run', 'twin', doc['id'], base=doc['base'], variants=doc['variants'], fleet=body.fleet)
+    return doc
+
+
+@router.get('/twin/runs')
+def twin_list(p: P):
+    need(p, *READ_ALL)
+    from .twin import service as twin
+    return twin.listing(p.org_id)
+
+
+@router.get('/twin/runs/{run_id}')
+def twin_get(run_id: str, p: P):
+    need(p, *READ_ALL)
+    from .twin import service as twin
+    try:
+        doc = twin.get(p.org_id, run_id)
+    except twin.TwinError as error:
+        raise HTTPException(400, str(error))
+    if not doc:
+        raise HTTPException(404, 'No such twin run.')
+    return doc
+
+
+@router.get('/twin/defaults')
+def twin_defaults(p: P):
+    need(p, *READ_ALL)
+    from dataclasses import asdict
+
+    from .twin import engine, service as twin
+    return {'config': asdict(engine.TwinConfig()), 'limits': twin.LIMITS,
+            'traces': {'openb': 'Alibaba GPU-sharing trace (ATC 2023), replayed in creation order on a node sample',
+                       'synthetic': 'Poisson arrivals with a diurnal cycle and heavy-tailed durations (illustrative)'}}
+
+
+# ---------------------------------------------------------------- Integrity scan
+
+@router.get('/integrity')
+def integrity_scan(p: P, days: float = Query(7.0, ge=0.1, le=90), only: str | None = None):
+    """Cross-interval abuse detectors (hoarding, self-dealing, credit rings, separation of duties, challenge gaming)."""
+    need(p, 'admin', 'auditor')
+    from . import integrity
+    with session() as db:
+        return integrity.scan(db, p.org_id, days=days, only=set(only.split(',')) if only else None)

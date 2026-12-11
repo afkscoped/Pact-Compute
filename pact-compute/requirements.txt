@@ -10,3 +10,8 @@ pyarrow>=19,<27
 ortools>=9.14,<10
 python-dotenv>=1,<2
 aalpy>=1.6,<2
+# GPU platform v2 (backend/pact/platform): AES-GCM sealing and Ed25519 receipts, Kubernetes manifests, verification maths
+cryptography>=44,<50
+PyYAML>=6,<7
+numpy>=2,<3
+# Optional for the `pact` CLI's tables and live views: rich>=13

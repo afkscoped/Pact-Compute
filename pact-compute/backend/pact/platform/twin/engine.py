@@ -1,0 +1,369 @@
+"""Digital twin: discrete-event simulation of the platform on a sampled real (or synthetic) cluster workload.
+
+The twin drives the *same* pure scheduler the live platform uses (KAI semantics: hierarchical quotas, over-quota
+borrowing by weight, reclaim, gangs, fractions), so a policy studied here is the policy that runs. It adds what a
+real cluster does to schedules: GPU failures (XID-style, exponential inter-failure times, repair time) with
+checkpoint-based work loss, dishonest nodes that bill for work they do not do, and the verification layer's
+sampling (challenges at a rate set by Beta reputation) that catches them. Energy uses a per-class utilisation power
+model; carbon uses half-hourly GB grid intensity from NESO.
+
+Results are simulations. They are labelled with the trace, sample fraction, mapping assumptions and seed, and are
+deterministic for a given configuration.
+"""
+import heapq
+import math
+import random
+import statistics
+import time as clock
+from dataclasses import asdict, dataclass, field
+
+from .. import catalog, verification
+from ..scheduler import GpuState, QueueState, Request, Running, schedule
+from . import traces
+
+UTIL = {'inference': 0.45, 'interactive': 0.2, 'batch': 0.9, 'train': 0.85, 'distributed': 0.8}
+PRIORITY = {'inference': (90, False), 'interactive': (80, False), 'train': (50, True), 'distributed': (50, True), 'batch': (20, True)}
+AUDIT_EVERY = 600.0
+
+
+@dataclass
+class TwinConfig:
+    trace: str = 'openb'              # openb | synthetic
+    nodes: int = 48
+    hours: float = 48.0
+    strategy: str = 'binpack'         # binpack | spread
+    reclaim: bool = True
+    tenants: int = 4
+    quota_fraction: float = 0.8       # sum of tenant quotas as a share of capacity
+    cycle_s: float = 30.0
+    checkpoint_minutes: float = 10.0
+    mtbf_hours: float = 0.0           # per GPU; 0 disables failures
+    repair_hours: float = 4.0
+    dishonest_fraction: float = 0.0   # share of nodes that bill for work they do not do
+    verification: bool = True
+    min_runtime_s: float = 120.0
+    seed: int = 7
+    max_jobs: int = 20000
+    synthetic_load: float = 0.85     # offered load for synthetic arrivals and for openb arrival compression
+    cents_per_ref_hour: float = 100.0
+
+
+@dataclass
+class Job:
+    id: str
+    arrival: float
+    work: float          # seconds of work remaining (at the last checkpoint)
+    profile: str
+    count: int
+    kind: str
+    tenant: str
+    started: float | None = None
+    first_start: float | None = None
+    placement: list = field(default_factory=list)
+    version: int = 0
+    preemptions: int = 0
+    finished: float | None = None
+    billed_s: float = 0.0
+    fake_billed_s: float = 0.0
+
+
+def run(config: TwinConfig, fleet=None):
+    """`fleet` (a list of traces.TraceNode, e.g. the organisation's real inventory) replaces the trace's nodes; jobs are
+    then synthetic at the configured load, sized to that fleet."""
+    started = clock.perf_counter()
+    rng = random.Random(config.seed)
+    if fleet:
+        tnodes = fleet
+        tjobs = traces.synthetic_jobs(sum(n.gpus for n in fleet), config.hours, config.seed, config.synthetic_load,
+                                      max_count=max(n.gpus for n in fleet))
+        meta = {'trace': 'synthetic jobs on the current fleet', 'offered_load': config.synthetic_load, 'window_hours': config.hours,
+                'fleet_nodes': len(fleet)}
+    elif config.trace == 'synthetic':
+        tnodes, tjobs, meta = traces.synthetic(config.nodes, config.hours, config.seed, load=config.synthetic_load)
+    else:
+        tnodes, tjobs, meta = traces.sample_openb(config.nodes, config.hours, config.seed, load=config.synthetic_load)
+    tjobs = sorted(tjobs, key=lambda j: j.arrival)[:config.max_jobs]
+    specs = catalog.gpus()
+    gpus, power, perf = [], {}, {}
+    for n in tnodes:
+        for i in range(n.gpus):
+            gid = f'{n.id}:{i}'
+            gpus.append(GpuState(gid, n.id, 'trace', n.catalog_id, 'fraction', int(specs[n.catalog_id]['vram_gb'] * 1024), True))
+            power[gid] = specs[n.catalog_id]['power_w']
+            perf[gid] = catalog.estimated_perf_factor(n.catalog_id)
+    capacity = float(len(gpus))
+    tenants = [f't{i}' for i in range(config.tenants)]
+    quota = round(capacity * config.quota_fraction / config.tenants, 2)
+    queues = [QueueState('root', None, -1, -1, 1, 0, leaf=False)] + [QueueState(t, 'root', quota, -1, 1, 0) for t in tenants]
+    by_gpu = {g.id: g for g in gpus}
+    dishonest_nodes = set(rng.sample(sorted({g.node_id for g in gpus}), int(len({g.node_id for g in gpus}) * config.dishonest_fraction)))
+    rep = {g.id: [2.0, 1.0] for g in gpus}
+    quarantined = set()
+
+    jobs = {}
+    events = []
+    seq = 0
+
+    def push(t, kind, payload=None):
+        nonlocal seq
+        seq += 1
+        heapq.heappush(events, (t, seq, kind, payload))
+
+    for tj in tjobs:
+        if tj.count > 8:
+            continue
+        job = Job(tj.id, tj.arrival, tj.duration, tj.profile, tj.count, tj.kind, tenants[tj.tenant % config.tenants])
+        jobs[job.id] = job
+        push(tj.arrival, 'arrive', job.id)
+    if config.mtbf_hours > 0:
+        for g in gpus:
+            push(rng.expovariate(1 / (config.mtbf_hours * 3600)), 'fail', g.id)
+    horizon = config.hours * 3600
+    for t in range(0, int(horizon) + 1, int(AUDIT_EVERY)):
+        push(float(t), 'audit')
+    carbon = traces.carbon_series()
+
+    pending, running = set(), {}
+    dirty, tick_at, recheck_at, last_quarantined = True, None, None, 0
+    stats = {'preemptions': 0, 'failures': 0, 'lost_gpu_s': 0.0, 'energy_j': 0.0, 'carbon_g': 0.0, 'alloc_units_s': 0.0, 'busy_units_s': 0.0,
+             'challenges': 0, 'detections': 0, 'quarantined_at': {}, 'cycles': 0, 'fragmentation': []}
+    series = []
+    now, last_cycle, next_sample = 0.0, -1e9, 0.0
+    down = {}
+
+    def ckpt_progress(job, at):
+        done = at - job.started
+        step = config.checkpoint_minutes * 60
+        return math.floor(done / step) * step if step > 0 else done
+
+    def stop_job(job, at, reason):
+        nonlocal stats
+        saved = ckpt_progress(job, at)
+        stats['lost_gpu_s'] += (at - job.started - saved) * job.count * catalog.profile_units(None, job.profile)
+        job.work = max(0.0, job.work - saved)
+        job.started, job.placement = None, []
+        job.version += 1
+        running.pop(job.id, None)
+        pending.add(job.id)
+        if reason == 'preempt':
+            job.preemptions += 1
+            stats['preemptions'] += 1
+
+    def state_running():
+        out = []
+        for jid in running:
+            j = jobs[jid]
+            prio, pre = PRIORITY[j.kind]
+            out.append(Running(j.id, j.tenant, j.profile, [(g, None) for g in j.placement], pre, prio, j.started,
+                               j.started + config.min_runtime_s))
+        return out
+
+    def advance(to):
+        """Integrate allocation, power and carbon from `now` to `to`."""
+        dt = to - now
+        if dt <= 0:
+            return
+        alloc, draw = 0.0, 0.0
+        load = {}
+        for jid in running:
+            j = jobs[jid]
+            u = catalog.profile_units(None, j.profile)
+            for g in j.placement:
+                load[g] = load.get(g, 0.0) + u * UTIL[j.kind]
+                alloc += u
+        for g in gpus:
+            tdp = power[g.id]
+            idle = 0.12 * tdp
+            draw += idle + (tdp - idle) * min(1.0, load.get(g.id, 0.0))
+        stats['alloc_units_s'] += alloc * dt
+        stats['busy_units_s'] += sum(min(1.0, v) for v in load.values()) * dt
+        stats['energy_j'] += draw * dt
+        stats['carbon_g'] += draw * dt / 3.6e6 * carbon[int(now // 1800) % len(carbon)]
+
+    def sample(at):
+        alloc = sum(catalog.profile_units(None, jobs[j].profile) * jobs[j].count for j in running)
+        series.append({'t_h': round(at / 3600, 3), 'allocated': round(alloc / capacity, 4), 'running': len(running), 'pending': len(pending),
+                       'carbon_g_kwh': carbon[int(at // 1800) % len(carbon)], 'quarantined_gpus': len(quarantined)})
+
+    while events:
+        t, _, kind, payload = heapq.heappop(events)
+        if t > horizon:
+            break
+        while next_sample <= t:
+            advance(next_sample)
+            now = max(now, next_sample)
+            sample(next_sample)
+            next_sample += 3600
+        advance(t)
+        now = t
+        if kind != 'tick' and kind != 'audit':
+            dirty = True
+        if kind == 'tick':
+            tick_at = None
+        elif kind == 'recheck':
+            recheck_at = None
+        if kind == 'arrive':
+            pending.add(payload)
+        elif kind == 'finish':
+            jid, version = payload
+            j = jobs.get(jid)
+            if j and j.version == version and jid in running:
+                j.finished = t
+                running.pop(jid)
+                _bill(j, t, dishonest_nodes, by_gpu)
+                j.placement = []
+        elif kind == 'fail':
+            g = by_gpu[payload]
+            if g.schedulable:
+                stats['failures'] += 1
+                g.schedulable = False
+                down[g.id] = t
+                for jid in [x for x in running if payload in jobs[x].placement]:
+                    _bill(jobs[jid], t, dishonest_nodes, by_gpu)
+                    stop_job(jobs[jid], t, 'failure')
+                push(t + config.repair_hours * 3600, 'repair', g.id)
+            push(t + rng.expovariate(1 / (config.mtbf_hours * 3600)), 'fail', payload)
+        elif kind == 'repair':
+            if payload not in quarantined:
+                by_gpu[payload].schedulable = True
+        elif kind == 'audit':
+            _audit(config, rng, t, running, jobs, rep, dishonest_nodes, by_gpu, quarantined, stats, stop_job)
+        if kind == 'audit' and stats['quarantined_at'] and len(stats['quarantined_at']) != last_quarantined:
+            dirty, last_quarantined = True, len(stats['quarantined_at'])
+        if pending and dirty and t >= last_cycle + config.cycle_s:
+            _cycle(config, t, queues, gpus, pending, running, jobs, state_running, push, stop_job, stats,
+                   lambda job, at: _bill(job, at, dishonest_nodes, by_gpu))
+            last_cycle, dirty = t, False
+            if pending and recheck_at is None:  # re-check once minimum-runtime protections expire (reclaim may become possible)
+                recheck_at = t + config.min_runtime_s
+                push(recheck_at, 'recheck')
+        elif pending and dirty and tick_at is None:
+            tick_at = last_cycle + config.cycle_s
+            push(tick_at, 'tick')
+    while next_sample <= horizon:  # hourly samples always cover the whole window, 0..hours inclusive
+        advance(next_sample)
+        now = max(now, next_sample)
+        sample(next_sample)
+        next_sample += 3600
+    advance(horizon)
+    now = horizon
+    for jid in list(running):
+        _bill(jobs[jid], horizon, dishonest_nodes, by_gpu)
+    return _report(config, meta, capacity, quota, tenants, jobs, stats, series, rep, dishonest_nodes, by_gpu, horizon, started)
+
+
+def _bill(job, t, dishonest, by_gpu):
+    if job.started is None:
+        return
+    seconds = (t - job.started) * job.count * catalog.profile_units(None, job.profile)
+    if any(by_gpu[g].node_id in dishonest for g in job.placement):
+        job.fake_billed_s += seconds
+    else:
+        job.billed_s += seconds
+
+
+def _cycle(config, t, queues, gpus, pending, running, jobs, state_running, push, stop_job, stats, bill):
+    stats['cycles'] += 1
+    reqs = []
+    for jid in pending:
+        j = jobs[jid]
+        prio, pre = PRIORITY[j.kind]
+        reqs.append(Request(j.id, j.tenant, j.profile, j.count, None, pre, prio, j.arrival))
+    used = {g.id: 0.0 for g in gpus}
+    for jid in running:
+        j = jobs[jid]
+        for g in j.placement:
+            used[g] += catalog.profile_units(None, j.profile)
+    decision = schedule(queues, gpus, state_running(), reqs, t, config.strategy, allow_reclaim=config.reclaim)
+    for victim in decision.preemptions:
+        v = jobs[victim]
+        bill(v, t)
+        stop_job(v, t, 'preempt')  # in the twin an eviction completes at once, so the freed GPU binds this cycle
+    for jid, placement in decision.placements.items():
+        gids = [g for g, _ in placement]
+        j = jobs[jid]
+        j.placement, j.started = gids, t
+        if j.first_start is None:
+            j.first_start = t
+        pending.discard(jid)
+        running[jid] = True
+        push(t + j.work, 'finish', (jid, j.version))
+    free = [1 - used[g.id] for g in gpus if g.schedulable]
+    partial = sum(f for f in free if 0 < f < 1)
+    stats['fragmentation'].append(partial / max(1e-9, sum(f for f in free if f > 0)))
+
+
+def _audit(config, rng, t, running, jobs, rep, dishonest, by_gpu, quarantined, stats, stop_job):
+    """Every 10 minutes: each allocated GPU is challenged with probability sampling_rate(reputation)."""
+    if not config.verification:
+        return
+    busy = {g for jid in running for g in jobs[jid].placement}
+    for gid in busy:
+        alpha, beta = rep[gid]
+        if rng.random() >= verification.sampling_rate(alpha, beta):
+            continue
+        stats['challenges'] += 1
+        cheat = by_gpu[gid].node_id in dishonest
+        passed = not (cheat and rng.random() < 0.95)
+        rep[gid] = list(verification.update_reputation(alpha, beta, passed))
+        if not passed:
+            stats['detections'] += 1
+            node = by_gpu[gid].node_id
+            if node not in stats['quarantined_at']:
+                stats['quarantined_at'][node] = t
+            for g in by_gpu.values():
+                if g.node_id == node:
+                    g.schedulable = False
+                    quarantined.add(g.id)
+            for jid in [x for x in list(running) if any(by_gpu[g].node_id == node for g in jobs[x].placement)]:
+                _bill(jobs[jid], t, dishonest, by_gpu)
+                stop_job(jobs[jid], t, 'quarantine')
+
+
+def _pct(values, q):
+    if not values:
+        return None
+    values = sorted(values)
+    return round(values[min(len(values) - 1, int(q * (len(values) - 1) + 0.5))], 1)
+
+
+def _report(config, meta, capacity, quota, tenants, jobs, stats, series, rep, dishonest, by_gpu, horizon, started):
+    done = [j for j in jobs.values() if j.finished is not None]
+    arrived = [j for j in jobs.values() if j.arrival <= horizon]
+    waits = {}
+    for j in arrived:
+        if j.first_start is not None:
+            waits.setdefault(j.kind, []).append(j.first_start - j.arrival)
+    usage = {t: 0.0 for t in tenants}
+    for j in arrived:
+        usage[j.tenant] += j.billed_s + j.fake_billed_s
+    shares = [usage[t] / (quota * horizon) for t in tenants] if quota else [0]
+    jain = (sum(shares) ** 2) / (len(shares) * sum(s * s for s in shares)) if any(shares) else 1.0
+    billed = sum(j.billed_s for j in arrived)
+    fake = sum(j.fake_billed_s for j in arrived)
+    energy_kwh = stats['energy_j'] / 3.6e6
+    out = {
+        'config': asdict(config), 'trace': meta, 'capacity_gpus': capacity, 'tenant_quota_gpus': quota,
+        'provenance': 'simulated', 'runtime_s': round(clock.perf_counter() - started, 2),
+        'summary': {
+            'jobs_arrived': len(arrived), 'jobs_completed': len(done), 'jobs_waiting_at_end': sum(1 for j in arrived if j.first_start is None),
+            'allocation_rate': round(stats['alloc_units_s'] / (capacity * horizon), 4),
+            'busy_rate': round(stats['busy_units_s'] / (capacity * horizon), 4),
+            'mean_fragmentation': round(statistics.fmean(stats['fragmentation']), 4) if stats['fragmentation'] else 0.0,
+            'preemptions': stats['preemptions'], 'gpu_failures': stats['failures'], 'lost_gpu_hours': round(stats['lost_gpu_s'] / 3600, 2),
+            'energy_kwh': round(energy_kwh, 1), 'carbon_kg': round(stats['carbon_g'] / 1000, 1),
+            'mean_power_kw': round(stats['energy_j'] / horizon / 1000, 2), 'jain_fairness': round(jain, 4), 'scheduling_cycles': stats['cycles'],
+        },
+        'wait_seconds': {k: {'p50': _pct(v, 0.5), 'p95': _pct(v, 0.95), 'n': len(v)} for k, v in sorted(waits.items())},
+        'tenants': [{'tenant': t, 'gpu_hours': round(usage[t] / 3600, 2), 'share_of_quota': round(s, 3)} for t, s in zip(tenants, shares)],
+        'series': series,
+    }
+    if config.dishonest_fraction > 0:
+        out['integrity'] = {
+            'dishonest_nodes': len(dishonest), 'verification': config.verification, 'challenges': stats['challenges'], 'detections': stats['detections'],
+            'nodes_caught': len(stats['quarantined_at']),
+            'mean_hours_to_catch': round(statistics.fmean(stats['quarantined_at'].values()) / 3600, 2) if stats['quarantined_at'] else None,
+            'honest_gpu_hours_billed': round(billed / 3600, 2), 'fake_gpu_hours_billed': round(fake / 3600, 2),
+            'fake_share_of_billing': round(fake / (billed + fake), 4) if billed + fake else 0.0,
+        }
+    return out

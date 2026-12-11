@@ -1,0 +1,7 @@
+# PACT node agent on a teammate's GPU machine (Windows or WSL2). Install PyTorch with CUDA separately, first:
+#   pip install torch torchvision --index-url https://download.pytorch.org/whl/cu128
+# (the cu128 wheels need NVIDIA driver 570 or newer; `nvidia-smi` shows the driver version.)
+numpy>=2,<3
+cryptography>=44,<50
+nvidia-ml-py>=12
+psutil>=5.9
