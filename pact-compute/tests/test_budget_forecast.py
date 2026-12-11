@@ -9,6 +9,7 @@ os.environ.setdefault('PACT_STATE_DIR', state.name)
 os.environ.setdefault('PACT_DATABASE_URL', 'sqlite:///' + (Path(state.name) / 'test.db').as_posix())
 os.environ.setdefault('PACT_ADMIN_PASSWORD', 'test-admin-credentials')
 
+import pytest  # noqa: E402
 from sqlalchemy import select  # noqa: E402
 
 from pact import security  # noqa: E402
@@ -22,6 +23,16 @@ ORG = security.ORG_ID
 def setup_module():
     Base.metadata.create_all(engine)
     security.bootstrap()
+
+
+@pytest.fixture(autouse=True)
+def no_webhook_left_behind():
+    """The full suite shares one database: a webhook left in this org's settings made later tests' alerts send real
+    HTTP requests from background threads. Clear it after every test here."""
+    yield
+    with session(write=True) as db:
+        row = db.scalar(select(Member).where(Member.username == 'admin'))
+        settings.put(db, identity.Principal(row.id, 'admin', ORG, 'admin'), 'monitoring', {'webhook_url': None})
 
 
 def test_forecast_says_when_the_limit_is_reached():
@@ -111,3 +122,9 @@ def test_budget_status_carries_the_forecast():
         status = metering.budget_status(db, b, now)
     assert status['spent_cents'] == 250 and status['period_ends_at'] is None
     assert abs(status['limit_at'] - (now + 0.75 * 3600)) < 5
+
+
+def test_no_webhook_is_left_set_for_later_tests():
+    # Runs last in this module, after the alert test set a webhook (pytest keeps file order).
+    with session() as db:
+        assert settings.get(db, ORG, 'monitoring')['webhook_url'] is None
