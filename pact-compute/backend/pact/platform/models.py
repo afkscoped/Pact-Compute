@@ -353,7 +353,7 @@ class Budget(Base):
     limit_cents: Mapped[int] = mapped_column(Integer)
     burn_limit_cents_hour: Mapped[int | None] = mapped_column(Integer)
     max_concurrent_units: Mapped[float | None] = mapped_column(Float)
-    soft_thresholds: Mapped[list] = mapped_column(JSON, default=lambda: [0.5, 0.8, 0.95])
+    soft_thresholds: Mapped[list] = mapped_column(JSON, default=lambda: [0.5, 0.8, 1.0])  # 100 % always alerts too
     hard_action: Mapped[str] = mapped_column(String(10), default='suspend')  # suspend block
     overdraft_cents: Mapped[int] = mapped_column(Integer, default=0)
     notified: Mapped[list] = mapped_column(JSON, default=list)

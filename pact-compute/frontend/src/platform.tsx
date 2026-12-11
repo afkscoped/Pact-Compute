@@ -81,7 +81,9 @@ type Person = { id: string; username: string; role: string; full_name: string; e
   last_login_ip: string | null; failed_logins: number; created_at: number };
 type UsageRow = { name: string; allocated_gpu_hours: number; used_gpu_hours: number; idle_gpu_hours: number; verified_gpu_hours: number; energy_kwh: number;
   carbon_kg: number; carbon_basis: string; metered_credits: number; charged_credits: number };
-type Budget = { id: string; scope_type: string; scope_id: string; period: string; limit_cents: number; spent_cents: number; burn_cents_hour: number; hard_action: string };
+type Budget = { id: string; scope_type: string; scope_id: string; period: string; limit_cents: number; spent_cents: number; burn_cents_hour: number; hard_action: string;
+  soft_thresholds: number[]; limit_at: number | null; before_period_end: boolean | null; period_ends_at: number | null };
+type ProjectCredits = { id: string; slug: string; name: string; credits: { balance_cents: number; held_cents: number; burn_cents_per_hour: number; hours_left: number | null; exhausted_at: number | null } };
 type Dispute = { id: string; workload_id: string; node_id: string; cents: number; reason: string; created_at: number };
 type Check = { id: string; host: string; service: string; state: string; state_type: string; attempt: number; max_attempts: number; output: string; flapping: boolean; acknowledged: boolean; ack_by: string | null };
 type Health = { counts: Record<string, number>; problems: Check[]; alerts: { id: string; at: number; host: string; service: string; kind: string; state: string; message: string; suppressed: boolean }[] };
@@ -93,6 +95,12 @@ type TwinRun = { id: string; status: string; created_at: number; created_by: str
   results?: TwinResult[]; comparison?: Record<string, number | string>[]; error?: string; completed?: number; fleet: boolean };
 
 const READ_ALL = ['admin', 'operator', 'auditor'];
+function budgetOutlook(b: Budget) {
+  if (!b.limit_cents) return 'No limit set.';
+  if (b.spent_cents >= b.limit_cents) return 'Limit reached.';
+  if (b.limit_at == null) return 'Not spending now, so no forecast.';
+  return `At the current rate the limit is reached ${date(b.limit_at)}${b.period_ends_at == null ? '' : b.before_period_end ? ', before this period ends' : ', after this period ends'}.`;
+}
 const credits = (cents: number | null | undefined) => cents == null ? '—' : (cents / 100).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const tooltip = { background: 'var(--panel-2)', border: '1px solid var(--border-strong)', borderRadius: 10, color: 'var(--text)' };
 const palette = ['var(--primary)', 'var(--accent)', 'var(--warning)', 'var(--danger)', 'var(--success)', 'var(--muted)', 'var(--text-2)'];
@@ -484,6 +492,7 @@ export function UsagePage({ role }: { role: string }) {
   const [days, setDays] = useState(30);
   const { data: usage, error } = useV2<UsageRow[]>(`/usage?days=${days}`, 30000);
   const { data: budgets } = useV2<Budget[]>('/budgets', 30000);
+  const { data: projectCredits } = useV2<ProjectCredits[]>('/projects', 30000);
   const { data: disputes, refresh: refreshDisputes } = useV2<Dispute[]>('/disputes', 30000);
   const { data: reconcile } = useV2<{ ok: boolean; charged_cents: number; paid_out_cents: number; held_cents: number; ledger_held_cents: number }>(['admin', 'auditor'].includes(role) ? '/credits/reconcile' : null, 60000);
   const admin = role === 'admin';
@@ -507,7 +516,16 @@ export function UsagePage({ role }: { role: string }) {
       <Panel title="Budgets" subtitle="Soft thresholds alert; the hard limit blocks new work or suspends running work.">
         {!budgets ? <p className="muted">Loading…</p> : !budgets.length ? <Empty title="No budgets set" /> : <div className="stack">{budgets.map(b => <div key={b.id}>
           <div className="flex justify-between text-[13px]"><span>{b.scope_type} {b.scope_id.slice(0, 10)} · {b.period}</span><span className="tabular-nums">{credits(b.spent_cents)} / {credits(b.limit_cents)} cr</span></div>
-          <Meter value={b.limit_cents ? b.spent_cents / b.limit_cents : 0} /> <small className="muted">burn {credits(b.burn_cents_hour)} cr/h · at the limit: {b.hard_action}</small></div>)}</div>}
+          <Meter value={b.limit_cents ? b.spent_cents / b.limit_cents : 0} /> <small className="muted">burn {credits(b.burn_cents_hour)} cr/h · at the limit: {b.hard_action} · alerts at {b.soft_thresholds.map(t => pct(t)).join(', ')}</small>
+          <small className={cn(b.before_period_end ? 'text-warning' : 'muted')}>{budgetOutlook(b)}</small></div>)}</div>}
+      </Panel>
+      <Panel title="Project credits" subtitle="Each project's credit balance and, at its spending rate over the last 15 minutes, when it runs out.">
+        {!projectCredits ? <p className="muted">Loading…</p> : !projectCredits.length ? <Empty title="No projects yet" /> :
+          <div className="table-wrap"><table><thead><tr><th>Project</th><th className="!text-right">Balance cr</th><th className="!text-right">Burn cr/h</th><th>Runs out</th></tr></thead>
+            <tbody>{projectCredits.map(p => <tr key={p.id}><td><strong className="text-[13px]">{p.name}</strong><small>{p.slug}</small></td>
+              <td className="text-right tabular-nums">{credits(p.credits.balance_cents)}</td><td className="text-right tabular-nums">{credits(p.credits.burn_cents_per_hour)}</td>
+              <td className={cn(p.credits.hours_left != null && p.credits.hours_left < 24 && 'text-warning')}>{p.credits.balance_cents <= 0 ? 'no credits left'
+                : p.credits.exhausted_at ? `${date(p.credits.exhausted_at)} (in ${hours((p.credits.hours_left ?? 0) * 3600)})` : 'not spending'}</td></tr>)}</tbody></table></div>}
       </Panel>
       <Panel title="Open disputes" subtitle="Time that ran but could not be verified is not charged until an administrator reviews the evidence.">
         {!disputes ? <p className="muted">Loading…</p> : !disputes.length ? <Empty title="No open disputes" /> : <div className="stack">{disputes.map(d => <Card key={d.id} className="p-3">

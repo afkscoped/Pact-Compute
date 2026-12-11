@@ -260,10 +260,10 @@ Legend:
   - [ ] Fetch GB carbon intensity from the free NESO API (no key), cached, with the existing file as fallback.
   - [ ] Show it on the energy page.
   - [ ] The twin can use the live series.
-- [ ] **C3 (P2, T)** Budget forecasting.
-  - [ ] Projected empty date per project.
-  - [ ] Alerts at 50/80/100 %.
-  - [ ] Email or Discord notification channels for Nagios-style alerts.
+- [x] **C3 (P2, T)** Budget forecasting. (12 Dec 2026, branch `sasha/C3-budget-forecast`)
+  - [x] Projected empty date per project (*Usage and budgets* → Project credits) and per budget (when its limit is reached).
+  - [x] Alerts at 50/80/100 % (100 % always alerts, also for budgets saved with the old 95 % default).
+  - [x] Discord notification channel: the monitoring webhook (`pact settings set monitoring webhook_url=<Discord webhook URL>`) now sends a Discord-compatible `content` field, carries budget alerts too, and is sent in the background. Email is not done: it needs a mail account (SMTP) the team does not have.
 
 #### U: UI redesign (plan §4: four workspaces by role; agree the look with the repo owner before building)
 - [ ] **U1 (P1, T)** Shell and design kit.
@@ -328,6 +328,7 @@ Legend:
 * Both sign-in endpoints must stay on `platform/identity.login`; a separate password check would bypass the lock, suspension and MFA again.
 
 ### 6. Progress log
+- 2026-12-12 (branch `sasha/C3-budget-forecast`): C3 done. `metering.forecast`/`budget_status`/`period_end` give each budget's limit date at the current 15-minute burn rate and whether that is before the period ends; `/api/v2/budgets` returns them. Budget alerts always include 100 %, name the project or person, and go to the monitoring webhook. `monitoring._webhook` adds Discord's `content` field and posts from a background thread (it used to block the controller's write transaction for up to 3 s per alert). Console: budget forecast line and a *Project credits* panel. Verified: 5 new tests (all fail before), full suite 601 passed / 10 skipped, frontend build + 41 tests, and a run over the API with a real local HTTP webhook receiving the 50/80/100 % alerts. Left: email channel (needs SMTP).
 - 2026-12-12 (branch `sasha/R4-sybil-detection`): R4 done. `inventory.gpu_claims` finds NVIDIA UUIDs claimed by more than one non-retired node, in any organisation. The earliest-enrolled claim keeps working; later claims are left out of scheduling (`build_state`) and of grant pool capacity (`pool_capacity_units`), and show a "duplicate GPU" reason in the fleet view. New `sybil` integrity detector: critical for a blocked copy, warning for the original; claims in other organisations are counted, never named. Verified: 3 new tests (2 fail before the change), full suite 599 passed / 10 skipped, frontend build + 41 tests, and two agents enrolling the same UUID through the HTTP routes. Left: board serials (agent change), and a blocked copy that was enrolled first by mistake has to be retired by an admin (no "swap which one is real" button).
 - 2026-12-12 (branch `sasha/fix-v1-login-bypass`): the console sign-in `/api/v1/session` skipped the account lock, suspension and MFA that `/api/v2/auth/login` enforces, and `/api/v2` accepted its cookie (an MFA account reached `/api/v2` with only a password; a suspended account could sign back in to the console). It now uses `identity.login`; v1 requests also refuse sessions v2 refuses; the sign-in form asks for the code when MFA is enrolled. Tests: `tests/test_login_parity.py` (3 of 5 fail before the fix). Also verified this day on a fresh clone: Python 3.12 lock install, migrations and `tests/postgres` on a local PostgreSQL 16 (via `pgserver`).
 - 2026-12-12: Merged into `main` (PR #7). CI found a flaky reclaim tie-break (in-quota job reclaimed before borrowed work when start times tied) and a stale migration-head test; both fixed. CI applied migration 0009 cleanly on PostgreSQL 18.

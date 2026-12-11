@@ -9,6 +9,7 @@ notifying, as Nagios does for services behind a down host. Event handlers drain 
 uncorrectable ECC errors.
 """
 import json
+import threading
 import time
 import urllib.request
 
@@ -70,12 +71,25 @@ def record(db, org_id, host, service, state, output, perfdata='', now=None, max_
     return row, outcome
 
 
+def notify(db, org_id, payload):
+    """Send an alert to the organisation's webhook (settings monitoring.webhook_url), if one is set."""
+    hook = settings.get(db, org_id, 'monitoring').get('webhook_url')
+    if hook:
+        _webhook(hook, payload)
+
+
 def _webhook(url, payload):
-    """Best-effort notification to an operator-configured webhook (Slack/Discord/ntfy compatible JSON)."""
+    """Best-effort notification to an operator-configured webhook. The JSON carries the summary as `text` (Slack, ntfy)
+    and as `content` (Discord, which refuses a message without it), plus the structured fields. Sent from a background
+    thread: callers hold the database write lock, which must not wait on a slow or unreachable webhook."""
+    summary = f'[{payload["kind"]}] {payload["host"]}/{payload["service"]} is {payload["state"]}: {payload["message"]}'
+    body = json.dumps({'text': summary, 'content': summary[:2000], **payload}).encode()
+    threading.Thread(target=_post, args=(url, body), name='pact-webhook', daemon=True).start()
+
+
+def _post(url, body):
     try:
-        body = json.dumps({'text': f'[{payload["kind"]}] {payload["host"]}/{payload["service"]} is {payload["state"]}: {payload["message"]}',
-                           **payload}).encode()
-        urllib.request.urlopen(urllib.request.Request(url, body, {'Content-Type': 'application/json'}), timeout=3)
+        urllib.request.urlopen(urllib.request.Request(url, body, {'Content-Type': 'application/json', 'User-Agent': 'pact-compute'}), timeout=5)
     except Exception:
         pass
 
