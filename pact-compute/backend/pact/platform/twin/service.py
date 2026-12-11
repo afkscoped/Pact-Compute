@@ -15,7 +15,8 @@ DIR = STATE / 'twin'
 LOCK = threading.Lock()
 ACTIVE = {}
 MAX_CONCURRENT = 2
-LIMITS = {'nodes': (1, 400), 'hours': (0.5, 24 * 14), 'tenants': (1, 32), 'cycle_s': (5, 600), 'max_jobs': (1, 50_000)}
+LIMITS = {'nodes': (1, 400), 'hours': (0.5, 24 * 14), 'tenants': (1, 32), 'cycle_s': (5, 600), 'max_jobs': (1, 50_000),
+          'carbon_defer_hours': (0, 48)}
 FIELDS = {f.name for f in fields(engine.TwinConfig)}
 
 
@@ -115,7 +116,7 @@ def _execute(doc, config, named, fleet):
 
 
 KEYS = ['allocation_rate', 'busy_rate', 'mean_fragmentation', 'preemptions', 'lost_gpu_hours', 'energy_kwh', 'carbon_kg',
-        'jain_fairness', 'jobs_completed', 'jobs_waiting_at_end']
+        'mean_carbon_g_kwh', 'carbon_deferred_jobs', 'jain_fairness', 'jobs_completed', 'jobs_waiting_at_end']
 
 
 def compare(results):

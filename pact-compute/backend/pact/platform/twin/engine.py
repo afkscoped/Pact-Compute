@@ -23,6 +23,7 @@ from . import traces
 
 UTIL = {'inference': 0.45, 'interactive': 0.2, 'batch': 0.9, 'train': 0.85, 'distributed': 0.8}
 PRIORITY = {'inference': (90, False), 'interactive': (80, False), 'train': (50, True), 'distributed': (50, True), 'batch': (20, True)}
+CARBON_DEFERRABLE = ('batch', 'train')  # work that can start later without anyone waiting at a screen
 AUDIT_EVERY = 600.0
 
 
@@ -47,6 +48,8 @@ class TwinConfig:
     synthetic_load: float = 0.85     # offered load for synthetic arrivals and for openb arrival compression
     cents_per_ref_hour: float = 100.0
     carbon: str = 'recorded'          # recorded (stored NESO sample) | live (NESO 24 h forecast, see pact.carbon.gb_feed)
+    carbon_aware: bool = False        # hold batch/train jobs while the grid is dirtier than the median of the next 24 h
+    carbon_defer_hours: float = 6.0   # ...but never longer than this after arrival
 
 
 @dataclass
@@ -132,7 +135,20 @@ def run(config: TwinConfig, fleet=None):
     pending, running = set(), {}
     dirty, tick_at, recheck_at, last_quarantined = True, None, None, 0
     stats = {'preemptions': 0, 'failures': 0, 'lost_gpu_s': 0.0, 'energy_j': 0.0, 'carbon_g': 0.0, 'alloc_units_s': 0.0, 'busy_units_s': 0.0,
-             'challenges': 0, 'detections': 0, 'quarantined_at': {}, 'cycles': 0, 'fragmentation': []}
+             'challenges': 0, 'detections': 0, 'quarantined_at': {}, 'cycles': 0, 'fragmentation': [], 'carbon_deferred': set()}
+    carbon_wake = None
+
+    def hold(job, at):
+        """Carbon-aware policy: keep a deferrable job pending while this half hour is dirtier than the median of the
+        next 24 h (a forecast NESO publishes, so no hindsight), for at most carbon_defer_hours after arrival."""
+        if not config.carbon_aware or job.kind not in CARBON_DEFERRABLE or at - job.arrival >= config.carbon_defer_hours * 3600:
+            return False
+        slot = int(at // 1800)
+        ahead = [carbon[(slot + i) % len(carbon)] for i in range(48)]
+        if carbon[slot % len(carbon)] <= statistics.median(ahead):
+            return False
+        stats['carbon_deferred'].add(job.id)
+        return True
     series = []
     now, last_cycle, next_sample = 0.0, -1e9, 0.0
     down = {}
@@ -237,9 +253,14 @@ def run(config: TwinConfig, fleet=None):
         if kind == 'audit' and stats['quarantined_at'] and len(stats['quarantined_at']) != last_quarantined:
             dirty, last_quarantined = True, len(stats['quarantined_at'])
         if pending and dirty and t >= last_cycle + config.cycle_s:
-            _cycle(config, t, queues, gpus, pending, running, jobs, state_running, push, stop_job, stats,
-                   lambda job, at: _bill(job, at, dishonest_nodes, by_gpu))
+            held = _cycle(config, t, queues, gpus, pending, running, jobs, state_running, push, stop_job, stats,
+                          lambda job, at: _bill(job, at, dishonest_nodes, by_gpu), hold)
             last_cycle, dirty = t, False
+            if held:  # wake when the half hour changes or the first held job reaches its deferral cap
+                wake = min([(int(t // 1800) + 1) * 1800.0] + [jobs[j].arrival + config.carbon_defer_hours * 3600 for j in held])
+                if carbon_wake is None or wake < carbon_wake or carbon_wake <= t:
+                    carbon_wake = max(wake, t + config.cycle_s)
+                    push(carbon_wake, 'carbon')
             if pending and recheck_at is None:  # re-check once minimum-runtime protections expire (reclaim may become possible)
                 recheck_at = t + config.min_runtime_s
                 push(recheck_at, 'recheck')
@@ -270,11 +291,15 @@ def _bill(job, t, dishonest, by_gpu):
         job.billed_s += seconds
 
 
-def _cycle(config, t, queues, gpus, pending, running, jobs, state_running, push, stop_job, stats, bill):
+def _cycle(config, t, queues, gpus, pending, running, jobs, state_running, push, stop_job, stats, bill, hold=None):
+    """One scheduling cycle. Returns the ids `hold` kept back this cycle (carbon-aware policy)."""
     stats['cycles'] += 1
-    reqs = []
+    reqs, held = [], []
     for jid in pending:
         j = jobs[jid]
+        if hold and hold(j, t):
+            held.append(jid)
+            continue
         prio, pre = PRIORITY[j.kind]
         reqs.append(Request(j.id, j.tenant, j.profile, j.count, None, pre, prio, j.arrival))
     used = {g.id: 0.0 for g in gpus}
@@ -299,6 +324,7 @@ def _cycle(config, t, queues, gpus, pending, running, jobs, state_running, push,
     free = [1 - used[g.id] for g in gpus if g.schedulable]
     partial = sum(f for f in free if 0 < f < 1)
     stats['fragmentation'].append(partial / max(1e-9, sum(f for f in free if f > 0)))
+    return held
 
 
 def _audit(config, rng, t, running, jobs, rep, dishonest, by_gpu, quarantined, stats, stop_job):
@@ -361,10 +387,15 @@ def _report(config, meta, capacity, quota, tenants, jobs, stats, series, rep, di
             'preemptions': stats['preemptions'], 'gpu_failures': stats['failures'], 'lost_gpu_hours': round(stats['lost_gpu_s'] / 3600, 2),
             'energy_kwh': round(energy_kwh, 1), 'carbon_kg': round(stats['carbon_g'] / 1000, 1),
             'mean_power_kw': round(stats['energy_j'] / horizon / 1000, 2), 'jain_fairness': round(jain, 4), 'scheduling_cycles': stats['cycles'],
+            'mean_carbon_g_kwh': round(stats['carbon_g'] / energy_kwh, 1) if energy_kwh else None,
+            'carbon_deferred_jobs': len(stats['carbon_deferred']),
+            'longest_deferral_h': round(max((jobs[j].first_start - jobs[j].arrival for j in stats['carbon_deferred']
+                                             if jobs[j].first_start is not None), default=0.0) / 3600, 3),
         },
         'wait_seconds': {k: {'p50': _pct(v, 0.5), 'p95': _pct(v, 0.95), 'n': len(v)} for k, v in sorted(waits.items())},
         'tenants': [{'tenant': t, 'gpu_hours': round(usage[t] / 3600, 2), 'share_of_quota': round(s, 3)} for t, s in zip(tenants, shares)],
         'series': series,
+        'carbon_deferred_kinds': sorted({jobs[j].kind for j in stats['carbon_deferred']}),
     }
     if config.dishonest_fraction > 0:
         out['integrity'] = {

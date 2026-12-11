@@ -674,6 +674,7 @@ const VARIANTS: Record<string, Record<string, unknown>> = {
   'Higher load (1.2)': { synthetic_load: 1.2 },
   'Checkpoint every 30 min': { checkpoint_minutes: 30 },
   'Quotas at 100% of capacity': { quota_fraction: 1.0 },
+  'Carbon-aware batch and training': { carbon_aware: true },
 };
 
 export function TwinPage({ role }: { role: string }) {
@@ -733,7 +734,8 @@ function TwinForm({ onStarted }: { onStarted: (id: string) => void }) {
 function TwinResults({ run }: { run: TwinRun }) {
   const results = run.results ?? [];
   const keys: [string, string, (v: number) => string][] = [['allocation_rate', 'Allocated', pct], ['busy_rate', 'Busy', pct], ['mean_fragmentation', 'Fragmentation', pct],
-    ['preemptions', 'Preemptions', v => num(v, 0)], ['lost_gpu_hours', 'Lost GPU-h', v => num(v, 1)], ['energy_kwh', 'kWh', v => num(v, 0)], ['carbon_kg', 'kg CO₂', v => num(v, 0)],
+    ['preemptions', 'Preemptions', v => num(v, 0)], ['lost_gpu_hours', 'Lost GPU-h', v => num(v, 1)], ['energy_kwh', 'kWh', v => num(v, 0)], ['carbon_kg', 'kg CO₂', v => num(v, 0)], ['mean_carbon_g_kwh', 'g CO₂/kWh', v => num(v, 0)],
+    ['carbon_deferred_jobs', 'Held for cleaner power', v => num(v, 0)],
     ['jain_fairness', 'Fairness (Jain)', v => num(v, 3)], ['jobs_completed', 'Jobs done', v => num(v, 0)]];
   const chart = (results[0]?.series ?? []).map((point, i) => Object.fromEntries([['t', point.t_h], ...results.map(r => [r.name, r.series[i]?.allocated ?? null])]));
   const kinds = [...new Set(results.flatMap(r => Object.keys(r.wait_seconds)))];

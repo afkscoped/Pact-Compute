@@ -418,7 +418,7 @@ export const PANEL_HELP: Record<string, PanelHelp> = {
   'Audit chain': { plain: 'Whether the hash-chained log of administrative actions is intact.' },
   'Run a what-if': { plain: 'Starts a simulation of the platform with the chosen policy and the variants to compare.', origin: 'modelled' },
   'Runs': { plain: 'Past and running simulations.' },
-  'Results': { plain: 'Allocation, waiting time, preemptions, energy and fairness for each variant, plus allocation over time.', origin: 'modelled' },
+  'Results': { plain: 'Allocation, waiting time, preemptions, energy and fairness for each variant, plus allocation over time.', read: 'g CO₂/kWh is the average grid intensity of the energy used. The carbon-aware variant holds batch and training jobs while the grid is dirtier than the median of the next 24 hours, for at most 6 hours: it should lower g CO₂/kWh and raise those jobs\' waiting time.', origin: 'modelled' },
 };
 
 export const ROLE_GUIDES: { id: string; title: string; who: string; login: string; steps: { title: string; detail: string; to: string }[] }[] = [
