@@ -1380,6 +1380,16 @@ def twin_defaults(p: P):
                        'synthetic': 'Poisson arrivals with a diurnal cycle and heavy-tailed durations (illustrative)'}}
 
 
+# ---------------------------------------------------------------- Grid carbon
+
+@router.get('/carbon')
+def grid_carbon(_p: P):
+    """GB grid carbon intensity now and for the next 24 h (public NESO data), labelled live, cached or recorded.
+    No database session: a slow fetch must not hold one (the feed itself caps fetches and retries)."""
+    from .. import carbon
+    return carbon.gb_feed()
+
+
 # ---------------------------------------------------------------- Integrity scan
 
 @router.get('/integrity')

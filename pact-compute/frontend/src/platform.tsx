@@ -91,6 +91,8 @@ type Finding = { kind: string; severity: string; subject: string; summary: strin
 type TwinSummary = Record<string, number>;
 type TwinResult = { name: string; capacity_gpus: number; trace: { trace: string }; summary: TwinSummary; wait_seconds: Record<string, { p50: number | null; p95: number | null; n: number }>;
   series: { t_h: number; allocated: number; running: number; pending: number }[]; integrity?: Record<string, number | null> };
+type CarbonInterval = { start: number; end: number; intensity: number };
+type CarbonFeed = { source: 'live' | 'cached' | 'recorded'; note: string; unit: string; retrieved_at: number | null; intensity_now: number | null; cleanest: CarbonInterval | null; intervals: CarbonInterval[] };
 type TwinRun = { id: string; status: string; created_at: number; created_by: string; base: Record<string, unknown>; variants: { name: string; overrides: Record<string, unknown> }[];
   results?: TwinResult[]; comparison?: Record<string, number | string>[]; error?: string; completed?: number; fleet: boolean };
 
@@ -101,6 +103,26 @@ function budgetOutlook(b: Budget) {
   if (b.limit_at == null) return 'Not spending now, so no forecast.';
   return `At the current rate the limit is reached ${date(b.limit_at)}${b.period_ends_at == null ? '' : b.before_period_end ? ', before this period ends' : ', after this period ends'}.`;
 }
+const clock = (ts: number) => new Date(ts * 1000).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' });
+
+function GridCarbon({ feed }: { feed: CarbonFeed | null }) {
+  const tone = feed?.source === 'live' ? 'green' : feed?.source === 'cached' ? 'gold' : 'slate';
+  return <Panel title="Grid carbon now" subtitle="Great Britain grid intensity from NESO's public forecast: how much CO₂ each kWh of GPU power causes, now and over the next 24 hours.">
+    {!feed ? <p className="muted">Loading…</p> : <div className="grid gap-4 lg:grid-cols-[minmax(0,14rem)_1fr]">
+      <div className="grid content-start gap-2">
+        <div><span className="text-3xl font-semibold tabular-nums">{feed.intensity_now != null ? num(feed.intensity_now, 0) : '—'}</span> <span className="muted">{feed.unit}</span></div>
+        <div><Badge tone={tone}>{feed.source}</Badge></div>
+        <small className="muted">{feed.note}{feed.retrieved_at ? ` Fetched ${ago(feed.retrieved_at)}.` : ''}</small>
+        {feed.cleanest && <small>Cleanest half hour ahead: <strong>{clock(feed.cleanest.start)}</strong> at {num(feed.cleanest.intensity, 0)} {feed.unit}.</small>}
+      </div>
+      {feed.intervals.length > 0 && <div className="h-48"><ResponsiveContainer><LineChart data={feed.intervals.map(i => ({ t: clock(i.start), g: i.intensity }))}>
+        <CartesianGrid stroke="var(--border)" /><XAxis dataKey="t" stroke="var(--muted)" interval={7} /><YAxis stroke="var(--muted)" unit=" g" width={56} />
+        <Tooltip contentStyle={tooltip} /><Line dataKey="g" name="gCO₂/kWh" stroke={palette[1]} dot={false} isAnimationActive={false} />
+      </LineChart></ResponsiveContainer></div>}
+    </div>}
+  </Panel>;
+}
+
 const credits = (cents: number | null | undefined) => cents == null ? '—' : (cents / 100).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const tooltip = { background: 'var(--panel-2)', border: '1px solid var(--border-strong)', borderRadius: 10, color: 'var(--text)' };
 const palette = ['var(--primary)', 'var(--accent)', 'var(--warning)', 'var(--danger)', 'var(--success)', 'var(--muted)', 'var(--text-2)'];
@@ -493,6 +515,7 @@ export function UsagePage({ role }: { role: string }) {
   const { data: usage, error } = useV2<UsageRow[]>(`/usage?days=${days}`, 30000);
   const { data: budgets } = useV2<Budget[]>('/budgets', 30000);
   const { data: projectCredits } = useV2<ProjectCredits[]>('/projects', 30000);
+  const { data: grid } = useV2<CarbonFeed>('/carbon', 300000);
   const { data: disputes, refresh: refreshDisputes } = useV2<Dispute[]>('/disputes', 30000);
   const { data: reconcile } = useV2<{ ok: boolean; charged_cents: number; paid_out_cents: number; held_cents: number; ledger_held_cents: number }>(['admin', 'auditor'].includes(role) ? '/credits/reconcile' : null, 60000);
   const admin = role === 'admin';
@@ -506,6 +529,7 @@ export function UsagePage({ role }: { role: string }) {
       <Stat label="Energy" value={num(total.kwh, 2) + ' kWh'} />
       <Stat label="Carbon" value={num(total.co2, 2) + ' kg'} hint={usage?.[0]?.carbon_basis} />
     </div>
+    <GridCarbon feed={grid} />
     <Panel title="GPU usage by project" action={<select aria-label="Period" value={days} onChange={e => setDays(Number(e.target.value))}><option value={7}>7 days</option><option value={30}>30 days</option><option value={90}>90 days</option></select>}>
       {!usage ? <p className="muted">Loading…</p> : !usage.length ? <Empty title="No metered usage in this period" /> :
         <div className="table-wrap"><table><thead><tr><th>Project</th><th className="!text-right">Allocated h</th><th className="!text-right">Busy h</th><th className="!text-right">Idle h</th><th className="!text-right">Verified h</th><th className="!text-right">kWh</th><th className="!text-right">kg CO₂</th><th className="!text-right">Charged cr</th></tr></thead>
@@ -633,7 +657,7 @@ export function TwinPage({ role }: { role: string }) {
 }
 
 function TwinForm({ onStarted }: { onStarted: (id: string) => void }) {
-  const [base, setBase] = useState({ trace: 'openb', nodes: 32, hours: 24, strategy: 'binpack', tenants: 4, mtbf_hours: 0, dishonest_fraction: 0, synthetic_load: 0.85, seed: 7 });
+  const [base, setBase] = useState({ trace: 'openb', nodes: 32, hours: 24, strategy: 'binpack', tenants: 4, mtbf_hours: 0, dishonest_fraction: 0, synthetic_load: 0.85, seed: 7, carbon: 'recorded' });
   const [variants, setVariants] = useState<string[]>(['Spread instead of bin-pack']);
   const [fleet, setFleet] = useState(false);
   async function submit(event: FormEvent) {
@@ -655,6 +679,8 @@ function TwinForm({ onStarted }: { onStarted: (id: string) => void }) {
       <Field label="GPU MTBF (hours)" hint="0 = no failures."><input type="number" min={0} value={base.mtbf_hours} onChange={e => set('mtbf_hours', Number(e.target.value))} /></Field>
       <Field label="Dishonest nodes" hint="Share that bill for work they do not do."><input type="number" min={0} max={1} step={0.05} value={base.dishonest_fraction} onChange={e => set('dishonest_fraction', Number(e.target.value))} /></Field>
       <Field label="Seed"><input type="number" value={base.seed} onChange={e => set('seed', Number(e.target.value))} /></Field>
+      <Field label="Grid carbon" hint="Live uses today's NESO forecast, so the run cannot be repeated exactly later."><select value={base.carbon} onChange={e => set('carbon', e.target.value)}>
+        <option value="recorded">Recorded (Oct 2025, repeatable)</option><option value="live">Live forecast (next 24 h)</option></select></Field>
       <fieldset className="md:col-span-3"><legend className="text-[13px]">Compare against</legend><div className="flex flex-wrap gap-3">{Object.keys(VARIANTS).map(name =>
         <label key={name} className="flex items-center gap-1.5 text-[13px]"><input type="checkbox" checked={variants.includes(name)} onChange={e => setVariants(e.target.checked ? [...variants, name] : variants.filter(v => v !== name))} />{name}</label>)}</div></fieldset>
       <div className="button-row md:justify-end"><Button variant="primary" type="submit">Simulate</Button></div>

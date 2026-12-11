@@ -34,6 +34,8 @@ def make_config(data):
             raise TwinError(f'{name} must be between {low} and {high}.')
     if config.trace not in ('openb', 'synthetic'):
         raise TwinError('trace must be openb or synthetic.')
+    if config.carbon not in ('recorded', 'live'):
+        raise TwinError('carbon must be recorded or live.')
     if config.strategy not in ('binpack', 'spread'):
         raise TwinError('strategy must be binpack or spread.')
     if not 0 <= config.dishonest_fraction <= 1 or not 0 < config.quota_fraction <= 2 or not 0 < config.synthetic_load <= 3:

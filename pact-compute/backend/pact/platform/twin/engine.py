@@ -46,6 +46,7 @@ class TwinConfig:
     max_jobs: int = 20000
     synthetic_load: float = 0.85     # offered load for synthetic arrivals and for openb arrival compression
     cents_per_ref_hour: float = 100.0
+    carbon: str = 'recorded'          # recorded (stored NESO sample) | live (NESO 24 h forecast, see pact.carbon.gb_feed)
 
 
 @dataclass
@@ -121,7 +122,12 @@ def run(config: TwinConfig, fleet=None):
     horizon = config.hours * 3600
     for t in range(0, int(horizon) + 1, int(AUDIT_EVERY)):
         push(float(t), 'audit')
-    carbon = traces.carbon_series()
+    if config.carbon == 'live':
+        from ...carbon import gb_feed
+        feed = gb_feed()  # falls back to cached or recorded data itself, and says so in 'source'
+        carbon, carbon_source = [i['intensity'] for i in feed['intervals']] or traces.carbon_series(), feed['source']
+    else:
+        carbon, carbon_source = traces.carbon_series(), 'recorded'
 
     pending, running = set(), {}
     dirty, tick_at, recheck_at, last_quarantined = True, None, None, 0
@@ -249,7 +255,9 @@ def run(config: TwinConfig, fleet=None):
     now = horizon
     for jid in list(running):
         _bill(jobs[jid], horizon, dishonest_nodes, by_gpu)
-    return _report(config, meta, capacity, quota, tenants, jobs, stats, series, rep, dishonest_nodes, by_gpu, horizon, started)
+    report = _report(config, meta, capacity, quota, tenants, jobs, stats, series, rep, dishonest_nodes, by_gpu, horizon, started)
+    report['carbon_source'] = carbon_source  # live, cached or recorded: a live run is not reproducible later
+    return report
 
 
 def _bill(job, t, dishonest, by_gpu):
