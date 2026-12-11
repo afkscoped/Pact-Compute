@@ -22,7 +22,8 @@ Everything below is on `sasha/batch-1`, which is not merged yet. A single pull r
 * S3 carbon-aware twin policy: `fc3538b`
 * H6 Prometheus scrape job and Grafana dashboard: `fbb40e4` (not yet run against a live Prometheus or Grafana)
 * U5 first item, connect-a-GPU status and copy buttons: `9b29f50`
-* U3 per-person page with sign-in timeline: `git log --grep "U3:"`
+* U3 per-person page with sign-in timeline: `8d18c67`
+* U2 metering lines on the workload page: `git log --grep "U2:"`
 * Metrics escaping, HELP and TYPE: `f17abcd`; carbon notes when fetching is off: `733fd30`; migration check and Before deploying: `2971787`
 * CLAUDE.md working rules: `db33ae3`
 
@@ -47,7 +48,7 @@ Everything below is on `sasha/batch-1`, which is not merged yet. A single pull r
 * The v1/v2 workspace-switch mismatch is still open (Known pitfalls, section 5).
 * H6 has not been run against a live Prometheus or Grafana.
 
-**Latest tests:** backend 642 passed / 10 skipped (isolated SQLite, outbound network blocked: 0 attempts), frontend build clean and 51 node tests.
+**Latest tests:** backend 642 passed / 10 skipped (isolated SQLite, outbound network blocked: 0 attempts), frontend build clean and 53 node tests.
 
 ## PACT-Compute 2.0 GPU platform: teammate handoff, 11 December 2026
 
@@ -323,7 +324,7 @@ Legend:
   - [ ] Move the old exchange and research pages into Lab.
 - [ ] **U2 (P1, T)** *My compute*.
   - [ ] Request-GPU wizard: template → size → duration → live price/wait estimate.
-  - [ ] Live job page: progress, streaming utilisation/power chart, verification chips L1–L6, log tail, metering lines.
+  - [ ] Live job page: progress, streaming utilisation/power chart, verification chips L1–L6, log tail, metering lines. *(Partial, 12 Dec 2026, `sasha/batch-1`: metering lines added to the existing workload page, live via `/api/v2/stream`. Progress, chart and log tail already existed. Verification chips L1–L6 not done: the Verification panel lists L1–L5 and L6 does not exist yet, see R3.)*
   - [ ] Budget burn-down.
 - [ ] **U3 (P1, T)** *Control room*.
   - [ ] Fleet map: node → GPU → slice tiles coloured by occupant.
@@ -379,6 +380,8 @@ Legend:
 * `/api/v2/stream` limits each person to 3 open streams **per API process**; with several API replicas the limit is per replica.
 
 ### 6. Progress log
+- 2026-12-12 (branch `sasha/batch-1`): U2 metering lines done. The workload page has a *Metering lines* panel: the newest 12 ten-second lines (time, GPU busy, verification status, charged or not, credits, Wh) and totals (verified share, charged and uncharged credits, energy); it refreshes on `meter` notices from the live stream (`frontend/src/metering.ts`, 2 node tests). No backend change: `GET /workloads/{id}/metrics` already returned the intervals. Checked: a simulated gemm-burn workload metered by real controller cycles returned 6 lines with exactly these fields. Full suite 642 passed / 10 skipped, frontend 53.
+- DECISION (needs teammate review): metering lines read the intervals the existing metrics route already returns, instead of a new `/intervals` route. Alternative: a dedicated paged route. Why: no API change; the metrics route caps at 2000 lines, which covers about 5.5 h of a running job; a long job would need the paged route.
 - 2026-12-12 (branch `sasha/batch-1`): U3 per-person page done. `#/platform/people/<id>` (admins and auditors, the roles `GET /users/{id}` allows; names in the Directory link to it for them) shows the account, MFA and failed sign-ins, projects and SSH keys, a plain-English sign-in timeline (`frontend/src/people.ts`, 2 node tests), sessions and API tokens (prefix only). Frontend only, from the existing route. Checked against the API: an auditor gets the timeline (account created, wrong password, signed in, suspended) and sessions; an operator gets 403; an unknown id 404. Full suite 642 passed / 10 skipped, frontend 51.
 - DECISION (needs teammate review): the per-person view is a separate route like the workload detail page, not the "entity drawer" of the redesign plan (U1 not agreed). Alternative: build the drawer component first. Why: reuses an existing pattern; the content can move into a drawer later unchanged.
 - 2026-12-12 (branch `sasha/batch-1`): U5 first item done. The *Enroll a real GPU* panel now has copy buttons for the token and the agent command and a live status line that follows the new node (waiting for the machine, connected and running burn-in checks with the GPUs found, ready, or stopped reporting) by polling the existing `GET /nodes/{id}` every 3 s until it is ready (`frontend/src/enrollment.ts`, 2 node tests). Checked against the API: requested, then burn-in with the RTX 4050 found, then ready. Full suite 642 passed / 10 skipped, frontend 49.

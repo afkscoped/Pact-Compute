@@ -9,6 +9,7 @@ import { cn } from './lib/cn';
 import { LiveFeed, pollEvery, throttle, type LiveStatus, type SourceLike, type Topic } from './live';
 import { enrollmentStage } from './enrollment';
 import { timeline, type AuthEvent } from './people';
+import { meterRows, meterSummary, type MeterLine } from './metering';
 import { Check, Copy } from 'lucide-react';
 
 // ------------------------------------------------------------------------------------------------ data access
@@ -380,12 +381,12 @@ function SubmitWorkload({ onDone }: { onDone: () => void }) {
 type Verify = { verdict: string; provenance: string; receipts: { count: number; ok: boolean | null; detail?: string }; challenges: { id: string; status: string; size: number; deadline_ms: number; issued_at: number; detail: string }[];
   physics: { status: string; findings?: string[] }; fingerprint: { status: string; label?: string; expected?: string }; intervals: Record<string, number>;
   gpus: { id: string; model: string; reputation: number; passport: string | null }[]; charged_cents: number; disputed_cents: number };
-type Metrics = { live: Record<string, ({ at: number } & GpuMetrics)[]>; intervals: { start: number; status: string; charged: boolean; active_fraction: number }[] };
+type Metrics = { live: Record<string, ({ at: number } & GpuMetrics)[]>; intervals: MeterLine[] };
 
 export function WorkloadDetail({ id }: { id: string }) {
   const { data: w, error, refresh } = useV2<Workload>(`/workloads/${id}`, 4000, ['workload', 'meter']);
   const { data: verify } = useV2<Verify>(`/workloads/${id}/verify`, 10000, ['meter']);
-  const { data: metrics } = useV2<Metrics>(`/workloads/${id}/metrics`, 5000, ['telemetry']);
+  const { data: metrics } = useV2<Metrics>(`/workloads/${id}/metrics`, 5000, ['telemetry', 'meter']);
   const { data: logs } = useV2<{ lines: string[] }>(`/workloads/${id}/logs?lines=300`, 5000, ['workload', 'telemetry']);
   if (error) return <Problem error={error} />;
   if (!w) return <p className="muted">Loading workload…</p>;
@@ -433,6 +434,7 @@ export function WorkloadDetail({ id }: { id: string }) {
           <Line yAxisId="r" dataKey="power" name="Power W" stroke={palette[1]} dot={false} isAnimationActive={false} />
         </LineChart></ResponsiveContainer></div>}
     </Panel>
+    <MeteringLines lines={metrics?.intervals ?? null} />
     <Panel title="Logs"><pre className="max-h-96 overflow-auto rounded-lg bg-panel-2 p-3 font-mono text-[12px] leading-relaxed">{logs?.lines.length ? logs.lines.join('\n') : 'No log lines yet.'}</pre></Panel>
     {w.events?.length ? <Panel title="Workload events"><ul className="stack">{w.events.slice(-30).reverse().map((e, i) => <li key={i}><small className="muted">{date(e.at)}</small> <strong>{e.kind}</strong> {e.message}</li>)}</ul></Panel> : null}
   </Page>;
@@ -550,6 +552,22 @@ export function PeoplePage({ role }: { role: string }) {
     </Panel>
     {admin && <AddPerson onDone={(who, password) => { setSecret({ who, password }); void refresh(); }} />}
   </Page>;
+}
+
+function MeteringLines({ lines }: { lines: MeterLine[] | null }) {
+  const tone = (status: string) => status === 'verified' ? 'green' : status === 'failed' ? 'red' : status === 'suspect' ? 'gold' : 'slate';
+  const sum = lines ? meterSummary(lines) : null;
+  return <Panel title="Metering lines" subtitle="Every 10 seconds of GPU use is measured, verified and priced. Only verified lines are charged (unless the operator allows unverified ones).">
+    {!lines ? <p className="muted">Loading…</p> : !lines.length ? <Empty title="No metering lines yet">They appear every 10 s once the workload runs.</Empty> : <>
+      <p className="mb-2 text-[13px]">{sum!.lines} lines · {sum!.verifiedShare != null ? pct(sum!.verifiedShare) : '—'} verified · charged {num(sum!.chargedCredits, 4)} cr
+        {sum!.unchargedCredits > 0 ? ` · not charged ${num(sum!.unchargedCredits, 4)} cr` : ''} · {num(sum!.wh, 1)} Wh</p>
+      <div className="table-wrap"><table><thead><tr><th>Time</th><th>GPU busy</th><th>Check</th><th className="!text-right">Credits</th><th className="!text-right">Energy</th></tr></thead>
+        <tbody>{meterRows(lines).map(row => <tr key={row.start}>
+          <td className="tabular-nums">{new Date(row.start * 1000).toLocaleTimeString()}</td><td>{pct(row.active_fraction)}</td>
+          <td><Badge tone={tone(row.status)}>{row.status}</Badge>{!row.charged && <small>not charged</small>}</td>
+          <td className="text-right tabular-nums">{num(row.credits, 4)}</td><td className="text-right tabular-nums">{num(row.wh, 2)} Wh</td></tr>)}</tbody></table></div>
+    </>}
+  </Panel>;
 }
 
 export function PersonDetail({ id }: { id: string }) {
