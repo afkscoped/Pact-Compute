@@ -1,2 +1,5 @@
 # Hashed source data must keep exact bytes (manifest SHA-256 checks)
 PACT-Compute-data-preflight/** -text
+
+# Shell scripts run in WSL/Linux/containers: always LF, even in a Windows checkout
+*.sh text eol=lf
