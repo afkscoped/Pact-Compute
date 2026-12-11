@@ -7,6 +7,8 @@ import { date, Empty, Notice, num, pct, Page, Panel, Status } from './shared';
 import { Button, Card } from './ui';
 import { cn } from './lib/cn';
 import { LiveFeed, pollEvery, throttle, type LiveStatus, type SourceLike, type Topic } from './live';
+import { enrollmentStage } from './enrollment';
+import { Check, Copy } from 'lucide-react';
 
 // ------------------------------------------------------------------------------------------------ data access
 
@@ -245,11 +247,31 @@ function NodeCard({ node, ops, onChange }: { node: NodeRow; ops: boolean; onChan
   </Card>;
 }
 
+function CopyButton({ text, label }: { text: string; label: string }) {
+  const [copied, setCopied] = useState(false);
+  async function copy() {
+    try { await navigator.clipboard.writeText(text); setCopied(true); window.setTimeout(() => setCopied(false), 2000); } catch { setCopied(false); }
+  }
+  return <button className="button secondary mt-1 inline-flex" type="button" onClick={() => void copy()}>{copied ? <Check size={15} /> : <Copy size={15} />}{copied ? 'Copied' : label}</button>;
+}
+
+// "Waiting for your machine": follows the new node from token issued to ready (see enrollment.ts).
+function EnrollmentWait({ nodeId }: { nodeId: string }) {
+  const [done, setDone] = useState(false);
+  const { data, error } = useV2<NodeRow>(`/nodes/${nodeId}`, done ? 0 : 3000);
+  const stage = enrollmentStage(data);
+  useEffect(() => { if (stage.done) setDone(true); }, [stage.done]);
+  if (error) return <Problem error={error} />;
+  const tone = stage.key === 'ready' ? 'bg-success' : stage.key === 'attention' ? 'bg-warning' : 'bg-primary animate-pulse';
+  return <p className="mt-2 flex items-start gap-2 text-[13px]" role="status" aria-live="polite">
+    <span aria-hidden="true" className={cn('mt-1.5 h-2 w-2 shrink-0 rounded-full', tone)} /><span><strong>{nodeId}:</strong> {stage.text}</span></p>;
+}
+
 function AddCapacity({ onDone }: { onDone: () => void }) {
   const { data: cat } = useV2<{ gpus: { id: string; name: string; vram_gb: number }[] }>('/catalog');
   const [sim, setSim] = useState({ node_id: '', pool: 'twin', gpu: 'a100-80-pcie', count: 8, sharing: 'fraction' });
   const [enroll, setEnroll] = useState({ node_id: '', name: '', pool: 'campus', owner: '' });
-  const [token, setToken] = useState<{ enrollment_token: string; command: string } | null>(null);
+  const [token, setToken] = useState<{ node_id: string; enrollment_token: string; command: string } | null>(null);
   async function simulate(event: FormEvent) {
     event.preventDefault();
     await act(`Simulated node ${sim.node_id} added`, () => send('POST', '/nodes/simulated', sim), onDone);
@@ -267,7 +289,9 @@ function AddCapacity({ onDone }: { onDone: () => void }) {
         <Field label="Owner username" hint="The owner can reclaim their GPU at any time and earns credits for the work it runs."><input value={enroll.owner} onChange={e => setEnroll({ ...enroll, owner: e.target.value })} /></Field>
         <div className="button-row"><Button variant="primary" type="submit">Create enrollment token</Button></div>
       </form>
-      {token && <Notice type="success">Single-use token (shown once): <code className="break-all">{token.enrollment_token}</code><br />On the GPU machine run: <code className="break-all">{token.command.replace('<server-url>', location.origin)}</code></Notice>}
+      {token && <Notice type="success">Single-use token (shown once): <code className="break-all">{token.enrollment_token}</code> <CopyButton text={token.enrollment_token} label="Copy token" /><br />
+        On the GPU machine run: <code className="break-all">{token.command.replace('<server-url>', location.origin)}</code> <CopyButton text={token.command.replace('<server-url>', location.origin)} label="Copy command" /></Notice>}
+      {token && <EnrollmentWait nodeId={token.node_id} />}
     </Panel>
     <Panel title="Add simulated capacity" subtitle="KWOK-style nodes with modelled telemetry. Work placed here is labelled simulated everywhere and is never presented as real.">
       <form className="stack" onSubmit={simulate}>

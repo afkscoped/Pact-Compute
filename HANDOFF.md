@@ -21,6 +21,7 @@ Everything below is on `sasha/batch-1`, which is not merged yet. A single pull r
 * Review fixes: test webhook leak `6e97bd5`, live feed after sign-out `c713f54`, HANDOFF docs `c362ef2`
 * S3 carbon-aware twin policy: `fc3538b`
 * H6 Prometheus scrape job and Grafana dashboard: `fbb40e4` (not yet run against a live Prometheus or Grafana)
+* U5 first item, connect-a-GPU status and copy buttons: see the commit after `15b225e` (`git log --grep U5`)
 * Metrics escaping, HELP and TYPE: `f17abcd`; carbon notes when fetching is off: `733fd30`; migration check and Before deploying: `2971787`
 * CLAUDE.md working rules: `db33ae3`
 
@@ -45,7 +46,7 @@ Everything below is on `sasha/batch-1`, which is not merged yet. A single pull r
 * The v1/v2 workspace-switch mismatch is still open (Known pitfalls, section 5).
 * H6 has not been run against a live Prometheus or Grafana.
 
-**Latest tests:** backend 642 passed / 10 skipped (isolated SQLite, outbound network blocked: 0 attempts), frontend build clean and 47 node tests.
+**Latest tests:** backend 642 passed / 10 skipped (isolated SQLite, outbound network blocked: 0 attempts), frontend build clean and 49 node tests.
 
 ## PACT-Compute 2.0 GPU platform: teammate handoff, 11 December 2026
 
@@ -333,7 +334,7 @@ Legend:
   - [ ] Pick nodes → pool → slicing layout (MIG/fractions) → quotas.
   - [ ] Preview the YAML from `/api/v2/k8s/manifests`, then apply.
 - [ ] **U5 (P2, T)** *My machines*.
-  - [ ] Connect-a-GPU flow with a copyable agent command and a live "waiting for your machine" status.
+  - [x] Connect-a-GPU flow with a copyable agent command and a live "waiting for your machine" status. (12 Dec 2026, `sasha/batch-1`, inside the existing *Enroll a real GPU* panel)
   - [ ] Per-GPU live cards, earnings, reputation, downtime.
 - [ ] **U6 (P2, T)** Tests and help.
   - [ ] One Playwright flow per role.
@@ -377,6 +378,8 @@ Legend:
 * `/api/v2/stream` limits each person to 3 open streams **per API process**; with several API replicas the limit is per replica.
 
 ### 6. Progress log
+- 2026-12-12 (branch `sasha/batch-1`): U5 first item done. The *Enroll a real GPU* panel now has copy buttons for the token and the agent command and a live status line that follows the new node (waiting for the machine, connected and running burn-in checks with the GPUs found, ready, or stopped reporting) by polling the existing `GET /nodes/{id}` every 3 s until it is ready (`frontend/src/enrollment.ts`, 2 node tests). Checked against the API: requested, then burn-in with the RTX 4050 found, then ready. Full suite 642 passed / 10 skipped, frontend 49.
+- DECISION (needs teammate review): U5 "connect a GPU" built inside the existing Fleet page panel with existing components and polling, instead of a new *My machines* workspace (U1 redesign not agreed). Alternative: wait for U1. Why: small, additive, and easy to move into the workspace later.
 - 2026-12-12 (branch `sasha/batch-1`): "Before deploying" sections at the top of this file and the README (migration 0009; the Neon database is at 0008). New `pact/schema.py`: `/api/health` reports `migrations` (current, behind, ahead, unknown, or not_applicable on SQLite) and startup logs a warning when a migrated database is not current; it never stops the API. Checked on PostgreSQL 16 (scratch pgserver): no version unknown, 0008 behind, head current. Tests `tests/test_schema_check.py` (5). Full suite 642 passed / 10 skipped, frontend 47.
 - 2026-12-12 (branch `sasha/batch-1`): carbon notes now say "Live fetching is switched off (PACT_LIVE_CARBON=0)" when it is, instead of claiming the source could not be reached (`tests/test_live_carbon.py`). Full suite 637 passed / 10 skipped, frontend 47.
 - 2026-12-12 (branch `sasha/batch-1`): `/api/v2/metrics` now escapes backslashes, quotes and newlines in label values and writes one `# HELP` and `# TYPE` line per metric family (energy is a counter, the rest gauges), with each family's samples together. Metric names are unchanged, so the H6 dashboard and scrape job still match (`tests/test_monitoring_assets.py`). Full suite 636 passed / 10 skipped, frontend 47.
