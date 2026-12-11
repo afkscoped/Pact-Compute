@@ -8,6 +8,45 @@
 2. From `pact-compute/`, with `PACT_DATABASE_URL` pointing at it: `alembic upgrade head`.
 3. Check: `GET /api/health` reports `"migrations"`. `current` means ready. `behind` means run step 2. `ahead` means the database is newer than this code, so deploy the newer code. `unknown` means it was never migrated or the version cannot be read. The API also logs a warning at startup when the database is not current. SQLite reports `not_applicable`, because it creates its tables at startup.
 
+## Handoff status (branch `sasha/batch-1`, updated 12 Dec 2026)
+
+Everything below is on `sasha/batch-1`, which is not merged yet. A single pull request to `main` is planned.
+
+**Done (commit):**
+* Console sign-in enforces the lock, suspension and MFA (login-bypass fix): `1573385`
+* R4 sybil detection: `22d7a37`
+* C3 budget forecast and 50/80/100 % alerts with a Discord-ready webhook: `fa3b776`
+* C2 live NESO carbon: `9f7481f`
+* C1 live event stream (`/api/v2/stream`): `738c6c2`
+* Review fixes: test webhook leak `6e97bd5`, live feed after sign-out `c713f54`, HANDOFF docs `c362ef2`
+* S3 carbon-aware twin policy: `fc3538b`
+* H6 Prometheus scrape job and Grafana dashboard: `fbb40e4` (not yet run against a live Prometheus or Grafana)
+* Metrics escaping, HELP and TYPE: `f17abcd`; carbon notes when fetching is off: `733fd30`; migration check and Before deploying: `2971787`
+* CLAUDE.md working rules: `db33ae3`
+
+**Blocked (reason, and what unblocks it):**
+* H1 fresh PostgreSQL: needs a new Neon project or branch. The repo owner shares its URL privately.
+* H2 hosting: needs a host and a Tailscale tailnet. The repo owner decides the host and creates the tailnet.
+* H3 compose, H7 Helm, S1, S2: need Docker or a cluster. Install Docker Desktop and use `deploy/k8s/dev-cluster.ps1`.
+* H5 OIDC: needs an OAuth app. The repo owner creates a Google or GitHub OAuth app.
+* R1, R2, G1, G2 PCIe check, G3: need a real NVIDIA GPU. A teammate with one runs the agent.
+* R3 spot re-execution: needs a new agent-protocol command. The team agrees the protocol change.
+* U1 to U6: need the visual redesign agreed with the repo owner first.
+* W1: needs large downloads (Stable Diffusion weights, dataset).
+* R5, G4, H4: not part of Sasha's share. Left for the teammate.
+
+**Open risks:**
+* Migration 0009 must be applied before deploying (see Before deploying). `/api/health` `migrations` reports it.
+* `/api/v2/stream` limits each person to 3 streams per API process, not across replicas.
+* Grants, settings and health-check state changes publish no live notices yet, so those pages still poll.
+* The `events` table grows faster: one row per 10 s metering line per running workload, plus workload events and alerts.
+* R4 does not cover the Kubernetes backend (KAI schedules those pools).
+* The usage report's carbon total still uses the fixed `energy.grid_g_per_kwh`, not the live series.
+* The v1/v2 workspace-switch mismatch is still open (Known pitfalls, section 5).
+* H6 has not been run against a live Prometheus or Grafana.
+
+**Latest tests:** backend 642 passed / 10 skipped (isolated SQLite, outbound network blocked: 0 attempts), frontend build clean and 47 node tests.
+
 ## PACT-Compute 2.0 GPU platform: teammate handoff, 11 December 2026
 
 > **New here? Read this whole section first.** It tells you:
