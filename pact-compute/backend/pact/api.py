@@ -13,7 +13,7 @@ from pydantic import BaseModel, Field, StringConstraints
 from sqlalchemy import desc, select
 from sqlalchemy.exc import IntegrityError
 
-from . import credits, datasets, live, market, outbox, pagination, ratelimit, storage
+from . import credits, datasets, live, market, outbox, pagination, ratelimit, schema, storage
 from .resilience import retry_db
 from .access import User, entity, require
 from .audit import compliance
@@ -39,6 +39,8 @@ from .platform.api import install as install_platform
 async def startup(_app):
     if sqlite:
         Base.metadata.create_all(engine)
+    with engine.connect() as connection:
+        schema.warn_if_mismatched(connection, sqlite)  # a migrated database behind this code: say so loudly, keep running
     bootstrap()
     platform_controller.start()
     yield
@@ -134,7 +136,9 @@ def user_view(db, member):
 def health():
     with session() as db:
         db.execute(select(Organization.id).limit(1))
-    return {'status': 'ok', 'database': 'sqlite' if sqlite else 'postgresql'}
+    with engine.connect() as connection:
+        migrations = schema.status(connection, sqlite)
+    return {'status': 'ok', 'database': 'sqlite' if sqlite else 'postgresql', 'migrations': migrations}
 
 
 def limit_auth_attempts(request, bucket, limit, detail):

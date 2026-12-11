@@ -1,5 +1,13 @@
 # HANDOFF.md (live status — keep current)
 
+## ⚠️ Before deploying (read first)
+
+**This batch needs migration 0009. The Neon database is at 0008 and needs `alembic upgrade head` before deploying, or console sign-in fails.** Console sign-in and every `/api/v1` request now read the v2 tables `p_user_profiles` and `p_session_meta` (migration 0009).
+
+1. Back up the database first (`BACKUP_RESTORE.md`). It is the team's database: upgrade only, never downgrade, drop or reset.
+2. From `pact-compute/`, with `PACT_DATABASE_URL` pointing at it: `alembic upgrade head`.
+3. Check: `GET /api/health` reports `"migrations"`. `current` means ready. `behind` means run step 2. `ahead` means the database is newer than this code, so deploy the newer code. `unknown` means it was never migrated or the version cannot be read. The API also logs a warning at startup when the database is not current. SQLite reports `not_applicable`, because it creates its tables at startup.
+
 ## PACT-Compute 2.0 GPU platform: teammate handoff, 11 December 2026
 
 > **New here? Read this whole section first.** It tells you:
@@ -330,6 +338,7 @@ Legend:
 * `/api/v2/stream` limits each person to 3 open streams **per API process**; with several API replicas the limit is per replica.
 
 ### 6. Progress log
+- 2026-12-12 (branch `sasha/batch-1`): "Before deploying" sections at the top of this file and the README (migration 0009; the Neon database is at 0008). New `pact/schema.py`: `/api/health` reports `migrations` (current, behind, ahead, unknown, or not_applicable on SQLite) and startup logs a warning when a migrated database is not current; it never stops the API. Checked on PostgreSQL 16 (scratch pgserver): no version unknown, 0008 behind, head current. Tests `tests/test_schema_check.py` (5). Full suite 642 passed / 10 skipped, frontend 47.
 - 2026-12-12 (branch `sasha/batch-1`): carbon notes now say "Live fetching is switched off (PACT_LIVE_CARBON=0)" when it is, instead of claiming the source could not be reached (`tests/test_live_carbon.py`). Full suite 637 passed / 10 skipped, frontend 47.
 - 2026-12-12 (branch `sasha/batch-1`): `/api/v2/metrics` now escapes backslashes, quotes and newlines in label values and writes one `# HELP` and `# TYPE` line per metric family (energy is a counter, the rest gauges), with each family's samples together. Metric names are unchanged, so the H6 dashboard and scrape job still match (`tests/test_monitoring_assets.py`). Full suite 636 passed / 10 skipped, frontend 47.
 - 2026-12-12 (branch `sasha/batch-1`): H6 done as configuration. Design calls: a dedicated auditor account with a `read`-only API token scrapes `/api/v2/metrics` (auditor is the least role the route allows); the token lives in a `credentials_file`, never in the YAML; the dashboard uses a datasource variable (no guessed Grafana UIDs) and Node/Provenance filters so simulated GPUs are never mixed up with measured ones. `deploy/monitoring/` holds `prometheus.yml`, `grafana-pact-gpus.json` (10 panels) and a README. Verified: `tests/test_monitoring_assets.py` (5): every queried metric is one the API emits, the scrape path is the real route (a wrong path fails the test), no token in the file, a read-only auditor token scrapes valid Prometheus sample lines, a consumer token gets 403; full suite 635 passed / 10 skipped, frontend build + 47 tests. Left: a live Prometheus + Grafana run (Docker, `dev-cluster.ps1 -Monitoring`); `/api/v2/metrics` has no `# HELP`/`# TYPE` lines and does not escape quotes in label values (real GPU names contain none).
