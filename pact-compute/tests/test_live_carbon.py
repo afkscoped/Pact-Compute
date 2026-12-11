@@ -86,3 +86,15 @@ def test_twin_accepts_live_carbon_and_records_its_source(monkeypatch):
     assert result['carbon_source'] == 'live'
     recorded = engine.run(twin.make_config({'hours': 2, 'nodes': 4, 'trace': 'synthetic'}))
     assert recorded['carbon_source'] == 'recorded'
+
+
+def test_notes_say_when_live_fetching_is_switched_off(monkeypatch):
+    monkeypatch.setenv('PACT_LIVE_CARBON', '0')
+    monkeypatch.setattr(carbon, 'refresh_gb', lambda: pytest.fail('network called'))
+    now = time.time()
+    carbon.LIVE_CARBON.write_text(json.dumps(snapshot(now - 7200)))
+    feed = carbon.gb_feed(now)
+    assert feed['source'] == 'cached' and 'switched off' in feed['note'] and 'could not be reached' not in feed['note']
+    carbon.LIVE_CARBON.unlink()
+    feed = carbon.gb_feed(now)
+    assert feed['source'] == 'recorded' and 'switched off' in feed['note'] and 'unavailable' not in feed['note']

@@ -127,15 +127,19 @@ def gb_feed(now=None):
             snap = _cached()
         finally:
             _lock.release()
+    off = not live_enabled()
     if fresh:
         source, intervals, note = 'live', snap['intervals'], 'NESO national forecast for Great Britain.'
     elif _covers(snap, now):
         age = (now - snap.get('retrieved_at', now)) / 3600
         source, intervals = 'cached', snap['intervals']
-        note = f'NESO forecast fetched {age:.1f} h ago; the live source could not be reached since.'
+        note = (f'Live fetching is switched off (PACT_LIVE_CARBON=0); showing the NESO forecast fetched {age:.1f} h ago.' if off else
+                f'NESO forecast fetched {age:.1f} h ago; the live source could not be reached since.')
     else:
         source, intervals = 'recorded', _recorded(now)
-        note = 'Recorded NESO data from October 2025 by time of day, not today\'s grid: the live source is unavailable.'
+        note = ('Live fetching is switched off (PACT_LIVE_CARBON=0); showing recorded NESO data from October 2025 by time of day, '
+                'not today\'s grid.' if off else
+                'Recorded NESO data from October 2025 by time of day, not today\'s grid: the live source is unavailable.')
     upcoming = sorted((i for i in intervals if i['end'] > now), key=lambda i: i['start'])[:48]
     current = next((i['intensity'] for i in upcoming if i['start'] <= now < i['end']), None)
     cleanest = min(upcoming, key=lambda i: i['intensity'], default=None)
