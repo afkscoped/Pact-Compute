@@ -12,6 +12,8 @@ challenge_gaming   behaviour automaton (AALpy RPNI, the same learner as the mark
                    against allocation and challenge inputs; a node whose learned machine is busy only on challenge
                    inputs is answering spot checks while selling idle time. Nodes that also forge telemetry are the
                    physics/fingerprint layers' job; this catches the simpler strategy from honest NVML readings.
+sybil              one physical GPU (NVIDIA UUID) registered by several nodes or accounts, to sell it twice. Later claims
+                   are already kept out of scheduling and grant capacity (inventory.gpu_claims); this reports them.
 
 Findings are evidence for a human, not automatic sanctions: each carries the numbers it rests on.
 """
@@ -20,6 +22,7 @@ from collections import defaultdict
 
 from sqlalchemy import select
 
+from . import inventory
 from .models import AuditEntry, Challenge, Grant, MeterInterval, Node, ProjectMember, TelemetrySample, Workload
 
 WINDOW_S = 10.0
@@ -252,7 +255,27 @@ def challenge_gaming(db, org_id, since, min_challenges=3):
     return out
 
 
-DETECTORS = {'hoarding': hoarding, 'self_dealing': self_dealing, 'rings': rings, 'duties': duties, 'challenge_gaming': challenge_gaming}
+def sybil(db, org_id, since):
+    """Current state, not a time window: a duplicate claim matters for as long as both nodes are enrolled. A claim in
+    another organisation is counted but never named, so the report leaks nothing about other tenants."""
+    out = []
+    for gpu_id, claim in sorted(inventory.gpu_claims(db).items()):
+        if claim['org_id'] != org_id:
+            continue
+        evidence = dict(gpu_id=gpu_id, node_id=claim['node_id'], uuid=claim['uuid'], blocked=claim['blocked'],
+                        same_org_nodes=claim['same_org_nodes'], other_org_claims=claim['other_org_claims'])
+        if claim['blocked']:
+            out.append(finding('sybil', 'critical', f'node {claim["node_id"]}',
+                               'This GPU was registered earlier by another node, so this node is blocked from scheduling and grants: '
+                               'one physical GPU cannot be offered twice.', **evidence))
+        else:
+            out.append(finding('sybil', 'warning', f'node {claim["node_id"]}',
+                               'Another node later registered this same GPU; that copy is blocked. Find out who enrolled it.', **evidence))
+    return out
+
+
+DETECTORS = {'hoarding': hoarding, 'self_dealing': self_dealing, 'rings': rings, 'duties': duties, 'challenge_gaming': challenge_gaming,
+             'sybil': sybil}
 
 
 def scan(db, org_id, days=7.0, now=None, only=None):

@@ -47,7 +47,8 @@ def set_json(row, column, key, value):
 
 def pool_capacity_units(db, org_id, pool):
     nodes = list(db.scalars(select(Node).where(Node.org_id == org_id, Node.pool == pool, Node.lifecycle.in_(('ready', 'draining', 'burn-in')))))
-    return float(sum(1 for n in nodes for _ in db.scalars(select(Gpu.id).where(Gpu.node_id == n.id))))
+    blocked = inventory.blocked_gpus(db)  # a GPU claimed twice (sybil) counts once, for its first claim
+    return float(sum(1 for n in nodes for gid in db.scalars(select(Gpu.id).where(Gpu.node_id == n.id)) if gid not in blocked))
 
 
 def overlapping_grants(db, org_id, pool, starts, ends, exclude=None):
@@ -401,11 +402,12 @@ def build_state(db, org_id, now):
     nodes = {n.id: n for n in db.scalars(select(Node).where(Node.org_id == org_id))}
     gpu_rows = list(db.scalars(select(Gpu).where(Gpu.node_id.in_(list(nodes))))) if nodes else []
     gstates = []
+    blocked = inventory.blocked_gpus(db) if gpu_rows else set()
     for g in gpu_rows:
         node = nodes[g.node_id]
         latest = inventory.HUB.latest(g.id)
         metrics = latest[1] if latest else (g.last_metrics or {})
-        gstates.append(GpuState(g.id, g.node_id, node.pool, g.catalog_id, g.sharing, g.vram_mib, inventory.schedulable(node, g, now),
+        gstates.append(GpuState(g.id, g.node_id, node.pool, g.catalog_id, g.sharing, g.vram_mib, inventory.schedulable(node, g, now) and g.id not in blocked,
                                 labels={'site': node.site, 'temp_c': metrics.get('temp_c'), 'reputation': verification.reputation(g.rep_alpha, g.rep_beta),
                                         'provenance': node.provenance, 'mig_allowed': list(g.mig_layout or [])}))
     running, pending = [], []

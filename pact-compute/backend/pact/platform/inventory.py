@@ -266,6 +266,44 @@ def schedulable(node, gpu, now=None):
     return node_state(node, now) == 'ready' and gpu.health != 'failed'
 
 
+def gpu_claims(db):
+    """Sybil check: physical GPUs (NVIDIA UUID) claimed by more than one node, in any organisation.
+
+    Returns {gpu_id: claim} for every GPU row whose UUID is also reported elsewhere. The earliest-enrolled claim keeps
+    working; every later claim is `blocked` from scheduling and from grant capacity until an operator retires the
+    duplicate node. First-come rather than block-all, so nobody can take an honest machine offline by copying its UUID.
+    Retired nodes no longer claim their GPUs; simulated GPUs carry no UUID."""
+    rows = db.execute(select(Gpu.id, Gpu.uuid, Node.id, Node.org_id, Node.created_at).join(Node, Gpu.node_id == Node.id)
+                      .where(Gpu.uuid.is_not(None), Gpu.uuid != '', Node.lifecycle != 'retired')).all()
+    by_uuid = {}
+    for gpu_id, uuid, node_id, org_id, created_at in rows:
+        by_uuid.setdefault(uuid, []).append((created_at or 0.0, gpu_id, node_id, org_id))
+    claims = {}
+    for uuid, group in by_uuid.items():
+        if len(group) < 2:
+            continue
+        group.sort()
+        first = group[0]
+        for created_at, gpu_id, node_id, org_id in group:
+            claims[gpu_id] = {'uuid': uuid, 'node_id': node_id, 'org_id': org_id, 'blocked': gpu_id != first[1],
+                              'first_in_org': first[3] == org_id,
+                              'same_org_nodes': sorted(n for _, g, n, o in group if o == org_id and g != gpu_id),
+                              'other_org_claims': sum(1 for *_, o in group if o != org_id)}
+    return claims
+
+
+def blocked_gpus(db):
+    return {gpu_id for gpu_id, claim in gpu_claims(db).items() if claim['blocked']}
+
+
+def sybil_reason(claim):
+    if not claim or not claim['blocked']:
+        return None
+    where = 'another node in this organisation' if claim['first_in_org'] else 'a node in another organisation'
+    return (f'Blocked: GPU {claim["uuid"]} was registered earlier by {where}. One physical GPU can only be offered once; '
+            'retire the duplicate node, or ask an administrator to retire the other one if this is the real machine.')
+
+
 # ---------------------------------------------------------------- telemetry ingestion
 
 def ingest(db, node, samples, now=None):
@@ -310,7 +348,7 @@ def workload_samples(db, workload_id, since=0.0, until=None):
 
 # ---------------------------------------------------------------- views
 
-def gpu_view(gpu, live=True):
+def gpu_view(gpu, live=True, claims=None):
     latest = HUB.latest(gpu.id) if live else None
     metrics = latest[1] if latest else (gpu.last_metrics or {})
     return {'id': gpu.id, 'index': gpu.index, 'model': gpu.model, 'catalog_id': gpu.catalog_id, 'uuid': gpu.uuid,
@@ -318,20 +356,24 @@ def gpu_view(gpu, live=True):
             'mig_layout': gpu.mig_layout, 'health': gpu.health, 'perf_factor': gpu.perf_factor,
             'perf_source': 'measured' if gpu.passport.get('measured') else 'estimated',
             'reputation': round(gpu.rep_alpha / (gpu.rep_alpha + gpu.rep_beta), 3), 'passport': gpu.passport,
-            'metrics': metrics, 'metrics_at': latest[0] if latest else gpu.last_metrics.get('at')}
+            'metrics': metrics, 'metrics_at': latest[0] if latest else gpu.last_metrics.get('at'),
+            'sybil': sybil_reason((claims or {}).get(gpu.id))}
 
 
-def node_view(db, node, now=None, with_gpus=True):
+def node_view(db, node, now=None, with_gpus=True, claims=None):
+    if with_gpus and claims is None:
+        claims = gpu_claims(db)
     gpus = list(db.scalars(select(Gpu).where(Gpu.node_id == node.id).order_by(Gpu.index))) if with_gpus else []
     return {'id': node.id, 'name': node.name, 'kind': node.kind, 'provenance': node.provenance, 'lifecycle': node.lifecycle,
             'state': node_state(node, now), 'pool': node.pool, 'site': node.site, 'os': node.os, 'driver_version': node.driver_version,
             'cuda_version': node.cuda_version, 'cpu_cores': node.cpu_cores, 'ram_gb': node.ram_gb, 'labels': node.labels,
             'owner_member_id': node.owner_member_id, 'owner_limits': node.owner_limits, 'last_seen': node.last_seen,
             'rtt_ms': node.rtt_ms, 'clock_offset_s': node.clock_offset_s, 'agent_version': node.agent_version,
-            'reclaimed': node.reclaimed, 'gpus': [gpu_view(g) for g in gpus]}
+            'reclaimed': node.reclaimed, 'gpus': [gpu_view(g, claims=claims) for g in gpus]}
 
 
 def fleet(db, org_id, now=None):
     now = now or time.time()
     nodes = list(db.scalars(select(Node).where(Node.org_id == org_id).order_by(Node.pool, Node.id)))
-    return [node_view(db, n, now) for n in nodes]
+    claims = gpu_claims(db)
+    return [node_view(db, n, now, claims=claims) for n in nodes]
