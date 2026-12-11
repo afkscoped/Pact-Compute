@@ -8,6 +8,7 @@ import { Button, Card } from './ui';
 import { cn } from './lib/cn';
 import { LiveFeed, pollEvery, throttle, type LiveStatus, type SourceLike, type Topic } from './live';
 import { enrollmentStage } from './enrollment';
+import { timeline, type AuthEvent } from './people';
 import { Check, Copy } from 'lucide-react';
 
 // ------------------------------------------------------------------------------------------------ data access
@@ -123,6 +124,12 @@ type Grant = { id: string; project: string; project_id: string; member: string |
   starts_at: number; ends_at: number; preemptible: boolean; status: string; reason: string; seconds_left: number | null; extensions: number };
 type Person = { id: string; username: string; role: string; full_name: string; email: string | null; status: string; mfa: boolean; last_login_at: number | null;
   last_login_ip: string | null; failed_logins: number; created_at: number };
+type PersonDetailData = Person & { organization: string; sign_in_methods: string[]; password_changed_at: number | null; created_by: string | null;
+  locked_until: number | null; failed_logins_24h: number; mfa_detail: { enabled: boolean; enrolled_at: number | null; recovery_codes_left: number };
+  sessions: { id: string; created_at: number; last_seen: number; ip: string | null; user_agent: string | null; mfa: boolean; active: boolean }[];
+  tokens: { id: string; name: string; prefix: string; scopes: string[]; created_at: number; expires_at: number | null; last_used_at: number | null; last_used_ip: string | null; revoked: boolean }[];
+  ssh_keys: { id: string; name: string; fingerprint: string; created_at: number }[]; projects: { id: string; slug: string; name: string; role: string | null }[];
+  auth_events: AuthEvent[] };
 type UsageRow = { name: string; allocated_gpu_hours: number; used_gpu_hours: number; idle_gpu_hours: number; verified_gpu_hours: number; energy_kwh: number;
   carbon_kg: number; carbon_basis: string; metered_credits: number; charged_credits: number };
 type Budget = { id: string; scope_type: string; scope_id: string; period: string; limit_cents: number; spent_cents: number; burn_cents_hour: number; hard_action: string;
@@ -509,6 +516,7 @@ export function PeoplePage({ role }: { role: string }) {
   const [q, setQ] = useState('');
   const { data, error, refresh } = useV2<Person[]>(`/users${q ? '?q=' + encodeURIComponent(q) : ''}`, 0);
   const admin = role === 'admin';
+  const canOpen = admin || role === 'auditor';  // GET /users/{id} is for administrators and auditors
   const { data: me } = useV2<Me>('/me');
   const [secret, setSecret] = useState<{ who: string; password: string } | null>(null);
   async function reset(p: Person) {
@@ -522,7 +530,8 @@ export function PeoplePage({ role }: { role: string }) {
     <Panel title="Directory" action={<input aria-label="Search people" placeholder="Search usernames" value={q} onChange={e => setQ(e.target.value)} />}>
       {!data ? <p className="muted">Loading…</p> : <div className="table-wrap"><table><thead><tr><th>Person</th><th>Role</th><th>Status</th><th>MFA</th><th>Last sign-in</th><th>Failed</th>{admin && <th>Actions</th>}</tr></thead>
         <tbody>{data.map(p => <tr key={p.id}>
-          <td><strong className="text-[13px]">{p.full_name || p.username}</strong><small>{p.username}{p.email ? ' · ' + p.email : ''}</small></td>
+          <td>{canOpen ? <a className="text-[13px] font-semibold" href={'#/platform/people/' + p.id}>{p.full_name || p.username}</a>
+            : <strong className="text-[13px]">{p.full_name || p.username}</strong>}<small>{p.username}{p.email ? ' · ' + p.email : ''}</small></td>
           <td>{admin && p.username !== me?.username ? <select className="min-w-[8.5rem]" aria-label={`Role of ${p.username}`} value={p.role} onChange={e => void act(`${p.username} is now ${e.target.value}`, () => send('POST', `/users/${p.id}/role`, { role: e.target.value }), refresh)}>
             {['admin', 'operator', 'auditor', 'researcher', 'producer', 'consumer', 'reviewer', 'submitter'].map(r => <option key={r}>{r}</option>)}</select> : p.role}</td>
           <td><Status value={p.status} /></td>
@@ -540,6 +549,52 @@ export function PeoplePage({ role }: { role: string }) {
         </tr>)}</tbody></table></div>}
     </Panel>
     {admin && <AddPerson onDone={(who, password) => { setSecret({ who, password }); void refresh(); }} />}
+  </Page>;
+}
+
+export function PersonDetail({ id }: { id: string }) {
+  const { data: p, error } = useV2<PersonDetailData>(`/users/${id}`, 30000);
+  if (error) return <Page title="Person" help="Person detail"><Problem error={error} /><p><a href="#/platform/people">Back to People and access</a></p></Page>;
+  if (!p) return <p className="muted">Loading…</p>;
+  const toneClass = { ok: 'bg-success', warn: 'bg-warning', bad: 'bg-danger', info: 'bg-muted' } as const;
+  return <Page title={p.full_name || p.username} help="Person detail" subtitle={`${p.username} · ${p.role} · ${p.organization}`}
+    action={<a className="button secondary" href="#/platform/people">All people</a>}>
+    <div className="content-grid">
+      <Panel title="Account">
+        <dl className="form-facts">
+          <div><dt>Status</dt><dd><Status value={p.status} />{p.locked_until && p.locked_until > Date.now() / 1000 ? ` · locked until ${date(p.locked_until)}` : ''}</dd></div>
+          <div><dt>Email</dt><dd>{p.email ?? '—'}</dd></div>
+          <div><dt>Sign-in methods</dt><dd>{p.sign_in_methods.join(', ')}</dd></div>
+          <div><dt>MFA</dt><dd>{p.mfa_detail.enabled ? `enrolled ${date(p.mfa_detail.enrolled_at)} · ${p.mfa_detail.recovery_codes_left} recovery codes left` : 'not enrolled'}</dd></div>
+          <div><dt>Last sign-in</dt><dd>{ago(p.last_login_at)}{p.last_login_ip ? ` from ${p.last_login_ip}` : ''}</dd></div>
+          <div><dt>Failed sign-ins</dt><dd>{p.failed_logins} in a row · {p.failed_logins_24h} in the last 24 h</dd></div>
+          <div><dt>Password changed</dt><dd>{p.password_changed_at ? date(p.password_changed_at) : 'never (still the first password)'}</dd></div>
+          <div><dt>Created</dt><dd>{date(p.created_at)}{p.created_by ? ` by ${p.created_by}` : ''}</dd></div>
+        </dl>
+      </Panel>
+      <Panel title="Projects and keys">
+        {p.projects.length ? <ul className="stack">{p.projects.map(pr => <li key={pr.id}><strong className="text-[13px]">{pr.name}</strong> <span className="muted">{pr.slug}{pr.role ? ' · ' + pr.role : ''}</span></li>)}</ul>
+          : <p className="muted">Not in any project.</p>}
+        <p className="mt-3 text-[13px]">{p.ssh_keys.length ? `SSH keys: ${p.ssh_keys.map(k => `${k.name} (${k.fingerprint})`).join(', ')}` : 'No SSH keys.'}</p>
+      </Panel>
+    </div>
+    <Panel title="Sign-in timeline" subtitle="The last 50 sign-in and account events, newest first.">
+      {!p.auth_events.length ? <Empty title="No sign-in events yet" /> : <ol className="stack">{timeline(p.auth_events).map((row, i) => <li key={i} className="flex items-start gap-2 text-[13px]">
+        <span aria-hidden="true" className={cn('mt-1.5 h-2 w-2 shrink-0 rounded-full', toneClass[row.tone])} />
+        <span><span className="tabular-nums text-muted">{date(row.at)}</span> {row.text}{row.where ? <small>{row.where}</small> : null}</span></li>)}</ol>}
+    </Panel>
+    <div className="content-grid">
+      <Panel title="Sessions">
+        {!p.sessions.length ? <Empty title="No sessions" /> : <div className="table-wrap"><table><thead><tr><th>Started</th><th>Last seen</th><th>From</th><th>MFA</th><th>State</th></tr></thead>
+          <tbody>{p.sessions.map(se => <tr key={se.id}><td>{date(se.created_at)}</td><td>{ago(se.last_seen)}</td><td>{se.ip ?? '—'}<small>{se.user_agent ?? ''}</small></td>
+            <td>{se.mfa ? 'yes' : 'no'}</td><td>{se.active ? <Badge tone="green">active</Badge> : <Badge>ended</Badge>}</td></tr>)}</tbody></table></div>}
+      </Panel>
+      <Panel title="API tokens">
+        {!p.tokens.length ? <Empty title="No API tokens" /> : <div className="table-wrap"><table><thead><tr><th>Name</th><th>Scopes</th><th>Last used</th><th>Expires</th><th>State</th></tr></thead>
+          <tbody>{p.tokens.map(t => <tr key={t.id}><td>{t.name}<small>pact_{t.prefix}…</small></td><td>{t.scopes.join(', ')}</td><td>{ago(t.last_used_at)}{t.last_used_ip ? <small>{t.last_used_ip}</small> : null}</td>
+            <td>{t.expires_at ? date(t.expires_at) : 'never'}</td><td>{t.revoked ? <Badge>revoked</Badge> : <Badge tone="green">valid</Badge>}</td></tr>)}</tbody></table></div>}
+      </Panel>
+    </div>
   </Page>;
 }
 
@@ -790,6 +845,7 @@ function platformPage(page: string, id: string | undefined, role: string) {
   if (page === 'workloads' && id) return <WorkloadDetail key={id} id={id} />;
   if (page === 'workloads') return <WorkloadsPage role={role} />;
   if (page === 'allocations') return <AllocationsPage role={role} />;
+  if (page === 'people' && id) return <PersonDetail key={id} id={id} />;
   if (page === 'people') return <PeoplePage role={role} />;
   if (page === 'usage') return <UsagePage role={role} />;
   if (page === 'health') return <HealthPage role={role} />;

@@ -21,7 +21,8 @@ Everything below is on `sasha/batch-1`, which is not merged yet. A single pull r
 * Review fixes: test webhook leak `6e97bd5`, live feed after sign-out `c713f54`, HANDOFF docs `c362ef2`
 * S3 carbon-aware twin policy: `fc3538b`
 * H6 Prometheus scrape job and Grafana dashboard: `fbb40e4` (not yet run against a live Prometheus or Grafana)
-* U5 first item, connect-a-GPU status and copy buttons: see the commit after `15b225e` (`git log --grep U5`)
+* U5 first item, connect-a-GPU status and copy buttons: `9b29f50`
+* U3 per-person page with sign-in timeline: `git log --grep "U3:"`
 * Metrics escaping, HELP and TYPE: `f17abcd`; carbon notes when fetching is off: `733fd30`; migration check and Before deploying: `2971787`
 * CLAUDE.md working rules: `db33ae3`
 
@@ -46,7 +47,7 @@ Everything below is on `sasha/batch-1`, which is not merged yet. A single pull r
 * The v1/v2 workspace-switch mismatch is still open (Known pitfalls, section 5).
 * H6 has not been run against a live Prometheus or Grafana.
 
-**Latest tests:** backend 642 passed / 10 skipped (isolated SQLite, outbound network blocked: 0 attempts), frontend build clean and 49 node tests.
+**Latest tests:** backend 642 passed / 10 skipped (isolated SQLite, outbound network blocked: 0 attempts), frontend build clean and 51 node tests.
 
 ## PACT-Compute 2.0 GPU platform: teammate handoff, 11 December 2026
 
@@ -328,7 +329,7 @@ Legend:
   - [ ] Fleet map: node → GPU → slice tiles coloured by occupant.
   - [ ] Allocation Gantt per GPU.
   - [ ] KAI queue tree with quota/used/borrowed bars.
-  - [ ] Per-person page with an auth timeline.
+  - [x] Per-person page with an auth timeline. (12 Dec 2026, `sasha/batch-1`: `#/platform/people/<id>`, linked from People and access)
   - [ ] Alerts board.
 - [ ] **U4 (P2, T)** Cluster builder.
   - [ ] Pick nodes → pool → slicing layout (MIG/fractions) → quotas.
@@ -378,6 +379,8 @@ Legend:
 * `/api/v2/stream` limits each person to 3 open streams **per API process**; with several API replicas the limit is per replica.
 
 ### 6. Progress log
+- 2026-12-12 (branch `sasha/batch-1`): U3 per-person page done. `#/platform/people/<id>` (admins and auditors, the roles `GET /users/{id}` allows; names in the Directory link to it for them) shows the account, MFA and failed sign-ins, projects and SSH keys, a plain-English sign-in timeline (`frontend/src/people.ts`, 2 node tests), sessions and API tokens (prefix only). Frontend only, from the existing route. Checked against the API: an auditor gets the timeline (account created, wrong password, signed in, suspended) and sessions; an operator gets 403; an unknown id 404. Full suite 642 passed / 10 skipped, frontend 51.
+- DECISION (needs teammate review): the per-person view is a separate route like the workload detail page, not the "entity drawer" of the redesign plan (U1 not agreed). Alternative: build the drawer component first. Why: reuses an existing pattern; the content can move into a drawer later unchanged.
 - 2026-12-12 (branch `sasha/batch-1`): U5 first item done. The *Enroll a real GPU* panel now has copy buttons for the token and the agent command and a live status line that follows the new node (waiting for the machine, connected and running burn-in checks with the GPUs found, ready, or stopped reporting) by polling the existing `GET /nodes/{id}` every 3 s until it is ready (`frontend/src/enrollment.ts`, 2 node tests). Checked against the API: requested, then burn-in with the RTX 4050 found, then ready. Full suite 642 passed / 10 skipped, frontend 49.
 - DECISION (needs teammate review): U5 "connect a GPU" built inside the existing Fleet page panel with existing components and polling, instead of a new *My machines* workspace (U1 redesign not agreed). Alternative: wait for U1. Why: small, additive, and easy to move into the workspace later.
 - 2026-12-12 (branch `sasha/batch-1`): "Before deploying" sections at the top of this file and the README (migration 0009; the Neon database is at 0008). New `pact/schema.py`: `/api/health` reports `migrations` (current, behind, ahead, unknown, or not_applicable on SQLite) and startup logs a warning when a migrated database is not current; it never stops the API. Checked on PostgreSQL 16 (scratch pgserver): no version unknown, 0008 behind, head current. Tests `tests/test_schema_check.py` (5). Full suite 642 passed / 10 skipped, frontend 47.
