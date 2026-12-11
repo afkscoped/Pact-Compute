@@ -75,15 +75,18 @@ test('a refused stream (closed by the browser) falls back at once', () => {
   assert.equal(feed.status, 'polling');
 });
 
-test('signed out ends the stream for good; unsupported browsers poll', () => {
+test('signed out falls back to polling and retries, so signing in again in the same tab goes live', () => {
   const { feed, sources, timers } = harness();
   feed.start();
   sources[0].onopen?.({});
   sources[0].fire('end', '{"reason": "signed_out"}');
   assert.equal(feed.status, 'polling');
-  assert.equal(timers.length, 0);
-  feed.start();
-  assert.equal(sources.length, 1, 'a stopped feed does not reconnect');
+  assert.ok(sources[0].closed);
+  assert.equal(timers.length, 1);
+  assert.equal(timers[0].delay, RETRY_MS);
+  timers[0].run();                     // the console signs in again without reloading the page
+  sources[1].onopen?.({});
+  assert.equal(feed.status, 'live');
   const none = new LiveFeed(() => null);
   none.start();
   assert.equal(none.status, 'polling');

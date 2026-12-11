@@ -43,7 +43,6 @@ export class LiveFeed {
   status: LiveStatus = 'connecting';
   private failures = 0;
   private source: SourceLike | null = null;
-  private stopped = false;
   private topicListeners = new Map<Topic, Set<() => void>>();
   private statusListeners = new Set<(status: LiveStatus) => void>();
   private open: () => SourceLike | null;
@@ -55,7 +54,6 @@ export class LiveFeed {
   }
 
   start(): void {
-    if (this.stopped) return;
     this.failures = 0;
     const source = this.open();
     this.source = source;
@@ -65,9 +63,11 @@ export class LiveFeed {
     source.onerror = () => {
       // A normal end of the server's window also lands here, and the browser reconnects with Last-Event-ID.
       this.failures += 1;
-      if (source.readyState === CLOSED || this.failures >= MAX_FAILURES) this.fallBack(true);
+      if (source.readyState === CLOSED || this.failures >= MAX_FAILURES) this.fallBack();
     };
-    source.addEventListener('end', () => this.fallBack(false));  // signed out or suspended: stop, do not retry
+    // Signed out or suspended. Retry later: the console signs in again without reloading the page, and a retry while
+    // still signed out costs one refused request a minute.
+    source.addEventListener('end', () => this.fallBack());
     for (const topic of TOPICS) source.addEventListener(topic, () => this.emit(topic));
   }
 
@@ -88,12 +88,11 @@ export class LiveFeed {
     for (const listener of [...(this.topicListeners.get(topic) ?? [])]) listener();
   }
 
-  private fallBack(retry: boolean): void {
+  private fallBack(): void {
     this.source?.close();
     this.source = null;
     this.setStatus('polling');
-    if (retry) this.schedule(() => this.start(), RETRY_MS);
-    else this.stopped = true;
+    this.schedule(() => this.start(), RETRY_MS);
   }
 
   private setStatus(status: LiveStatus): void {
