@@ -1,55 +1,24 @@
 // GPU platform console (/api/v2): fleet, workloads, allocations, people, usage, health, integrity and the digital twin.
 // Every page reads the same API the `pact` CLI uses, so what an administrator sees here can be checked from a terminal.
-import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from 'react';
+import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
 import { CartesianGrid, Legend, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { toast } from 'sonner';
 import { date, Empty, Notice, num, pct, Page, Panel, Status } from './shared';
 import { Button, Card } from './ui';
+import { Badge, Meter, Stat } from './ui/kit';
 import { cn } from './lib/cn';
+import { act, ago, ApiError, credits, READ_ALL, send, useLiveStatus, useV2, type Budget, type Dept, type Fleet, type GpuMetrics, type Grant, type Health,
+  type Me, type NodeRow, type ProjectCredits, type Queue, type Template, type Workload } from './v2';
+import { enrollmentStage } from './enrollment';
+import { timeline, type AuthEvent } from './people';
+import { meterRows, meterSummary, type MeterLine } from './metering';
+import { Check, Copy } from 'lucide-react';
 
-// ------------------------------------------------------------------------------------------------ data access
-
-class ApiError extends Error {
-  constructor(message: string, public status: number) { super(message); }
-}
-
-async function v2<T>(path: string, init: RequestInit = {}): Promise<T> {
-  const headers = new Headers(init.headers);
-  if (init.body) headers.set('Content-Type', 'application/json');
-  const response = await fetch('/api/v2' + path, { ...init, headers });
-  if (!response.ok) {
-    const failure = await response.json().catch(() => ({}));
-    const detail = typeof failure.detail === 'string' ? failure.detail
-      : Array.isArray(failure.detail) ? failure.detail.map((entry: { msg: string }) => entry.msg).join(' · ') : 'Request failed (' + response.status + ').';
-    throw new ApiError(detail, response.status);
-  }
-  const type = response.headers.get('Content-Type') ?? '';
-  return (type.includes('json') ? response.json() : response.text()) as Promise<T>;
-}
-
-const send = <T,>(method: string, path: string, body?: unknown) => v2<T>(path, { method, body: body === undefined ? undefined : JSON.stringify(body) });
-
-function useV2<T>(path: string | null, pollMs = 0) {
-  const [data, setData] = useState<T | null>(null);
-  const [error, setError] = useState<ApiError | null>(null);
-  const refresh = useCallback(async () => {
-    if (!path) return;
-    try { setData(await v2<T>(path)); setError(null); }
-    catch (failure) { setError(failure instanceof ApiError ? failure : new ApiError(String(failure), 0)); }
-  }, [path]);
-  useEffect(() => {
-    setData(null);
-    void refresh();
-    if (!pollMs) return;
-    const timer = window.setInterval(() => void refresh(), pollMs);
-    return () => window.clearInterval(timer);
-  }, [refresh, pollMs]);
-  return { data, error, refresh };
-}
-
-async function act(label: string, run: () => Promise<unknown>, after?: () => void) {
-  try { await run(); toast.success(label); after?.(); }
-  catch (failure) { toast.error(failure instanceof Error ? failure.message : 'The request failed.'); }
+function LiveIndicator() {
+  const status = useLiveStatus();
+  return <p className="mb-2 flex items-center justify-end gap-1.5 text-[12px] text-muted" role="status" aria-live="polite">
+    <span aria-hidden="true" className={cn('h-2 w-2 rounded-full', status === 'live' ? 'bg-success' : status === 'connecting' ? 'bg-warning' : 'bg-muted')} />
+    {status === 'live' ? 'Live updates' : status === 'connecting' ? 'Connecting to live updates…' : 'Live updates unavailable: refreshing every few seconds'}</p>;
 }
 
 function Problem({ error }: { error: ApiError | null }) {
@@ -59,61 +28,55 @@ function Problem({ error }: { error: ApiError | null }) {
 
 // ------------------------------------------------------------------------------------------------ types
 
-type Me = { id: string; username: string; role: string; projects: { id: string; slug: string; name: string; role: string | null }[] };
-type GpuMetrics = { util?: number; temp_c?: number; power_w?: number; mem_used_mib?: number; mem_free_mib?: number; sm_clock_mhz?: number };
-type Gpu = { id: string; index: number; model: string; catalog_id: string | null; vram_mib: number; sharing: string; mig_layout: string[]; health: string;
-  perf_factor: number; perf_source: string; reputation: number; metrics: GpuMetrics | null; workloads?: { id: string; name: string; units: number; profile: string; status: string }[] };
-type NodeRow = { id: string; name: string; kind: string; provenance: string; lifecycle: string; state: string; pool: string; site: string; os: string | null;
-  driver_version: string | null; cuda_version: string | null; last_seen: number; rtt_ms: number | null; reclaimed: boolean; gpus: Gpu[] };
-type Fleet = { nodes: NodeRow[]; summary: { nodes: number; gpus: number; allocated_units: number; online: number; real_gpus: number; simulated_gpus: number } };
-type Reason = { code: string; message: string } | null;
-type Workload = { id: string; name: string; template: string; kind: string; status: string; project: string; member: string; profile: string; count: number;
-  units: number; preemptible: boolean; placement: { gpu_id: string; node_id: string; units: number }[]; pending_reason: Reason; provenance: string; backend: string;
-  created_at: number; started_at: number | null; finished_at: number | null; runtime_s: number | null; progress: { fraction?: number; metric?: string; value?: number };
-  hold_cents: number; charged_cents: number; disputed_cents: number; over_quota: boolean; attempts: number; message: string;
-  events?: { at: number; kind: string; message: string }[] };
-type Template = { id: string; title: string; kind: string; description: string; min_vram_mib: number; metric: string };
-type Queue = { name: string; quota: number; limit: number; weight: number; used: number; pool: string | null } | null;
-type Dept = { id: string; slug: string; name: string; queue: Queue; projects: { id: string; slug: string; name: string; queue: Queue; members: { username: string; role: string }[]; grants: Queue[] }[] };
-type Grant = { id: string; project: string; project_id: string; member: string | null; pool: string; profile: string; count: number; gpu_units: number;
-  starts_at: number; ends_at: number; preemptible: boolean; status: string; reason: string; seconds_left: number | null; extensions: number };
 type Person = { id: string; username: string; role: string; full_name: string; email: string | null; status: string; mfa: boolean; last_login_at: number | null;
   last_login_ip: string | null; failed_logins: number; created_at: number };
+type PersonDetailData = Person & { organization: string; sign_in_methods: string[]; password_changed_at: number | null; created_by: string | null;
+  locked_until: number | null; failed_logins_24h: number; mfa_detail: { enabled: boolean; enrolled_at: number | null; recovery_codes_left: number };
+  sessions: { id: string; created_at: number; last_seen: number; ip: string | null; user_agent: string | null; mfa: boolean; active: boolean }[];
+  tokens: { id: string; name: string; prefix: string; scopes: string[]; created_at: number; expires_at: number | null; last_used_at: number | null; last_used_ip: string | null; revoked: boolean }[];
+  ssh_keys: { id: string; name: string; fingerprint: string; created_at: number }[]; projects: { id: string; slug: string; name: string; role: string | null }[];
+  auth_events: AuthEvent[] };
 type UsageRow = { name: string; allocated_gpu_hours: number; used_gpu_hours: number; idle_gpu_hours: number; verified_gpu_hours: number; energy_kwh: number;
   carbon_kg: number; carbon_basis: string; metered_credits: number; charged_credits: number };
-type Budget = { id: string; scope_type: string; scope_id: string; period: string; limit_cents: number; spent_cents: number; burn_cents_hour: number; hard_action: string };
 type Dispute = { id: string; workload_id: string; node_id: string; cents: number; reason: string; created_at: number };
-type Check = { id: string; host: string; service: string; state: string; state_type: string; attempt: number; max_attempts: number; output: string; flapping: boolean; acknowledged: boolean; ack_by: string | null };
-type Health = { counts: Record<string, number>; problems: Check[]; alerts: { id: string; at: number; host: string; service: string; kind: string; state: string; message: string; suppressed: boolean }[] };
 type Finding = { kind: string; severity: string; subject: string; summary: string; evidence: Record<string, unknown> };
 type TwinSummary = Record<string, number>;
 type TwinResult = { name: string; capacity_gpus: number; trace: { trace: string }; summary: TwinSummary; wait_seconds: Record<string, { p50: number | null; p95: number | null; n: number }>;
   series: { t_h: number; allocated: number; running: number; pending: number }[]; integrity?: Record<string, number | null> };
+type CarbonInterval = { start: number; end: number; intensity: number };
+export type CarbonFeed = { source: 'live' | 'cached' | 'recorded'; note: string; unit: string; retrieved_at: number | null; intensity_now: number | null; cleanest: CarbonInterval | null; intervals: CarbonInterval[] };
 type TwinRun = { id: string; status: string; created_at: number; created_by: string; base: Record<string, unknown>; variants: { name: string; overrides: Record<string, unknown> }[];
   results?: TwinResult[]; comparison?: Record<string, number | string>[]; error?: string; completed?: number; fleet: boolean };
 
-const READ_ALL = ['admin', 'operator', 'auditor'];
-const credits = (cents: number | null | undefined) => cents == null ? '—' : (cents / 100).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+function budgetOutlook(b: Budget) {
+  if (!b.limit_cents) return 'No limit set.';
+  if (b.spent_cents >= b.limit_cents) return 'Limit reached.';
+  if (b.limit_at == null) return 'Not spending now, so no forecast.';
+  return `At the current rate the limit is reached ${date(b.limit_at)}${b.period_ends_at == null ? '' : b.before_period_end ? ', before this period ends' : ', after this period ends'}.`;
+}
+const clock = (ts: number) => new Date(ts * 1000).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' });
+
+export function GridCarbon({ feed }: { feed: CarbonFeed | null }) {
+  const tone = feed?.source === 'live' ? 'green' : feed?.source === 'cached' ? 'gold' : 'slate';
+  return <Panel title="Grid carbon now" subtitle="Great Britain grid intensity from NESO's public forecast: how much CO₂ each kWh of GPU power causes, now and over the next 24 hours.">
+    {!feed ? <p className="muted">Loading…</p> : <div className="grid gap-4 lg:grid-cols-[minmax(0,14rem)_1fr]">
+      <div className="grid content-start gap-2">
+        <div><span className="text-3xl font-semibold tabular-nums">{feed.intensity_now != null ? num(feed.intensity_now, 0) : '—'}</span> <span className="muted">{feed.unit}</span></div>
+        <div><Badge tone={tone}>{feed.source}</Badge></div>
+        <small className="muted">{feed.note}{feed.retrieved_at ? ` Fetched ${ago(feed.retrieved_at)}.` : ''}</small>
+        {feed.cleanest && <small>Cleanest half hour ahead: <strong>{clock(feed.cleanest.start)}</strong> at {num(feed.cleanest.intensity, 0)} {feed.unit}.</small>}
+      </div>
+      {feed.intervals.length > 0 && <div className="h-48"><ResponsiveContainer><LineChart data={feed.intervals.map(i => ({ t: clock(i.start), g: i.intensity }))}>
+        <CartesianGrid stroke="var(--border)" /><XAxis dataKey="t" stroke="var(--muted)" interval={7} /><YAxis stroke="var(--muted)" unit=" g" width={56} />
+        <Tooltip contentStyle={tooltip} /><Line dataKey="g" name="gCO₂/kWh" stroke={palette[1]} dot={false} isAnimationActive={false} />
+      </LineChart></ResponsiveContainer></div>}
+    </div>}
+  </Panel>;
+}
+
 const tooltip = { background: 'var(--panel-2)', border: '1px solid var(--border-strong)', borderRadius: 10, color: 'var(--text)' };
 const palette = ['var(--primary)', 'var(--accent)', 'var(--warning)', 'var(--danger)', 'var(--success)', 'var(--muted)', 'var(--text-2)'];
-const ago = (ts: number | null | undefined) => !ts ? 'never' : (s => s < 90 ? Math.round(s) + ' s ago' : s < 5400 ? Math.round(s / 60) + ' min ago' : Math.round(s / 3600) + ' h ago')(Date.now() / 1000 - ts);
 const hours = (s: number | null | undefined) => s == null ? '—' : s < 3600 ? Math.round(s / 60) + ' min' : num(s / 3600, 1) + ' h';
-
-function Stat({ label, value, hint }: { label: string; value: ReactNode; hint?: string }) {
-  return <Card className="p-4"><div className="text-[12.5px] text-text-2">{label}</div>
-    <div className="mt-1.5 text-2xl font-semibold tabular-nums tracking-tight">{value}</div>{hint && <p className="mt-0.5 text-xs text-muted">{hint}</p>}</Card>;
-}
-
-function Meter({ value, warn = 0.8 }: { value: number; warn?: number }) {
-  const v = Math.max(0, Math.min(1, value));
-  return <span className="inline-block h-1.5 w-16 overflow-hidden rounded-full bg-raised align-middle" aria-label={pct(v)}>
-    <span className={cn('block h-full', v >= warn ? 'bg-warning' : 'bg-primary')} style={{ width: v * 100 + '%' }} /></span>;
-}
-
-function Badge({ children, tone = 'slate' }: { children: ReactNode; tone?: 'slate' | 'green' | 'gold' | 'red' | 'blue' }) {
-  const tones = { slate: 'bg-raised text-text-2', green: 'bg-success/15 text-success', gold: 'bg-warning/15 text-warning', red: 'bg-danger-soft text-danger', blue: 'bg-primary-soft text-primary' };
-  return <span className={cn('inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-semibold', tones[tone])}>{children}</span>;
-}
 
 function Field({ label, children, hint }: { label: string; children: ReactNode; hint?: string }) {
   return <label>{label}{children}{hint && <small className="muted">{hint}</small>}</label>;
@@ -122,7 +85,7 @@ function Field({ label, children, hint }: { label: string; children: ReactNode; 
 // ------------------------------------------------------------------------------------------------ fleet
 
 export function FleetPage({ role }: { role: string }) {
-  const { data, error, refresh } = useV2<Fleet>('/fleet', 5000);
+  const { data, error, refresh } = useV2<Fleet>('/fleet', 5000, ['telemetry', 'alert', 'workload']);
   const ops = ['admin', 'operator'].includes(role);
   return <Page title="GPU fleet" subtitle="Every node and GPU: real machines on the bridge agent or in the cluster, and simulated capacity for the twin.">
     <Problem error={error} />
@@ -161,7 +124,7 @@ function NodeCard({ node, ops, onChange }: { node: NodeRow; ops: boolean; onChan
         return <tr key={g.id}>
           <td><strong className="text-[13px]">{g.index}: {g.model}</strong><small>{num(g.vram_mib / 1024, 0)} GB · perf ×{num(g.perf_factor, 2)} ({g.perf_source})</small></td>
           <td>{g.sharing}{g.mig_layout?.length ? <small>{g.mig_layout.join(', ')}</small> : null}</td>
-          <td><Status value={g.health} /></td>
+          <td><Status value={g.health} />{g.sybil && <span title={g.sybil}><Badge tone="red">duplicate GPU</Badge><small>{g.sybil}</small></span>}</td>
           <td><Meter value={g.reputation} warn={2} /> <small className="inline">{num(g.reputation * 100, 0)}%</small></td>
           <td>{m.util != null ? <><Meter value={m.util / 100} /> {num(m.util, 0)}%</> : '—'}</td>
           <td className={cn((m.temp_c ?? 0) >= 83 && 'text-warning')}>{m.temp_c != null ? num(m.temp_c, 0) + ' °C' : '—'}</td>
@@ -173,11 +136,31 @@ function NodeCard({ node, ops, onChange }: { node: NodeRow; ops: boolean; onChan
   </Card>;
 }
 
+function CopyButton({ text, label }: { text: string; label: string }) {
+  const [copied, setCopied] = useState(false);
+  async function copy() {
+    try { await navigator.clipboard.writeText(text); setCopied(true); window.setTimeout(() => setCopied(false), 2000); } catch { setCopied(false); }
+  }
+  return <button className="button secondary mt-1 inline-flex" type="button" onClick={() => void copy()}>{copied ? <Check size={15} /> : <Copy size={15} />}{copied ? 'Copied' : label}</button>;
+}
+
+// "Waiting for your machine": follows the new node from token issued to ready (see enrollment.ts).
+function EnrollmentWait({ nodeId }: { nodeId: string }) {
+  const [done, setDone] = useState(false);
+  const { data, error } = useV2<NodeRow>(`/nodes/${nodeId}`, done ? 0 : 3000);
+  const stage = enrollmentStage(data);
+  useEffect(() => { if (stage.done) setDone(true); }, [stage.done]);
+  if (error) return <Problem error={error} />;
+  const tone = stage.key === 'ready' ? 'bg-success' : stage.key === 'attention' ? 'bg-warning' : 'bg-primary animate-pulse';
+  return <p className="mt-2 flex items-start gap-2 text-[13px]" role="status" aria-live="polite">
+    <span aria-hidden="true" className={cn('mt-1.5 h-2 w-2 shrink-0 rounded-full', tone)} /><span><strong>{nodeId}:</strong> {stage.text}</span></p>;
+}
+
 function AddCapacity({ onDone }: { onDone: () => void }) {
   const { data: cat } = useV2<{ gpus: { id: string; name: string; vram_gb: number }[] }>('/catalog');
   const [sim, setSim] = useState({ node_id: '', pool: 'twin', gpu: 'a100-80-pcie', count: 8, sharing: 'fraction' });
   const [enroll, setEnroll] = useState({ node_id: '', name: '', pool: 'campus', owner: '' });
-  const [token, setToken] = useState<{ enrollment_token: string; command: string } | null>(null);
+  const [token, setToken] = useState<{ node_id: string; enrollment_token: string; command: string } | null>(null);
   async function simulate(event: FormEvent) {
     event.preventDefault();
     await act(`Simulated node ${sim.node_id} added`, () => send('POST', '/nodes/simulated', sim), onDone);
@@ -195,7 +178,9 @@ function AddCapacity({ onDone }: { onDone: () => void }) {
         <Field label="Owner username" hint="The owner can reclaim their GPU at any time and earns credits for the work it runs."><input value={enroll.owner} onChange={e => setEnroll({ ...enroll, owner: e.target.value })} /></Field>
         <div className="button-row"><Button variant="primary" type="submit">Create enrollment token</Button></div>
       </form>
-      {token && <Notice type="success">Single-use token (shown once): <code className="break-all">{token.enrollment_token}</code><br />On the GPU machine run: <code className="break-all">{token.command.replace('<server-url>', location.origin)}</code></Notice>}
+      {token && <Notice type="success">Single-use token (shown once): <code className="break-all">{token.enrollment_token}</code> <CopyButton text={token.enrollment_token} label="Copy token" /><br />
+        On the GPU machine run: <code className="break-all">{token.command.replace('<server-url>', location.origin)}</code> <CopyButton text={token.command.replace('<server-url>', location.origin)} label="Copy command" /></Notice>}
+      {token && <EnrollmentWait nodeId={token.node_id} />}
     </Panel>
     <Panel title="Add simulated capacity" subtitle="KWOK-style nodes with modelled telemetry. Work placed here is labelled simulated everywhere and is never presented as real.">
       <form className="stack" onSubmit={simulate}>
@@ -218,7 +203,7 @@ const PROFILES = ['whole', 'fraction-0.5', 'fraction-0.25', 'mig-1g.10gb', 'mig-
 
 export function WorkloadsPage({ role }: { role: string }) {
   const [filter, setFilter] = useState('active');
-  const { data, error, refresh } = useV2<Workload[]>(`/workloads?status=${filter === 'all' ? '' : filter}`, 4000);
+  const { data, error, refresh } = useV2<Workload[]>(`/workloads?status=${filter === 'all' ? '' : filter}`, 4000, ['workload']);
   return <Page title="Workloads" subtitle="Training, fine-tuning, inference and batch jobs on allocated GPUs. Each one is metered, verified and charged in credits.">
     <Problem error={error} />
     <SubmitWorkload onDone={refresh} />
@@ -277,13 +262,13 @@ function SubmitWorkload({ onDone }: { onDone: () => void }) {
 type Verify = { verdict: string; provenance: string; receipts: { count: number; ok: boolean | null; detail?: string }; challenges: { id: string; status: string; size: number; deadline_ms: number; issued_at: number; detail: string }[];
   physics: { status: string; findings?: string[] }; fingerprint: { status: string; label?: string; expected?: string }; intervals: Record<string, number>;
   gpus: { id: string; model: string; reputation: number; passport: string | null }[]; charged_cents: number; disputed_cents: number };
-type Metrics = { live: Record<string, ({ at: number } & GpuMetrics)[]>; intervals: { start: number; status: string; charged: boolean; active_fraction: number }[] };
+type Metrics = { live: Record<string, ({ at: number } & GpuMetrics)[]>; intervals: MeterLine[] };
 
 export function WorkloadDetail({ id }: { id: string }) {
-  const { data: w, error, refresh } = useV2<Workload>(`/workloads/${id}`, 4000);
-  const { data: verify } = useV2<Verify>(`/workloads/${id}/verify`, 10000);
-  const { data: metrics } = useV2<Metrics>(`/workloads/${id}/metrics`, 5000);
-  const { data: logs } = useV2<{ lines: string[] }>(`/workloads/${id}/logs?lines=300`, 5000);
+  const { data: w, error, refresh } = useV2<Workload>(`/workloads/${id}`, 4000, ['workload', 'meter']);
+  const { data: verify } = useV2<Verify>(`/workloads/${id}/verify`, 10000, ['meter']);
+  const { data: metrics } = useV2<Metrics>(`/workloads/${id}/metrics`, 5000, ['telemetry', 'meter']);
+  const { data: logs } = useV2<{ lines: string[] }>(`/workloads/${id}/logs?lines=300`, 5000, ['workload', 'telemetry']);
   if (error) return <Problem error={error} />;
   if (!w) return <p className="muted">Loading workload…</p>;
   const first = metrics ? Object.values(metrics.live)[0] ?? [] : [];
@@ -330,6 +315,7 @@ export function WorkloadDetail({ id }: { id: string }) {
           <Line yAxisId="r" dataKey="power" name="Power W" stroke={palette[1]} dot={false} isAnimationActive={false} />
         </LineChart></ResponsiveContainer></div>}
     </Panel>
+    <MeteringLines lines={metrics?.intervals ?? null} />
     <Panel title="Logs"><pre className="max-h-96 overflow-auto rounded-lg bg-panel-2 p-3 font-mono text-[12px] leading-relaxed">{logs?.lines.length ? logs.lines.join('\n') : 'No log lines yet.'}</pre></Panel>
     {w.events?.length ? <Panel title="Workload events"><ul className="stack">{w.events.slice(-30).reverse().map((e, i) => <li key={i}><small className="muted">{date(e.at)}</small> <strong>{e.kind}</strong> {e.message}</li>)}</ul></Panel> : null}
   </Page>;
@@ -413,6 +399,7 @@ export function PeoplePage({ role }: { role: string }) {
   const [q, setQ] = useState('');
   const { data, error, refresh } = useV2<Person[]>(`/users${q ? '?q=' + encodeURIComponent(q) : ''}`, 0);
   const admin = role === 'admin';
+  const canOpen = admin || role === 'auditor';  // GET /users/{id} is for administrators and auditors
   const { data: me } = useV2<Me>('/me');
   const [secret, setSecret] = useState<{ who: string; password: string } | null>(null);
   async function reset(p: Person) {
@@ -426,7 +413,8 @@ export function PeoplePage({ role }: { role: string }) {
     <Panel title="Directory" action={<input aria-label="Search people" placeholder="Search usernames" value={q} onChange={e => setQ(e.target.value)} />}>
       {!data ? <p className="muted">Loading…</p> : <div className="table-wrap"><table><thead><tr><th>Person</th><th>Role</th><th>Status</th><th>MFA</th><th>Last sign-in</th><th>Failed</th>{admin && <th>Actions</th>}</tr></thead>
         <tbody>{data.map(p => <tr key={p.id}>
-          <td><strong className="text-[13px]">{p.full_name || p.username}</strong><small>{p.username}{p.email ? ' · ' + p.email : ''}</small></td>
+          <td>{canOpen ? <a className="text-[13px] font-semibold" href={'#/platform/people/' + p.id}>{p.full_name || p.username}</a>
+            : <strong className="text-[13px]">{p.full_name || p.username}</strong>}<small>{p.username}{p.email ? ' · ' + p.email : ''}</small></td>
           <td>{admin && p.username !== me?.username ? <select className="min-w-[8.5rem]" aria-label={`Role of ${p.username}`} value={p.role} onChange={e => void act(`${p.username} is now ${e.target.value}`, () => send('POST', `/users/${p.id}/role`, { role: e.target.value }), refresh)}>
             {['admin', 'operator', 'auditor', 'researcher', 'producer', 'consumer', 'reviewer', 'submitter'].map(r => <option key={r}>{r}</option>)}</select> : p.role}</td>
           <td><Status value={p.status} /></td>
@@ -444,6 +432,68 @@ export function PeoplePage({ role }: { role: string }) {
         </tr>)}</tbody></table></div>}
     </Panel>
     {admin && <AddPerson onDone={(who, password) => { setSecret({ who, password }); void refresh(); }} />}
+  </Page>;
+}
+
+function MeteringLines({ lines }: { lines: MeterLine[] | null }) {
+  const tone = (status: string) => status === 'verified' ? 'green' : status === 'failed' ? 'red' : status === 'suspect' ? 'gold' : 'slate';
+  const sum = lines ? meterSummary(lines) : null;
+  return <Panel title="Metering lines" subtitle="Every 10 seconds of GPU use is measured, verified and priced. Only verified lines are charged (unless the operator allows unverified ones).">
+    {!lines ? <p className="muted">Loading…</p> : !lines.length ? <Empty title="No metering lines yet">They appear every 10 s once the workload runs.</Empty> : <>
+      <p className="mb-2 text-[13px]">{sum!.lines} lines · {sum!.verifiedShare != null ? pct(sum!.verifiedShare) : '—'} verified · charged {num(sum!.chargedCredits, 4)} cr
+        {sum!.unchargedCredits > 0 ? ` · not charged ${num(sum!.unchargedCredits, 4)} cr` : ''} · {num(sum!.wh, 1)} Wh</p>
+      <div className="table-wrap"><table><thead><tr><th>Time</th><th>GPU busy</th><th>Check</th><th className="!text-right">Credits</th><th className="!text-right">Energy</th></tr></thead>
+        <tbody>{meterRows(lines).map(row => <tr key={row.start}>
+          <td className="tabular-nums">{new Date(row.start * 1000).toLocaleTimeString()}</td><td>{pct(row.active_fraction)}</td>
+          <td><Badge tone={tone(row.status)}>{row.status}</Badge>{!row.charged && <small>not charged</small>}</td>
+          <td className="text-right tabular-nums">{num(row.credits, 4)}</td><td className="text-right tabular-nums">{num(row.wh, 2)} Wh</td></tr>)}</tbody></table></div>
+    </>}
+  </Panel>;
+}
+
+export function PersonDetail({ id }: { id: string }) {
+  const { data: p, error } = useV2<PersonDetailData>(`/users/${id}`, 30000);
+  if (error) return <Page title="Person" help="Person detail"><Problem error={error} /><p><a href="#/platform/people">Back to People and access</a></p></Page>;
+  if (!p) return <p className="muted">Loading…</p>;
+  const toneClass = { ok: 'bg-success', warn: 'bg-warning', bad: 'bg-danger', info: 'bg-muted' } as const;
+  return <Page title={p.full_name || p.username} help="Person detail" subtitle={`${p.username} · ${p.role} · ${p.organization}`}
+    action={<a className="button secondary" href="#/platform/people">All people</a>}>
+    <div className="content-grid">
+      <Panel title="Account">
+        <dl className="form-facts">
+          <div><dt>Status</dt><dd><Status value={p.status} />{p.locked_until && p.locked_until > Date.now() / 1000 ? ` · locked until ${date(p.locked_until)}` : ''}</dd></div>
+          <div><dt>Email</dt><dd>{p.email ?? '—'}</dd></div>
+          <div><dt>Sign-in methods</dt><dd>{p.sign_in_methods.join(', ')}</dd></div>
+          <div><dt>MFA</dt><dd>{p.mfa_detail.enabled ? `enrolled ${date(p.mfa_detail.enrolled_at)} · ${p.mfa_detail.recovery_codes_left} recovery codes left` : 'not enrolled'}</dd></div>
+          <div><dt>Last sign-in</dt><dd>{ago(p.last_login_at)}{p.last_login_ip ? ` from ${p.last_login_ip}` : ''}</dd></div>
+          <div><dt>Failed sign-ins</dt><dd>{p.failed_logins} in a row · {p.failed_logins_24h} in the last 24 h</dd></div>
+          <div><dt>Password changed</dt><dd>{p.password_changed_at ? date(p.password_changed_at) : 'never (still the first password)'}</dd></div>
+          <div><dt>Created</dt><dd>{date(p.created_at)}{p.created_by ? ` by ${p.created_by}` : ''}</dd></div>
+        </dl>
+      </Panel>
+      <Panel title="Projects and keys">
+        {p.projects.length ? <ul className="stack">{p.projects.map(pr => <li key={pr.id}><strong className="text-[13px]">{pr.name}</strong> <span className="muted">{pr.slug}{pr.role ? ' · ' + pr.role : ''}</span></li>)}</ul>
+          : <p className="muted">Not in any project.</p>}
+        <p className="mt-3 text-[13px]">{p.ssh_keys.length ? `SSH keys: ${p.ssh_keys.map(k => `${k.name} (${k.fingerprint})`).join(', ')}` : 'No SSH keys.'}</p>
+      </Panel>
+    </div>
+    <Panel title="Sign-in timeline" subtitle="The last 50 sign-in and account events, newest first.">
+      {!p.auth_events.length ? <Empty title="No sign-in events yet" /> : <ol className="stack">{timeline(p.auth_events).map((row, i) => <li key={i} className="flex items-start gap-2 text-[13px]">
+        <span aria-hidden="true" className={cn('mt-1.5 h-2 w-2 shrink-0 rounded-full', toneClass[row.tone])} />
+        <span><span className="tabular-nums text-muted">{date(row.at)}</span> {row.text}{row.where ? <small>{row.where}</small> : null}</span></li>)}</ol>}
+    </Panel>
+    <div className="content-grid">
+      <Panel title="Sessions">
+        {!p.sessions.length ? <Empty title="No sessions" /> : <div className="table-wrap"><table><thead><tr><th>Started</th><th>Last seen</th><th>From</th><th>MFA</th><th>State</th></tr></thead>
+          <tbody>{p.sessions.map(se => <tr key={se.id}><td>{date(se.created_at)}</td><td>{ago(se.last_seen)}</td><td>{se.ip ?? '—'}<small>{se.user_agent ?? ''}</small></td>
+            <td>{se.mfa ? 'yes' : 'no'}</td><td>{se.active ? <Badge tone="green">active</Badge> : <Badge>ended</Badge>}</td></tr>)}</tbody></table></div>}
+      </Panel>
+      <Panel title="API tokens">
+        {!p.tokens.length ? <Empty title="No API tokens" /> : <div className="table-wrap"><table><thead><tr><th>Name</th><th>Scopes</th><th>Last used</th><th>Expires</th><th>State</th></tr></thead>
+          <tbody>{p.tokens.map(t => <tr key={t.id}><td>{t.name}<small>pact_{t.prefix}…</small></td><td>{t.scopes.join(', ')}</td><td>{ago(t.last_used_at)}{t.last_used_ip ? <small>{t.last_used_ip}</small> : null}</td>
+            <td>{t.expires_at ? date(t.expires_at) : 'never'}</td><td>{t.revoked ? <Badge>revoked</Badge> : <Badge tone="green">valid</Badge>}</td></tr>)}</tbody></table></div>}
+      </Panel>
+    </div>
   </Page>;
 }
 
@@ -482,9 +532,11 @@ function AddPerson({ onDone }: { onDone: (who: string, password: string) => void
 
 export function UsagePage({ role }: { role: string }) {
   const [days, setDays] = useState(30);
-  const { data: usage, error } = useV2<UsageRow[]>(`/usage?days=${days}`, 30000);
-  const { data: budgets } = useV2<Budget[]>('/budgets', 30000);
-  const { data: disputes, refresh: refreshDisputes } = useV2<Dispute[]>('/disputes', 30000);
+  const { data: usage, error } = useV2<UsageRow[]>(`/usage?days=${days}`, 30000, ['meter']);
+  const { data: budgets } = useV2<Budget[]>('/budgets', 30000, ['meter', 'alert']);
+  const { data: projectCredits } = useV2<ProjectCredits[]>('/projects', 30000, ['meter']);
+  const { data: grid } = useV2<CarbonFeed>('/carbon', 300000);
+  const { data: disputes, refresh: refreshDisputes } = useV2<Dispute[]>('/disputes', 30000, ['meter']);
   const { data: reconcile } = useV2<{ ok: boolean; charged_cents: number; paid_out_cents: number; held_cents: number; ledger_held_cents: number }>(['admin', 'auditor'].includes(role) ? '/credits/reconcile' : null, 60000);
   const admin = role === 'admin';
   const total = (usage ?? []).reduce((acc, r) => ({ alloc: acc.alloc + r.allocated_gpu_hours, used: acc.used + r.used_gpu_hours, kwh: acc.kwh + r.energy_kwh, co2: acc.co2 + r.carbon_kg, cr: acc.cr + r.charged_credits }), { alloc: 0, used: 0, kwh: 0, co2: 0, cr: 0 });
@@ -497,6 +549,7 @@ export function UsagePage({ role }: { role: string }) {
       <Stat label="Energy" value={num(total.kwh, 2) + ' kWh'} />
       <Stat label="Carbon" value={num(total.co2, 2) + ' kg'} hint={usage?.[0]?.carbon_basis} />
     </div>
+    <GridCarbon feed={grid} />
     <Panel title="GPU usage by project" action={<select aria-label="Period" value={days} onChange={e => setDays(Number(e.target.value))}><option value={7}>7 days</option><option value={30}>30 days</option><option value={90}>90 days</option></select>}>
       {!usage ? <p className="muted">Loading…</p> : !usage.length ? <Empty title="No metered usage in this period" /> :
         <div className="table-wrap"><table><thead><tr><th>Project</th><th className="!text-right">Allocated h</th><th className="!text-right">Busy h</th><th className="!text-right">Idle h</th><th className="!text-right">Verified h</th><th className="!text-right">kWh</th><th className="!text-right">kg CO₂</th><th className="!text-right">Charged cr</th></tr></thead>
@@ -507,7 +560,16 @@ export function UsagePage({ role }: { role: string }) {
       <Panel title="Budgets" subtitle="Soft thresholds alert; the hard limit blocks new work or suspends running work.">
         {!budgets ? <p className="muted">Loading…</p> : !budgets.length ? <Empty title="No budgets set" /> : <div className="stack">{budgets.map(b => <div key={b.id}>
           <div className="flex justify-between text-[13px]"><span>{b.scope_type} {b.scope_id.slice(0, 10)} · {b.period}</span><span className="tabular-nums">{credits(b.spent_cents)} / {credits(b.limit_cents)} cr</span></div>
-          <Meter value={b.limit_cents ? b.spent_cents / b.limit_cents : 0} /> <small className="muted">burn {credits(b.burn_cents_hour)} cr/h · at the limit: {b.hard_action}</small></div>)}</div>}
+          <Meter value={b.limit_cents ? b.spent_cents / b.limit_cents : 0} /> <small className="muted">burn {credits(b.burn_cents_hour)} cr/h · at the limit: {b.hard_action} · alerts at {b.soft_thresholds.map(t => pct(t)).join(', ')}</small>
+          <small className={cn(b.before_period_end ? 'text-warning' : 'muted')}>{budgetOutlook(b)}</small></div>)}</div>}
+      </Panel>
+      <Panel title="Project credits" subtitle="Each project's credit balance and, at its spending rate over the last 15 minutes, when it runs out.">
+        {!projectCredits ? <p className="muted">Loading…</p> : !projectCredits.length ? <Empty title="No projects yet" /> :
+          <div className="table-wrap"><table><thead><tr><th>Project</th><th className="!text-right">Balance cr</th><th className="!text-right">Burn cr/h</th><th>Runs out</th></tr></thead>
+            <tbody>{projectCredits.map(p => <tr key={p.id}><td><strong className="text-[13px]">{p.name}</strong><small>{p.slug}</small></td>
+              <td className="text-right tabular-nums">{credits(p.credits.balance_cents)}</td><td className="text-right tabular-nums">{credits(p.credits.burn_cents_per_hour)}</td>
+              <td className={cn(p.credits.hours_left != null && p.credits.hours_left < 24 && 'text-warning')}>{p.credits.balance_cents <= 0 ? 'no credits left'
+                : p.credits.exhausted_at ? `${date(p.credits.exhausted_at)} (in ${hours((p.credits.hours_left ?? 0) * 3600)})` : 'not spending'}</td></tr>)}</tbody></table></div>}
       </Panel>
       <Panel title="Open disputes" subtitle="Time that ran but could not be verified is not charged until an administrator reviews the evidence.">
         {!disputes ? <p className="muted">Loading…</p> : !disputes.length ? <Empty title="No open disputes" /> : <div className="stack">{disputes.map(d => <Card key={d.id} className="p-3">
@@ -561,7 +623,7 @@ export function IntegrityPage() {
   const { data: chain } = useV2<{ ok: boolean; entries: number; broken_at?: number; reason?: string }>('/audit/verify', 60000);
   const [open, setOpen] = useState<number | null>(null);
   const tone = (s: string) => s === 'critical' ? 'red' : s === 'warning' ? 'gold' : 'slate';
-  return <Page title="Integrity" subtitle="Abuse the per-interval checks cannot see alone: idle hoarding, self-dealing, credit rings, separation of duties, and nodes that only work when challenged.">
+  return <Page title="Integrity" subtitle="Abuse the per-interval checks cannot see alone: idle hoarding, self-dealing, credit rings, separation of duties, nodes that only work when challenged, and one GPU registered twice.">
     <Problem error={error} />
     <Panel title="Findings" subtitle="Evidence for a person to review, never automatic punishment. Open a finding for the numbers it rests on."
       action={<select aria-label="Window" value={days} onChange={e => setDays(Number(e.target.value))}><option value={1}>1 day</option><option value={7}>7 days</option><option value={30}>30 days</option></select>}>
@@ -590,6 +652,7 @@ const VARIANTS: Record<string, Record<string, unknown>> = {
   'Higher load (1.2)': { synthetic_load: 1.2 },
   'Checkpoint every 30 min': { checkpoint_minutes: 30 },
   'Quotas at 100% of capacity': { quota_fraction: 1.0 },
+  'Carbon-aware batch and training': { carbon_aware: true },
 };
 
 export function TwinPage({ role }: { role: string }) {
@@ -615,7 +678,7 @@ export function TwinPage({ role }: { role: string }) {
 }
 
 function TwinForm({ onStarted }: { onStarted: (id: string) => void }) {
-  const [base, setBase] = useState({ trace: 'openb', nodes: 32, hours: 24, strategy: 'binpack', tenants: 4, mtbf_hours: 0, dishonest_fraction: 0, synthetic_load: 0.85, seed: 7 });
+  const [base, setBase] = useState({ trace: 'openb', nodes: 32, hours: 24, strategy: 'binpack', tenants: 4, mtbf_hours: 0, dishonest_fraction: 0, synthetic_load: 0.85, seed: 7, carbon: 'recorded' });
   const [variants, setVariants] = useState<string[]>(['Spread instead of bin-pack']);
   const [fleet, setFleet] = useState(false);
   async function submit(event: FormEvent) {
@@ -637,6 +700,8 @@ function TwinForm({ onStarted }: { onStarted: (id: string) => void }) {
       <Field label="GPU MTBF (hours)" hint="0 = no failures."><input type="number" min={0} value={base.mtbf_hours} onChange={e => set('mtbf_hours', Number(e.target.value))} /></Field>
       <Field label="Dishonest nodes" hint="Share that bill for work they do not do."><input type="number" min={0} max={1} step={0.05} value={base.dishonest_fraction} onChange={e => set('dishonest_fraction', Number(e.target.value))} /></Field>
       <Field label="Seed"><input type="number" value={base.seed} onChange={e => set('seed', Number(e.target.value))} /></Field>
+      <Field label="Grid carbon" hint="Live uses today's NESO forecast, so the run cannot be repeated exactly later."><select value={base.carbon} onChange={e => set('carbon', e.target.value)}>
+        <option value="recorded">Recorded (Oct 2025, repeatable)</option><option value="live">Live forecast (next 24 h)</option></select></Field>
       <fieldset className="md:col-span-3"><legend className="text-[13px]">Compare against</legend><div className="flex flex-wrap gap-3">{Object.keys(VARIANTS).map(name =>
         <label key={name} className="flex items-center gap-1.5 text-[13px]"><input type="checkbox" checked={variants.includes(name)} onChange={e => setVariants(e.target.checked ? [...variants, name] : variants.filter(v => v !== name))} />{name}</label>)}</div></fieldset>
       <div className="button-row md:justify-end"><Button variant="primary" type="submit">Simulate</Button></div>
@@ -647,7 +712,8 @@ function TwinForm({ onStarted }: { onStarted: (id: string) => void }) {
 function TwinResults({ run }: { run: TwinRun }) {
   const results = run.results ?? [];
   const keys: [string, string, (v: number) => string][] = [['allocation_rate', 'Allocated', pct], ['busy_rate', 'Busy', pct], ['mean_fragmentation', 'Fragmentation', pct],
-    ['preemptions', 'Preemptions', v => num(v, 0)], ['lost_gpu_hours', 'Lost GPU-h', v => num(v, 1)], ['energy_kwh', 'kWh', v => num(v, 0)], ['carbon_kg', 'kg CO₂', v => num(v, 0)],
+    ['preemptions', 'Preemptions', v => num(v, 0)], ['lost_gpu_hours', 'Lost GPU-h', v => num(v, 1)], ['energy_kwh', 'kWh', v => num(v, 0)], ['carbon_kg', 'kg CO₂', v => num(v, 0)], ['mean_carbon_g_kwh', 'g CO₂/kWh', v => num(v, 0)],
+    ['carbon_deferred_jobs', 'Held for cleaner power', v => num(v, 0)],
     ['jain_fairness', 'Fairness (Jain)', v => num(v, 3)], ['jobs_completed', 'Jobs done', v => num(v, 0)]];
   const chart = (results[0]?.series ?? []).map((point, i) => Object.fromEntries([['t', point.t_h], ...results.map(r => [r.name, r.series[i]?.allocated ?? null])]));
   const kinds = [...new Set(results.flatMap(r => Object.keys(r.wait_seconds)))];
@@ -671,9 +737,14 @@ function TwinResults({ run }: { run: TwinRun }) {
 export function PlatformRoute({ route, role }: { route: string; role: string }) {
   const parts = route.split('/');  // ['', 'platform', page, id]
   const page = parts[2] ?? 'fleet';
-  if (page === 'workloads' && parts[3]) return <WorkloadDetail key={parts[3]} id={parts[3]} />;
+  return <><LiveIndicator />{platformPage(page, parts[3], role)}</>;
+}
+
+function platformPage(page: string, id: string | undefined, role: string) {
+  if (page === 'workloads' && id) return <WorkloadDetail key={id} id={id} />;
   if (page === 'workloads') return <WorkloadsPage role={role} />;
   if (page === 'allocations') return <AllocationsPage role={role} />;
+  if (page === 'people' && id) return <PersonDetail key={id} id={id} />;
   if (page === 'people') return <PeoplePage role={role} />;
   if (page === 'usage') return <UsagePage role={role} />;
   if (page === 'health') return <HealthPage role={role} />;

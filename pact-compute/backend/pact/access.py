@@ -5,6 +5,7 @@ from fastapi import Cookie, Depends, HTTPException
 from sqlalchemy import select
 
 from .db import Login, Membership, scoped, session, sha
+from .platform import identity
 from .security import COOKIE, authenticated
 
 
@@ -21,7 +22,8 @@ class Principal:
 def current_user(raw: Annotated[str | None, Cookie(alias=COOKIE)] = None):
     with session() as db:
         member = authenticated(db, raw)
-        if member:
+        # Also refuse sessions /api/v2 refuses: revoked by an administrator, or of a suspended or deactivated account.
+        if member and identity.session_principal(db, raw, touch=False):
             org_id, role = member.org_id, member.role
             login = db.get(Login, sha(raw))
             if login and login.org_id and login.org_id != member.org_id:

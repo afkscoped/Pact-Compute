@@ -1,0 +1,46 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { homeFor, matchNav, navFor, resolveRoute, workspaceFor, workspacesFor, WORKSPACES } from '../src/workspaces.ts';
+
+const ROLES = ['admin', 'operator', 'auditor', 'researcher', 'consumer', 'submitter', 'producer', 'reviewer'];
+
+test('every role has its home workspace and the Lab', () => {
+  for (const role of ROLES) {
+    const mine = workspacesFor(role);
+    assert.ok(mine.some(w => w.home === homeFor(role)), role + ' lands in a workspace it has');
+    assert.ok(mine.some(w => w.id === 'lab'), role + ' has the Lab');
+  }
+  assert.deepEqual(workspacesFor('consumer').map(w => w.id), ['compute', 'lab']);
+  assert.deepEqual(workspacesFor('producer').map(w => w.id), ['compute', 'machines', 'lab']);
+  assert.deepEqual(workspacesFor('auditor').map(w => w.id), ['control', 'lab']);
+  assert.equal(homeFor('admin'), '/control');
+  assert.equal(homeFor('consumer'), '/compute');
+  assert.equal(homeFor('producer'), '/machines');
+});
+
+test('role-limited pages are only listed for those roles', () => {
+  const control = WORKSPACES.find(w => w.id === 'control')!;
+  const lab = WORKSPACES.find(w => w.id === 'lab')!;
+  assert.ok(navFor(control, 'admin').some(i => i.path === '/incidents'));
+  assert.ok(!navFor(control, 'auditor').some(i => i.path === '/incidents'));
+  assert.ok(!navFor(lab, 'consumer').some(i => i.path === '/platform/twin' || i.path === '/research' || i.path === '/capacity'));
+  assert.ok(!navFor(lab, 'producer').some(i => i.path === '/jobs' || i.path === '/agreements'));
+  assert.ok(navFor(lab, 'producer').some(i => i.path === '/capacity'));
+  assert.ok(navFor(lab, 'auditor').some(i => i.path === '/platform/integrity'));
+  assert.ok(!navFor(lab, 'operator').some(i => i.path === '/platform/integrity'));
+});
+
+test('routes resolve to their workspace and nav entry', () => {
+  assert.equal(resolveRoute('/', 'operator'), '/control');
+  assert.equal(resolveRoute('/market', 'operator'), '/market');
+  assert.equal(workspaceFor('/compute/request', 'admin', 'control'), 'compute');
+  assert.equal(workspaceFor('/platform/workloads', 'admin', 'compute'), 'compute', 'a page in two workspaces stays in the current one');
+  assert.equal(workspaceFor('/platform/workloads', 'admin', 'lab'), 'compute', 'else the first workspace that lists it');
+  assert.equal(workspaceFor('/campus/audit', 'consumer', 'compute'), 'lab');
+  assert.equal(workspaceFor('/bookings/abc', 'consumer', 'compute'), 'lab');
+  assert.equal(workspaceFor('/nowhere', 'consumer', 'compute'), 'compute');
+  assert.equal(workspaceFor('/nowhere', 'consumer', 'machines'), 'compute', 'a workspace the role lacks is never kept');
+  const compute = navFor(WORKSPACES[0], 'consumer');
+  assert.equal(matchNav(compute, '/platform/workloads/w-123')?.path, '/platform/workloads');
+  assert.equal(matchNav(compute, '/compute/request')?.path, '/compute/request');
+});

@@ -8,14 +8,15 @@ Workload states:
 Every dispatch increments the workload's fence. Reports carrying an older fence are rejected, so a node that comes
 back after being declared lost cannot double-run or double-charge a workload.
 """
+import math
 import random
 import time
 
 from sqlalchemy import or_, select
 from sqlalchemy.orm.attributes import flag_modified
 
-from ..db import Member
-from . import audit_chain, catalog, inventory, metering, orgtree, settings, shield, verification
+from ..db import Member, Wallet
+from . import audit_chain, catalog, feed, inventory, metering, orgtree, settings, shield, verification
 from .models import (Challenge, Department, Gpu, Grant, Node, PlatformRule, Project, ProjectMember, Queue, Receipt,
                      UserProfile, Workload, WorkloadEvent)
 from .scheduler import GpuState, QueueState, Request, Running, schedule
@@ -34,6 +35,7 @@ class AllocationError(Exception):
 
 def event(db, workload, kind, message, **details):
     db.add(WorkloadEvent(workload_id=workload.id, kind=kind, message=message[:500], details=details))
+    feed.workload(db, workload, kind)
 
 
 def set_json(row, column, key, value):
@@ -47,7 +49,8 @@ def set_json(row, column, key, value):
 
 def pool_capacity_units(db, org_id, pool):
     nodes = list(db.scalars(select(Node).where(Node.org_id == org_id, Node.pool == pool, Node.lifecycle.in_(('ready', 'draining', 'burn-in')))))
-    return float(sum(1 for n in nodes for _ in db.scalars(select(Gpu.id).where(Gpu.node_id == n.id))))
+    blocked = inventory.blocked_gpus(db)  # a GPU claimed twice (sybil) counts once, for its first claim
+    return float(sum(1 for n in nodes for gid in db.scalars(select(Gpu.id).where(Gpu.node_id == n.id)) if gid not in blocked))
 
 
 def overlapping_grants(db, org_id, pool, starts, ends, exclude=None):
@@ -273,6 +276,76 @@ def submit(db, principal, project_id, template_name, name=None, profile=None, co
     return workload
 
 
+def estimate(db, principal, project_id, template_name, profile=None, count=1, pool=None, max_seconds=None, now=None):
+    """A quote for the request wizard: what a submission would hold and cost, and whether it could start now.
+    Read-only (nothing is held or written). The wait outlook is a snapshot of the pool, not a promise: the scheduler
+    decides at admission, and other people's work may arrive or finish first."""
+    now = now or time.time()
+    project = db.get(Project, project_id)
+    if not project or project.org_id != principal.org_id:
+        raise AllocationError(404, 'Project not found.')
+    if principal.role != 'admin' and orgtree.membership(db, principal.id, project.id) not in ('lead', 'member'):
+        raise AllocationError(403, 'You are not a member of this project.', 'not_member')
+    try:
+        tpl = get_template(template_name)
+    except KeyError as error:
+        raise AllocationError(400, str(error)) from error
+    profile = profile or 'whole'
+    try:
+        unit = catalog.profile_units(None, profile)
+    except ValueError as error:
+        raise AllocationError(400, str(error)) from error
+    if not 1 <= count <= 64:
+        raise AllocationError(400, 'Count must be between 1 and 64.')
+    units = unit * count
+    queue = orgtree.project_queue(db, project.id)
+    pool = pool or queue.pool
+    max_seconds = int(max_seconds or tpl['minutes'][1] * 60)
+    rates = settings.get(db, principal.org_id, 'rate_card')
+    rate = metering.rate_cents_hour(rates, tpl['kind'], units, 1.0, False)
+    wallet = db.scalar(select(Wallet).where(Wallet.owner_key == f'{principal.org_id}:project:{project.id}'))  # no row yet = no credits
+    available = (wallet.balance - wallet.held) if wallet else 0
+    qstates, gstates, running, pending, _ = build_state(db, principal.org_id, now)
+    in_pool = [g for g in gstates if g.schedulable and (pool is None or g.pool == pool)]
+    used = {}
+    for r in running:
+        for gpu_id, _start in r.placement:
+            share = 1.0 if r.profile == 'whole' else catalog.profile_units(None, r.profile)
+            used[gpu_id] = min(1.0, used.get(gpu_id, 0.0) + share)
+    sharing = ('fraction', 'timeslice') if profile.startswith('fraction-') else ('mig',) if profile.startswith('mig-') else None
+    big_enough = [g for g in in_pool if (not g.vram_mib or g.vram_mib >= tpl['min_vram_mib'] * min(1.0, unit))
+                  and (sharing is None or g.sharing in sharing)]
+    free_units = sum(max(0.0, 1.0 - used.get(g.id, 0.0)) for g in big_enough)
+    if profile == 'whole':
+        fits_now = sum(1 for g in big_enough if used.get(g.id, 0.0) <= 1e-9) >= count
+    else:
+        fits_now = sum(1 for g in big_enough if 1.0 - used.get(g.id, 0.0) >= unit - 1e-9) >= count
+    ahead = sum(1 for r in pending if r.pool in (None, pool) and r.priority >= PRIORITY[tpl['kind']][0])
+    from .scheduler import usage as queue_usage
+    in_use = queue_usage(qstates, running).get(queue.name, 0.0)
+    borrowed = queue.gpu_quota >= 0 and in_use + units > queue.gpu_quota + 1e-9
+    if not big_enough and sharing and in_pool:
+        kind_of = 'MIG slices' if sharing == ('mig',) else 'sharing (fractions)'
+        outlook, message = 'no_capacity', f'No ready GPU in pool {pool} is set up for {kind_of}. Request a whole GPU, or ask an operator to enable it.'
+    elif not big_enough:
+        outlook, message = 'no_capacity', f'No ready GPU in pool {pool} has the {tpl["min_vram_mib"] // 1024} GB this workload needs.'
+    elif len(big_enough) < count and profile == 'whole':
+        outlook, message = 'no_capacity', f'Pool {pool} has {len(big_enough)} suitable GPU(s); this asks for {count}.'
+    elif fits_now and not ahead:
+        outlook, message = 'now', 'Free capacity is available: it should start within a few seconds.'
+    else:
+        outlook, message = 'queued', (f'{ahead} request(s) of equal or higher priority are waiting in this pool.' if ahead
+                                      else 'The pool is busy: it waits for capacity to free up, or for borrowed work to be reclaimed.')
+    max_cost = int(math.ceil(rate * max_seconds / 3600))
+    return {'template': template_name, 'kind': tpl['kind'], 'profile': profile, 'count': count, 'units': round(units, 4), 'pool': pool,
+            'max_seconds': max_seconds, 'rate_cents_hour': round(rate, 2),
+            'borrowed_rate_cents_hour': round(metering.rate_cents_hour(rates, tpl['kind'], units, 1.0, True), 2),
+            'max_cost_cents': max_cost, 'available_cents': available, 'affordable': available >= max_cost,
+            'pool_gpus': len(in_pool), 'suitable_gpus': len(big_enough), 'free_units': round(free_units, 3), 'waiting_ahead': ahead,
+            'queue': {'name': queue.name, 'quota': queue.gpu_quota, 'used': round(in_use, 3)}, 'borrowed': borrowed,
+            'outlook': outlook, 'message': message}
+
+
 def _backend_for(db, org_id, pool):
     """Hybrid operation: pools listed in settings.cluster.kubernetes_pools are scheduled by KAI on the cluster; every
     other pool (bridge nodes on team laptops, simulated twin pools) by the embedded scheduler."""
@@ -401,11 +474,12 @@ def build_state(db, org_id, now):
     nodes = {n.id: n for n in db.scalars(select(Node).where(Node.org_id == org_id))}
     gpu_rows = list(db.scalars(select(Gpu).where(Gpu.node_id.in_(list(nodes))))) if nodes else []
     gstates = []
+    blocked = inventory.blocked_gpus(db) if gpu_rows else set()
     for g in gpu_rows:
         node = nodes[g.node_id]
         latest = inventory.HUB.latest(g.id)
         metrics = latest[1] if latest else (g.last_metrics or {})
-        gstates.append(GpuState(g.id, g.node_id, node.pool, g.catalog_id, g.sharing, g.vram_mib, inventory.schedulable(node, g, now),
+        gstates.append(GpuState(g.id, g.node_id, node.pool, g.catalog_id, g.sharing, g.vram_mib, inventory.schedulable(node, g, now) and g.id not in blocked,
                                 labels={'site': node.site, 'temp_c': metrics.get('temp_c'), 'reputation': verification.reputation(g.rep_alpha, g.rep_beta),
                                         'provenance': node.provenance, 'mig_allowed': list(g.mig_layout or [])}))
     running, pending = [], []

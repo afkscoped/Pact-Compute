@@ -121,11 +121,17 @@ def body(template, ids=None):
     return out
 
 
+STREAMS = {'/api/v2/stream'}
+
+
 def call(client, method, template, ids, use_ids_in_body=False):
     kwargs = {}
     b = body(template, ids if use_ids_in_body else None)
     if b is not None:
         kwargs['json'] = b
+    if template in STREAMS:  # read only the status line: never wait for the stream (its content is tested in test_live_stream)
+        with client.stream(method, fill(template, ids), **kwargs) as response:
+            return response.status_code, ''
     r = client.request(method, fill(template, ids), **kwargs)
     return r.status_code, r.text
 

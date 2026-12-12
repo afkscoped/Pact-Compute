@@ -13,7 +13,7 @@ from pydantic import BaseModel, Field, StringConstraints
 from sqlalchemy import desc, select
 from sqlalchemy.exc import IntegrityError
 
-from . import credits, datasets, live, market, outbox, pagination, ratelimit, storage
+from . import credits, datasets, live, market, outbox, pagination, ratelimit, schema, storage
 from .resilience import retry_db
 from .access import User, entity, require
 from .audit import compliance
@@ -22,7 +22,7 @@ from .db import Artifact, Attempt, Base, Event, FindingReview, Job, Login, Marke
 from .db import engine, record, scoped, session, sha, sqlite, uid
 from .policy import EXAMPLE, PolicyText, Revision, compile_local, parse_local, verify
 from .research import Scenario
-from .security import COOKIE, bootstrap, password_digest, password_ok, sign
+from .security import COOKIE, bootstrap, password_digest, sign
 from .incidents import router as incidents_router
 from .market_api import router as market_router
 from .explain import router as explain_router
@@ -31,6 +31,7 @@ from .campus_api import router as campus_router
 from .credits_api import router as credits_router
 from .platform import models as platform_models  # noqa: F401  (registers the v2 tables on Base)
 from .platform import controller as platform_controller
+from .platform import identity
 from .platform.api import install as install_platform
 
 
@@ -38,6 +39,8 @@ from .platform.api import install as install_platform
 async def startup(_app):
     if sqlite:
         Base.metadata.create_all(engine)
+    with engine.connect() as connection:
+        schema.warn_if_mismatched(connection, sqlite)  # a migrated database behind this code: say so loudly, keep running
     bootstrap()
     platform_controller.start()
     yield
@@ -79,6 +82,7 @@ class Credentials(BaseModel):
     username: str = Field(min_length=1, max_length=64)
     password: str = Field(min_length=1, max_length=200)
     workspace: Literal['producer', 'consumer', 'operations'] | None = None
+    code: str | None = Field(default=None, max_length=20)  # authenticator or recovery code, when MFA is enrolled
 
 
 class Registration(BaseModel):
@@ -118,7 +122,6 @@ class ReconcileInput(BaseModel):
 
 login_attempts = 'login'
 registration_attempts = 'register'
-DUMMY = password_digest(secrets.token_hex(16))
 
 
 Auth = Annotated[str | None, Header()]
@@ -133,7 +136,9 @@ def user_view(db, member):
 def health():
     with session() as db:
         db.execute(select(Organization.id).limit(1))
-    return {'status': 'ok', 'database': 'sqlite' if sqlite else 'postgresql'}
+    with engine.connect() as connection:
+        migrations = schema.status(connection, sqlite)
+    return {'status': 'ok', 'database': 'sqlite' if sqlite else 'postgresql', 'migrations': migrations}
 
 
 def limit_auth_attempts(request, bucket, limit, detail):
@@ -179,16 +184,22 @@ def register(body: Registration, request: Request, response: Response):
 @app.post('/api/v1/session')
 def login(body: Credentials, request: Request, response: Response):
     limit_auth_attempts(request, login_attempts, 12, 'Too many sign-in attempts. Try again in a minute.')
+    permitted = {'producer': ('producer',), 'consumer': ('consumer', 'submitter'),
+                 'operations': ('admin', 'operator', 'reviewer', 'researcher')}
+    failure = None
+    # The same checks as /api/v2/auth/login (failed-attempt lock, suspension, MFA): both issue the cookie /api/v2 accepts.
     with session(write=True) as db:
-        member = db.scalar(select(Member).where(Member.username == body.username))
-        if not password_ok(body.password, member.password if member else DUMMY) or not member:
-            raise HTTPException(401, 'Incorrect username or password.')
-        permitted = {'producer': ('producer',), 'consumer': ('consumer', 'submitter'),
-                     'operations': ('admin', 'operator', 'reviewer', 'researcher')}
-        if body.workspace and member.role not in permitted[body.workspace]:
-            raise HTTPException(403, 'This account is assigned to a different workspace.')
-        token = create_session(db, member)
-        result = user_view(db, member)
+        try:
+            token, member = identity.login(db, body.username, body.password, body.code,
+                                           request.client.host if request.client else None, request.headers.get('user-agent'))
+        except identity.AuthError as error:
+            failure = error  # commit the failure counter and sign-in event, then report
+        else:
+            if body.workspace and member.role not in permitted[body.workspace]:
+                raise HTTPException(403, 'This account is assigned to a different workspace.')  # rolls back the new session
+            result = user_view(db, member)
+    if failure:
+        raise failure
     set_session_cookie(response, token)
     return result
 

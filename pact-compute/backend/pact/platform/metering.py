@@ -16,8 +16,8 @@ import time
 from sqlalchemy import func, select
 
 from .. import credits as ledger
-from ..db import LedgerEntry, Wallet
-from . import settings, verification
+from ..db import LedgerEntry, Member, Wallet
+from . import feed, settings, verification
 from .models import Alert, Budget, Dispute, Gpu, MeterInterval, Node, Project, Workload, WorkloadEvent
 
 INTERVAL = 10.0
@@ -125,6 +125,43 @@ def period_start(period, now=None):
     return start.timestamp()
 
 
+def period_end(period, now=None):
+    """When the current budget period ends (None for a 'total' budget, which never resets)."""
+    import datetime as dt
+    now = now or time.time()
+    start = dt.datetime.fromtimestamp(period_start(period, now))
+    if period == 'week':
+        return (start + dt.timedelta(days=7)).timestamp()
+    if period == 'month':
+        return (start.replace(year=start.year + 1, month=1) if start.month == 12 else start.replace(month=start.month + 1)).timestamp()
+    return None
+
+
+DEFAULT_THRESHOLDS = [0.5, 0.8, 1.0]
+
+
+def forecast(spent, limit, rate, now, ends_at):
+    """When a budget reaches its limit at the current burn rate (cents and cents per hour). Pure."""
+    if not limit:
+        return {'ratio': None, 'limit_at': None, 'before_period_end': None}
+    if spent >= limit:
+        limit_at = now
+    else:
+        limit_at = now + (limit - spent) / rate * 3600 if rate > 0 else None
+    before = None if limit_at is None else (True if ends_at is None else limit_at < ends_at)
+    return {'ratio': spent / limit, 'limit_at': limit_at, 'before_period_end': before}
+
+
+def budget_status(db, b, now=None):
+    """Spend, burn rate and forecast for one budget in its current period."""
+    now = now or time.time()
+    spent = spent_cents(db, b.org_id, b.scope_type, b.scope_id, period_start(b.period, now))
+    rate = burn_rate(db, b.org_id, b.scope_type, b.scope_id, now=now)
+    ends = period_end(b.period, now)
+    return {'spent_cents': round(spent, 2), 'burn_cents_hour': round(rate, 2), 'period_ends_at': ends,
+            **forecast(spent, b.limit_cents, rate, now, ends)}
+
+
 def budgets_for(db, workload):
     return [b for b in db.scalars(select(Budget).where(Budget.org_id == workload.org_id))
             if (b.scope_type == 'project' and b.scope_id == workload.project_id) or (b.scope_type == 'member' and b.scope_id == workload.member_id)]
@@ -201,6 +238,7 @@ def meter(db, workload, now=None, samples_for=None, challenge_failed_at=None):
         start = end
     workload.metered_until = start
     if out:
+        feed.metered(db, workload, len(out))
         db.flush()
         settle_incremental(db, workload)
     return out
@@ -273,28 +311,44 @@ def resolve_dispute(db, actor, dispute_id, decision):
 
 
 def enforce_budgets(db, org_id, now=None):
-    """Soft thresholds raise budget alerts once; hard limits suspend running workloads in that scope."""
+    """Soft thresholds raise budget alerts once per period (always including 100 %), also sent to the monitoring webhook;
+    hard limits suspend running workloads in that scope."""
     now = now or time.time()
     from .inventory import ACTIVE
+    from .monitoring import notify
     actions = []
     for b in db.scalars(select(Budget).where(Budget.org_id == org_id)):
         since = period_start(b.period, now)
         spent = spent_cents(db, org_id, b.scope_type, b.scope_id, since)
         ratio = spent / b.limit_cents if b.limit_cents else 0
         label = f'{int(since)}'
-        for threshold in sorted(b.soft_thresholds or []):
-            tag = f'{label}:{threshold}'
-            if ratio >= threshold and tag not in (b.notified or []):
-                b.notified = list(b.notified or []) + [tag]
-                db.add(Alert(org_id=org_id, check_id=b.id, host=b.scope_type, service=f'budget/{b.scope_id}', kind='BUDGET',
-                             state='WARNING' if ratio < 1 else 'CRITICAL',
-                             message=f'{b.scope_type} budget at {ratio:.0%} ({spent / 100:.2f} of {b.limit_cents / 100:.2f} credits this {b.period})'))
+        crossed = [t for t in sorted(set(b.soft_thresholds or []) | {1.0}) if ratio >= t and f'{label}:{t}' not in (b.notified or [])]
+        if crossed:
+            b.notified = list(b.notified or []) + [f'{label}:{t}' for t in crossed]
+            outlook = forecast(spent, b.limit_cents, burn_rate(db, org_id, b.scope_type, b.scope_id, now=now), now, period_end(b.period, now))
+            when = '' if ratio >= 1 or outlook['limit_at'] is None else \
+                f'; at the current rate the limit is reached {time.strftime("%Y-%m-%d %H:%M", time.localtime(outlook["limit_at"]))}'
+        if crossed:
+            scope = db.get(Project, b.scope_id) if b.scope_type == 'project' else db.get(Member, b.scope_id)
+            name = (scope.slug if b.scope_type == 'project' else scope.username) if scope else b.scope_id
+            who = f'{b.scope_type} {name}'
+        for threshold in crossed:
+            state = 'WARNING' if threshold < 1 else 'CRITICAL'
+            message = (f'{who} budget passed {threshold:.0%}: now at {ratio:.0%} ({spent / 100:.2f} of {b.limit_cents / 100:.2f} '
+                       f'credits this {b.period}){when}')
+            budget_alert = Alert(org_id=org_id, check_id=b.id, host=b.scope_type, service=f'budget/{b.scope_id}', kind='BUDGET', state=state,
+                                 message=message, at=now)
+            db.add(budget_alert)
+            feed.alert(db, budget_alert)
+            notify(db, org_id, {'kind': 'BUDGET', 'host': b.scope_type, 'service': f'budget/{name}', 'state': state,
+                                'message': message, 'at': now})
         if spent >= b.limit_cents + b.overdraft_cents and b.hard_action == 'suspend':
             column = Workload.project_id if b.scope_type == 'project' else Workload.member_id
             for w in db.scalars(select(Workload).where(Workload.org_id == org_id, column == b.scope_id, Workload.status.in_(('running', 'admitted', 'starting')))):
                 w.status = 'suspending'
                 w.message = f'Suspended: the {b.scope_type} {b.period} budget is used up. It resumes from its checkpoint when credits are added.'
                 db.add(WorkloadEvent(workload_id=w.id, kind='BudgetSuspend', message=w.message))
+                feed.workload(db, w, 'BudgetSuspend')
                 actions.append(w.id)
     return actions
 

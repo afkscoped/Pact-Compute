@@ -57,6 +57,7 @@ V2_POLICY = {
     # workloads (project membership decides)
     ('GET', '/api/v2/templates'): (AUTHED, None),
     ('POST', '/api/v2/workloads'): (AUTHED, None),
+    ('POST', '/api/v2/workloads/estimate'): (AUTHED, None),  # read-only quote; project membership decides
     ('GET', '/api/v2/workloads'): (AUTHED, None),
     ('GET', '/api/v2/workloads/{workload_id}'): (AUTHED, None),
     ('POST', '/api/v2/workloads/{workload_id}/cancel'): (AUTHED, None),
@@ -105,6 +106,8 @@ V2_POLICY = {
     ('POST', '/api/v2/controller/tick'): (AUTHED, OPS),
     ('GET', '/api/v2/controller/status'): (AUTHED, READ_ALL),
     ('GET', '/api/v2/integrity'): (AUTHED, AUDIT),
+    ('GET', '/api/v2/stream'): (AUTHED, None),  # live notices, scoped per role inside (platform/feed.py)
+    ('GET', '/api/v2/carbon'): (AUTHED, None),  # public NESO grid data, same for every tenant
     # cluster and twin
     ('GET', '/api/v2/k8s/manifests'): (AUTHED, OPS),
     ('GET', '/api/v2/k8s/fake-gpu-values'): (AUTHED, OPS),
@@ -135,6 +138,7 @@ BODIES = {
     '/api/v2/grants/{grant_id}/extend': {'hours': 1},
     '/api/v2/grants/{grant_id}/revoke': {'reason': 'probe'},
     '/api/v2/workloads': {'project_id': 'nope', 'template': 'gemm-burn'},
+    '/api/v2/workloads/estimate': {'project_id': 'nope', 'template': 'gemm-burn'},
     '/api/v2/nodes/enrollments': {'node_id': 'probe-node', 'name': 'Probe'},
     '/api/v2/nodes/simulated': {'node_id': 'probe-sim', 'count': 1},
     '/api/v2/nodes/{node_id}/lifecycle': {'target': 'maintenance'},

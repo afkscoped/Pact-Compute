@@ -1,5 +1,57 @@
 # HANDOFF.md (live status — keep current)
 
+**12 Dec 2026, branch `claude/pact-compute-review-redesign-073fb8`:** includes all of `sasha/batch-1` plus the console redesign (role workspaces Compute/Machines/Control/Lab, Request wizard with live quote, Control room, Allocation timeline, live ticker) and `POST /api/v2/workloads/estimate`. Team-of-three setup, the full credentials list and answers to the teammate's questions are in **TEAM_HANDOFF.md**. Next batches, one at a time: **HANDOFF_TEAMMATE_A.md** (first: real GPUs, the team Tailscale network + interim shared server, G1–G3, R2, R3) then **HANDOFF_TEAMMATE_B.md** (after A's PR is merged: compose, monitoring, cluster builder, e2e + axe, Helm, S1/S2); each ends with a master prompt for the teammate's coding agent. Tests: backend 647 passed / 9 skipped, frontend 57 node tests, build clean. Database decision (owner): the team hub uses PostgreSQL in Docker Compose on the hub (H3), not Neon; the old Neon database stays untouched at 0008 and needs 0009 only if it is ever used again.
+
+## ⚠️ Before deploying (read first)
+
+**This batch needs migration 0009. The Neon database is at 0008 and needs `alembic upgrade head` before deploying, or console sign-in fails.** Console sign-in and every `/api/v1` request now read the v2 tables `p_user_profiles` and `p_session_meta` (migration 0009).
+
+1. Back up the database first (`BACKUP_RESTORE.md`). It is the team's database: upgrade only, never downgrade, drop or reset.
+2. From `pact-compute/`, with `PACT_DATABASE_URL` pointing at it: `alembic upgrade head`.
+3. Check: `GET /api/health` reports `"migrations"`. `current` means ready. `behind` means run step 2. `ahead` means the database is newer than this code, so deploy the newer code. `unknown` means it was never migrated or the version cannot be read. The API also logs a warning at startup when the database is not current. SQLite reports `not_applicable`, because it creates its tables at startup.
+
+## Handoff status (branch `sasha/batch-1`, updated 12 Dec 2026)
+
+Everything below is on `sasha/batch-1`, which is not merged yet. A single pull request to `main` is planned.
+
+**Done (commit):**
+* Console sign-in enforces the lock, suspension and MFA (login-bypass fix): `1573385`
+* R4 sybil detection: `22d7a37`
+* C3 budget forecast and 50/80/100 % alerts with a Discord-ready webhook: `fa3b776`
+* C2 live NESO carbon: `9f7481f`
+* C1 live event stream (`/api/v2/stream`): `738c6c2`
+* Review fixes: test webhook leak `6e97bd5`, live feed after sign-out `c713f54`, HANDOFF docs `c362ef2`
+* S3 carbon-aware twin policy: `fc3538b`
+* H6 Prometheus scrape job and Grafana dashboard: `fbb40e4` (not yet run against a live Prometheus or Grafana)
+* U5 first item, connect-a-GPU status and copy buttons: `9b29f50`
+* U3 per-person page with sign-in timeline: `8d18c67`
+* U2 metering lines on the workload page: `ca540f3`
+* Metrics escaping, HELP and TYPE: `f17abcd`; carbon notes when fetching is off: `733fd30`; migration check and Before deploying: `2971787`
+* CLAUDE.md working rules: `db33ae3`
+
+**Blocked (reason, and what unblocks it):**
+* H1 fresh PostgreSQL: needs a new Neon project or branch. The repo owner shares its URL privately.
+* H2 hosting: needs a host and a Tailscale tailnet. The repo owner decides the host and creates the tailnet.
+* H3 compose, H7 Helm, S1, S2: need Docker or a cluster. Install Docker Desktop and use `deploy/k8s/dev-cluster.ps1`.
+* H5 OIDC: needs an OAuth app. The repo owner creates a Google or GitHub OAuth app.
+* R1, R2, G1, G2 PCIe check, G3: need a real NVIDIA GPU. A teammate with one runs the agent.
+* R3 spot re-execution: needs a new agent-protocol command. The team agrees the protocol change.
+* U1 to U6: need the visual redesign agreed with the repo owner first.
+* W1: needs large downloads (Stable Diffusion weights, dataset).
+* R5, G4, H4: not part of Sasha's share. Left for the teammate.
+
+**Open risks:**
+* Migration 0009 must be applied before deploying (see Before deploying). `/api/health` `migrations` reports it.
+* `/api/v2/stream` limits each person to 3 streams per API process, not across replicas.
+* Grants, settings and health-check state changes publish no live notices yet, so those pages still poll.
+* The `events` table grows faster: one row per 10 s metering line per running workload, plus workload events and alerts.
+* R4 does not cover the Kubernetes backend (KAI schedules those pools).
+* The usage report's carbon total still uses the fixed `energy.grid_g_per_kwh`, not the live series.
+* The v1/v2 workspace-switch mismatch is still open (Known pitfalls, section 5).
+* H6 has not been run against a live Prometheus or Grafana.
+
+**Latest tests:** backend 642 passed / 10 skipped (isolated SQLite, outbound network blocked: 0 attempts), frontend build clean and 53 node tests.
+
 ## PACT-Compute 2.0 GPU platform: teammate handoff, 11 December 2026
 
 > **New here? Read this whole section first.** It tells you:
@@ -58,8 +110,8 @@ After the mentor review, PACT-Compute became an **admin-operated GPU allocation 
 | Workloads | `workloads/` | ✅ 8 templates (ResNet-50, BERT, LoRA, distributed train, LLM inference, embeddings, GEMM burn, JupyterLab workspace). ⚠️ Real-GPU throughput not measured |
 | CLI | `cli.py` (`scripts/pact.ps1`, `scripts/pact.sh`) | ✅ Commands: `login submit jobs logs verify grants quota credits budgets usage users audit rules nodes twin integrity k8s settings gpu` |
 | API | `api.py` → `/api/v2` | ✅ Authorization matrix test (`tests/v2_policy.py`) covers every route |
-| Console | `frontend/src/platform.tsx` | ✅ Works. ⚠️ Polling tables, mixed with old pages. A full redesign is planned (task U*) |
-| Migration | `backend/migrations/versions/0009_gpu_platform_v2_tables.py` | ✅ Upgrade, downgrade and upgrade clean on SQLite. ❌ Never applied to PostgreSQL |
+| Console | `frontend/src/platform.tsx`, `frontend/src/live.ts` | ✅ Works. Fleet, workload, usage pages refresh on live notices (`/api/v2/stream`, task C1) with polling as the fallback; other pages poll. ⚠️ Mixed with old pages. A full redesign is planned (task U*) |
+| Migration | `backend/migrations/versions/0009_gpu_platform_v2_tables.py` | ✅ Upgrade, downgrade and upgrade clean on SQLite and on a scratch PostgreSQL 16 (`alembic check` clean); CI applies it on PostgreSQL 18. ❌ Not yet on a hosted database (task H1) |
 
 **Verified on 11 December 2026:**
 * Backend: **596 passed, 9 skipped** (isolated SQLite).
@@ -99,7 +151,7 @@ After the mentor review, PACT-Compute became an **admin-operated GPU allocation 
 
 ### 3. How to run it
 
-All commands are Windows PowerShell from `pact-compute/` unless marked otherwise. Tested with Python 3.11 and 3.14, Node 22+ and Docker Desktop 4.x. A fresh clone of this branch passed the steps below on 12 December 2026.
+All commands are Windows PowerShell from `pact-compute/` unless marked otherwise. Tested with Python 3.11, 3.12 (CI's version; `uv python install 3.12` needs no system install) and 3.14, Node 22+ and Docker Desktop 4.x. Keep the clone outside OneDrive. A fresh clone of this branch passed the steps below on 12 December 2026.
 
 **3.1 Get the code** (clone to a SHORT path: under a deep path pip silently drops files):
 ```powershell
@@ -222,9 +274,9 @@ Legend:
   - [ ] T: login via OIDC that maps to existing members.
   - [ ] T: keep the password + MFA path.
   - [ ] T: tests.
-- [ ] **H6 (P3, T)** Observability.
-  - [ ] Scrape `/api/v2/metrics` (DCGM-compatible names) with Prometheus.
-  - [ ] Add a Grafana dashboard JSON to `deploy/`.
+- [x] **H6 (P3, T)** Observability. (12 Dec 2026, `sasha/batch-1`; checked statically and by a test scrape, **not yet run against a live Prometheus/Grafana**, which needs Docker)
+  - [x] Scrape `/api/v2/metrics` (DCGM-compatible names) with Prometheus (`deploy/monitoring/prometheus.yml`, read-only auditor token from a file).
+  - [x] Add a Grafana dashboard JSON to `deploy/` (`deploy/monitoring/grafana-pact-gpus.json`).
 - [ ] **H7 (P3, T)** Helm chart for the platform itself (API + controller) in `deploy/helm/`.
 
 #### R: Real GPUs and the novelty evaluation (plan phase D)
@@ -241,9 +293,9 @@ Legend:
   - [ ] Re-run it on another node and compare the outputs/hashes.
   - [ ] A mismatch disputes the intervals and cuts reputation.
   - [ ] Tests.
-- [ ] **R4 (P2, T)** Sybil detection.
-  - [ ] The same GPU UUID or board serial claimed by two nodes or accounts is flagged as an integrity finding and blocked from grants.
-  - [ ] Tests.
+- [x] **R4 (P2, T)** Sybil detection. (12 Dec 2026, branch `sasha/R4-sybil-detection`)
+  - [x] The same GPU UUID claimed by two nodes or accounts is flagged as an integrity finding and blocked from grants. Board serials are not collected by the agent yet, so only the UUID is compared.
+  - [x] Tests (`tests/test_platform_sybil.py`).
 - [ ] **R5 (P2, T)** Verifier evaluation for the report. Run each case with fixed seeds and report detection and false-alarm rates per layer:
   - [ ] honest agent;
   - [ ] replayed telemetry;
@@ -252,18 +304,18 @@ Legend:
   - [ ] throttled GPU.
 
 #### C: Real-time (plan phase C; the mentor's "the dashboard alone isn't saying much")
-- [ ] **C1 (P1, T)** Server push.
-  - [ ] Add `GET /api/v2/stream` (Server-Sent Events): job events, telemetry ticks, alerts, ledger lines.
-  - [ ] Authorize it per role, like the REST routes, and add it to `tests/v2_policy.py`.
-  - [ ] The console uses it, with polling as the fallback.
-- [ ] **C2 (P2, T)** Live carbon.
-  - [ ] Fetch GB carbon intensity from the free NESO API (no key), cached, with the existing file as fallback.
-  - [ ] Show it on the energy page.
-  - [ ] The twin can use the live series.
-- [ ] **C3 (P2, T)** Budget forecasting.
-  - [ ] Projected empty date per project.
-  - [ ] Alerts at 50/80/100 %.
-  - [ ] Email or Discord notification channels for Nagios-style alerts.
+- [x] **C1 (P1, T)** Server push. (12 Dec 2026, branch `sasha/batch-1`)
+  - [x] Add `GET /api/v2/stream` (Server-Sent Events): job events, telemetry ticks, alerts, ledger lines (metering lines; `platform/feed.py`).
+  - [x] Authorize it per role, like the REST routes, and add it to `tests/v2_policy.py`.
+  - [x] The console uses it, with polling as the fallback (`frontend/src/live.ts`, `useV2(path, pollMs, topics)`).
+- [x] **C2 (P2, T)** Live carbon. (12 Dec 2026, branch `sasha/C2-live-carbon`)
+  - [x] Fetch GB carbon intensity from the free NESO API (no key), cached, with the existing file as fallback (`carbon.gb_feed`, `GET /api/v2/carbon`).
+  - [x] Show it on the energy page (there is no separate energy page: *Usage and budgets* → Grid carbon now).
+  - [x] The twin can use the live series (`carbon: live` in the run settings; the result records `carbon_source`).
+- [x] **C3 (P2, T)** Budget forecasting. (12 Dec 2026, branch `sasha/C3-budget-forecast`)
+  - [x] Projected empty date per project (*Usage and budgets* → Project credits) and per budget (when its limit is reached).
+  - [x] Alerts at 50/80/100 % (100 % always alerts, also for budgets saved with the old 95 % default).
+  - [x] Discord notification channel: the monitoring webhook (`pact settings set monitoring webhook_url=<Discord webhook URL>`) now sends a Discord-compatible `content` field, carries budget alerts too, and is sent in the background. Email is not done: it needs a mail account (SMTP) the team does not have.
 
 #### U: UI redesign (plan §4: four workspaces by role; agree the look with the repo owner before building)
 - [ ] **U1 (P1, T)** Shell and design kit.
@@ -274,19 +326,19 @@ Legend:
   - [ ] Move the old exchange and research pages into Lab.
 - [ ] **U2 (P1, T)** *My compute*.
   - [ ] Request-GPU wizard: template → size → duration → live price/wait estimate.
-  - [ ] Live job page: progress, streaming utilisation/power chart, verification chips L1–L6, log tail, metering lines.
+  - [ ] Live job page: progress, streaming utilisation/power chart, verification chips L1–L6, log tail, metering lines. *(Partial, 12 Dec 2026, `sasha/batch-1`: metering lines added to the existing workload page, live via `/api/v2/stream`. Progress, chart and log tail already existed. Verification chips L1–L6 not done: the Verification panel lists L1–L5 and L6 does not exist yet, see R3.)*
   - [ ] Budget burn-down.
 - [ ] **U3 (P1, T)** *Control room*.
   - [ ] Fleet map: node → GPU → slice tiles coloured by occupant.
   - [ ] Allocation Gantt per GPU.
   - [ ] KAI queue tree with quota/used/borrowed bars.
-  - [ ] Per-person page with an auth timeline.
+  - [x] Per-person page with an auth timeline. (12 Dec 2026, `sasha/batch-1`: `#/platform/people/<id>`, linked from People and access)
   - [ ] Alerts board.
 - [ ] **U4 (P2, T)** Cluster builder.
   - [ ] Pick nodes → pool → slicing layout (MIG/fractions) → quotas.
   - [ ] Preview the YAML from `/api/v2/k8s/manifests`, then apply.
 - [ ] **U5 (P2, T)** *My machines*.
-  - [ ] Connect-a-GPU flow with a copyable agent command and a live "waiting for your machine" status.
+  - [x] Connect-a-GPU flow with a copyable agent command and a live "waiting for your machine" status. (12 Dec 2026, `sasha/batch-1`, inside the existing *Enroll a real GPU* panel)
   - [ ] Per-GPU live cards, earnings, reputation, downtime.
 - [ ] **U6 (P2, T)** Tests and help.
   - [ ] One Playwright flow per role.
@@ -301,7 +353,7 @@ Legend:
   - [ ] Reclaim count.
   - [ ] Fixed seeds.
   - [ ] A results table.
-- [ ] **S3 (P3, T)** Carbon-aware policy on the live NESO series vs. the baseline.
+- [x] **S3 (P3, T)** Carbon-aware policy on the live NESO series vs. the baseline. (12 Dec 2026, `sasha/batch-1`; in the embedded twin: `carbon_aware`, `carbon_defer_hours`)
 
 #### G: GPU driver and CUDA depth (plan phase G)
 - [ ] **G1 (P2, T)** NVML per-process accounting in the agent (which PID used which GPU, and how much); use it in verification.
@@ -324,8 +376,28 @@ Legend:
   * gangs use `kai.scheduler/batch-min-member`.
 * The API calls `kubectl` with the `KUBECONFIG` of the terminal it was started from.
 * Simulated telemetry is labelled `simulated`, and the console says so. Do not present it as real measurements.
+* `/api/v2` ignores the console's workspace switch: a member who switched to another workspace with `/api/v1/session/workspace` still gets their home workspace and role on `/api/v2` (and in the GPU platform pages). Not a privilege escalation, but confusing; deciding whether v2 should follow the switch is open.
+* Both sign-in endpoints must stay on `platform/identity.login`; a separate password check would bypass the lock, suspension and MFA again.
+* Since that change the old console's sign-in and every `/api/v1` request read the v2 tables `p_user_profiles` and `p_session_meta`. A PostgreSQL database still at migration 0008 (for example the `pact-campus` Neon project) must get `alembic upgrade head` (0009) before this code is deployed, or console sign-in fails. SQLite creates the tables at startup.
+* `/api/v2/stream` limits each person to 3 open streams **per API process**; with several API replicas the limit is per replica.
 
 ### 6. Progress log
+- 2026-12-12 (branch `sasha/batch-1`): U2 metering lines done. The workload page has a *Metering lines* panel: the newest 12 ten-second lines (time, GPU busy, verification status, charged or not, credits, Wh) and totals (verified share, charged and uncharged credits, energy); it refreshes on `meter` notices from the live stream (`frontend/src/metering.ts`, 2 node tests). No backend change: `GET /workloads/{id}/metrics` already returned the intervals. Checked: a simulated gemm-burn workload metered by real controller cycles returned 6 lines with exactly these fields. Full suite 642 passed / 10 skipped, frontend 53.
+- DECISION (needs teammate review): metering lines read the intervals the existing metrics route already returns, instead of a new `/intervals` route. Alternative: a dedicated paged route. Why: no API change; the metrics route caps at 2000 lines, which covers about 5.5 h of a running job; a long job would need the paged route.
+- 2026-12-12 (branch `sasha/batch-1`): U3 per-person page done. `#/platform/people/<id>` (admins and auditors, the roles `GET /users/{id}` allows; names in the Directory link to it for them) shows the account, MFA and failed sign-ins, projects and SSH keys, a plain-English sign-in timeline (`frontend/src/people.ts`, 2 node tests), sessions and API tokens (prefix only). Frontend only, from the existing route. Checked against the API: an auditor gets the timeline (account created, wrong password, signed in, suspended) and sessions; an operator gets 403; an unknown id 404. Full suite 642 passed / 10 skipped, frontend 51.
+- DECISION (needs teammate review): the per-person view is a separate route like the workload detail page, not the "entity drawer" of the redesign plan (U1 not agreed). Alternative: build the drawer component first. Why: reuses an existing pattern; the content can move into a drawer later unchanged.
+- 2026-12-12 (branch `sasha/batch-1`): U5 first item done. The *Enroll a real GPU* panel now has copy buttons for the token and the agent command and a live status line that follows the new node (waiting for the machine, connected and running burn-in checks with the GPUs found, ready, or stopped reporting) by polling the existing `GET /nodes/{id}` every 3 s until it is ready (`frontend/src/enrollment.ts`, 2 node tests). Checked against the API: requested, then burn-in with the RTX 4050 found, then ready. Full suite 642 passed / 10 skipped, frontend 49.
+- DECISION (needs teammate review): U5 "connect a GPU" built inside the existing Fleet page panel with existing components and polling, instead of a new *My machines* workspace (U1 redesign not agreed). Alternative: wait for U1. Why: small, additive, and easy to move into the workspace later.
+- 2026-12-12 (branch `sasha/batch-1`): "Before deploying" sections at the top of this file and the README (migration 0009; the Neon database is at 0008). New `pact/schema.py`: `/api/health` reports `migrations` (current, behind, ahead, unknown, or not_applicable on SQLite) and startup logs a warning when a migrated database is not current; it never stops the API. Checked on PostgreSQL 16 (scratch pgserver): no version unknown, 0008 behind, head current. Tests `tests/test_schema_check.py` (5). Full suite 642 passed / 10 skipped, frontend 47.
+- 2026-12-12 (branch `sasha/batch-1`): carbon notes now say "Live fetching is switched off (PACT_LIVE_CARBON=0)" when it is, instead of claiming the source could not be reached (`tests/test_live_carbon.py`). Full suite 637 passed / 10 skipped, frontend 47.
+- 2026-12-12 (branch `sasha/batch-1`): `/api/v2/metrics` now escapes backslashes, quotes and newlines in label values and writes one `# HELP` and `# TYPE` line per metric family (energy is a counter, the rest gauges), with each family's samples together. Metric names are unchanged, so the H6 dashboard and scrape job still match (`tests/test_monitoring_assets.py`). Full suite 636 passed / 10 skipped, frontend 47.
+- 2026-12-12 (branch `sasha/batch-1`): H6 done as configuration. Design calls: a dedicated auditor account with a `read`-only API token scrapes `/api/v2/metrics` (auditor is the least role the route allows); the token lives in a `credentials_file`, never in the YAML; the dashboard uses a datasource variable (no guessed Grafana UIDs) and Node/Provenance filters so simulated GPUs are never mixed up with measured ones. `deploy/monitoring/` holds `prometheus.yml`, `grafana-pact-gpus.json` (10 panels) and a README. Verified: `tests/test_monitoring_assets.py` (5): every queried metric is one the API emits, the scrape path is the real route (a wrong path fails the test), no token in the file, a read-only auditor token scrapes valid Prometheus sample lines, a consumer token gets 403; full suite 635 passed / 10 skipped, frontend build + 47 tests. Left: a live Prometheus + Grafana run (Docker, `dev-cluster.ps1 -Monitoring`); `/api/v2/metrics` has no `# HELP`/`# TYPE` lines and does not escape quotes in label values (real GPU names contain none).
+- 2026-12-12 (branch `sasha/batch-1`): S3 done in the embedded digital twin. Design calls: batch and train jobs (not inference, interactive or distributed) are held while the current half hour is dirtier than the median of the next 24 h of the carbon series (a forecast NESO publishes, so no hindsight), for at most `carbon_defer_hours` (default 6, range 0-48) after arrival; held jobs are re-checked at each half-hour boundary or when the first reaches its cap. New twin settings `carbon_aware`, `carbon_defer_hours`; new summary fields `mean_carbon_g_kwh`, `carbon_deferred_jobs`, `longest_deferral_h` (additive; with the policy off, results are identical to before). Console: what-if variant *Carbon-aware batch and training* and two result rows. Verified: 3 new tests on a controlled day/night grid, full suite 630 passed / 10 skipped (0 outbound network attempts), frontend build + 47 tests. Simulation on the live NESO forecast of 12 Dec 2026 (109-246 g/kWh; synthetic load 0.6, 16 nodes, 24 h, seeds 1-3): mean intensity 207 -> 193-197 g/kWh (5-7 %); batch p95 wait ~23 s -> ~6 h (the cap); 4-5 fewer of ~580 jobs finished inside the 24 h window. Total kg CO2 fell ~12 %, but partly because work moved past the window, so quote g/kWh. Simulated, not measured.
+- 2026-12-12 (branch `sasha/batch-1`): C1 done. v2 writers now also publish notices to the transactional outbox (`events`, types `p_workload`, `p_alert`, `p_meter`) in the same transaction as the change (`platform/feed.py`). `GET /api/v2/stream` follows the market notice stream: async, a short read-only session per poll, `outbox.horizon`, resume by sequence with Last-Event-ID, 24 s per connection, keepalives, a telemetry tick every 5 s, at most 3 streams per person (slots expire on their own). Notices carry only topic, kind and id; pages refetch their scoped REST route, so the stream carries no tenant data. The session or API token is re-checked read-only on every poll (`token_principal(touch=False)`); suspension or sign-out ends the stream with `event: end`. A full page is drained without pausing. Console: `useV2(path, pollMs, topics)` refreshes on notices and keeps polling (4x slower while live, unchanged when the stream is down); Health, Allocations, People, Integrity and Twin pages keep plain polling. Verified: 9 stream tests (bounded) + 6 node tests, full suite 626 passed / 10 skipped, frontend build + 47 tests, five repeat runs without a flake, and a real uvicorn server: a curl stream received 21 workload, 7 metering and telemetry notices while the demo was seeded, a consumer's stream named only the 4 workloads she may see (of 7), and signing out ended her open stream. Left: the per-person cap is per API process; grants, settings and check-state changes publish no notices yet (those pages poll).
+- 2026-12-12 (branch `sasha/C2-live-carbon`): C2 done. `pact.carbon.gb_feed` serves the NESO 24 h forecast, refetched after 30 min, with at most one attempt per 5 min after a failure; it falls back to the last fetch ("cached", with its age) and then to the recorded October 2025 file by time of day ("recorded, not today's grid"). `PACT_LIVE_CARBON=0` turns the fetch off; under pytest it is off unless a test turns it on. New route `GET /api/v2/carbon` (any signed-in role; in `tests/v2_policy.py`). Console: *Grid carbon now* panel with the 24 h chart and the cleanest half hour; twin form option *Grid carbon: live*. Verified: 4 new tests (fail before), full suite 602 passed / 10 skipped, frontend build + 41 tests, and a real call to the NESO API (1.7 s first call, cached after). Left: the usage report's carbon figure still uses the configured `energy.grid_g_per_kwh`, not the live series (a per-interval carbon join is a bigger change).
+- 2026-12-12 (branch `sasha/C3-budget-forecast`): C3 done. `metering.forecast`/`budget_status`/`period_end` give each budget's limit date at the current 15-minute burn rate and whether that is before the period ends; `/api/v2/budgets` returns them. Budget alerts always include 100 %, name the project or person, and go to the monitoring webhook. `monitoring._webhook` adds Discord's `content` field and posts from a background thread (it used to block the controller's write transaction for up to 3 s per alert). Console: budget forecast line and a *Project credits* panel. Verified: 5 new tests (all fail before), full suite 601 passed / 10 skipped, frontend build + 41 tests, and a run over the API with a real local HTTP webhook receiving the 50/80/100 % alerts. Left: email channel (needs SMTP).
+- 2026-12-12 (branch `sasha/R4-sybil-detection`): R4 done. `inventory.gpu_claims` finds NVIDIA UUIDs claimed by more than one non-retired node, in any organisation. The earliest-enrolled claim keeps working; later claims are left out of scheduling (`build_state`) and of grant pool capacity (`pool_capacity_units`), and show a "duplicate GPU" reason in the fleet view. New `sybil` integrity detector: critical for a blocked copy, warning for the original; claims in other organisations are counted, never named. Verified: 3 new tests (2 fail before the change), full suite 599 passed / 10 skipped, frontend build + 41 tests, and two agents enrolling the same UUID through the HTTP routes. Left: board serials (agent change), and a blocked copy that was enrolled first by mistake has to be retired by an admin (no "swap which one is real" button).
+- 2026-12-12 (branch `sasha/fix-v1-login-bypass`): the console sign-in `/api/v1/session` skipped the account lock, suspension and MFA that `/api/v2/auth/login` enforces, and `/api/v2` accepted its cookie (an MFA account reached `/api/v2` with only a password; a suspended account could sign back in to the console). It now uses `identity.login`; v1 requests also refuse sessions v2 refuses; the sign-in form asks for the code when MFA is enrolled. Tests: `tests/test_login_parity.py` (3 of 5 fail before the fix). Also verified this day on a fresh clone: Python 3.12 lock install, migrations and `tests/postgres` on a local PostgreSQL 16 (via `pgserver`).
 - 2026-12-12: Merged into `main` (PR #7). CI found a flaky reclaim tie-break (in-quota job reclaimed before borrowed work when start times tied) and a stale migration-head test; both fixed. CI applied migration 0009 cleanly on PostgreSQL 18.
 - 2026-12-11: Platform implemented; live Kubernetes verified on Docker Desktop; audit and plan written (`PACT-Compute_Plan_v3.md`); this handoff written. Next: H1, H2, R1, C1, U1.
 

@@ -6,18 +6,20 @@ with scopes, used by the `pact` CLI). Node agents authenticate with `Authorizati
 consumer/researcher/submitter (their projects), producer (their nodes and earnings). Project leads manage their
 project's members and request grants.
 """
+import asyncio
 import time
 from typing import Annotated, Literal
 
 from fastapi import APIRouter, Cookie, Depends, Header, HTTPException, Query, Request, Response
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, StreamingResponse
+from starlette.concurrency import run_in_threadpool
 from pydantic import BaseModel, Field
 from sqlalchemy import desc, func, select
 
 from ..config import COOKIE_SECURE, SESSION_SECONDS
 from ..db import LedgerEntry, Member, session
 from ..security import COOKIE
-from . import (allocation, audit_chain, catalog, identity, inventory, logs, metering, monitoring, orgtree, settings, shield,
+from . import (allocation, audit_chain, catalog, feed, identity, inventory, logs, metering, monitoring, orgtree, settings, shield,
                verification)
 from .identity import AuthError, Principal
 from .models import (Budget, Challenge, Department, Dispute, Gpu, Grant, MeterInterval, Node, PlatformRule, Project, Receipt,
@@ -563,6 +565,15 @@ def submit_workload(body: WorkloadBody, p: P):
         return allocation.workload_view(db, w)
 
 
+@router.post('/workloads/estimate')
+def estimate_workload(body: WorkloadBody, p: P):
+    """The request wizard's live quote: maximum hold, hourly rate, project credits left and a wait outlook. Writes nothing."""
+    with session() as db:
+        project = project_or_404(db, p, body.project_id)
+        return allocation.estimate(db, p, project.id, body.template, body.profile, body.count, body.pool,
+                                   body.max_hours * 3600 if body.max_hours else None)
+
+
 @router.get('/workloads')
 def list_workloads(p: P, status: str | None = None, project: str | None = None, mine: bool = False, limit: int = Query(200, le=1000)):
     with session() as db:
@@ -844,16 +855,25 @@ def prometheus(p: P):
     """Prometheus text exposition with DCGM-compatible metric names, so Grafana dashboards built for dcgm-exporter work."""
     need(p, *READ_ALL)
     from fastapi.responses import PlainTextResponse
-    lines = []
+
+    def value(v):  # text-format label escaping: backslash, double quote and newline
+        return str(v).replace('\\', '\\\\').replace('"', '\\"').replace('\n', '\\n')
+    families = {name: [] for name in inventory.DCGM.values()}  # each family's samples together, after its HELP and TYPE
     with session() as db:
         for node in db.scalars(select(Node).where(Node.org_id == p.org_id)):
             for gpu in db.scalars(select(Gpu).where(Gpu.node_id == node.id)):
                 latest = inventory.HUB.latest(gpu.id)
                 metrics = latest[1] if latest else gpu.last_metrics or {}
-                labels = f'gpu="{gpu.index}",UUID="{gpu.uuid or gpu.id}",Hostname="{node.id}",modelName="{gpu.model}",provenance="{node.provenance}"'
+                labels = ','.join(f'{k}="{value(v)}"' for k, v in (('gpu', gpu.index), ('UUID', gpu.uuid or gpu.id), ('Hostname', node.id),
+                                                                    ('modelName', gpu.model), ('provenance', node.provenance)))
                 for key, name in inventory.DCGM.items():
                     if metrics.get(key) is not None:
-                        lines.append(f'{name}{{{labels}}} {metrics[key]}')
+                        families[name].append(f'{name}{{{labels}}} {metrics[key]}')
+    lines = []
+    for name, samples in families.items():
+        if samples:
+            kind, text = inventory.DCGM_HELP[name]
+            lines += [f'# HELP {name} {text}', f'# TYPE {name} {kind}', *samples]
     return PlainTextResponse('\n'.join(lines) + '\n')
 
 
@@ -1014,7 +1034,7 @@ class BudgetBody(BaseModel):
     limit_credits: float = Field(ge=0, le=10_000_000)
     burn_limit_credits_hour: float | None = Field(default=None, ge=0)
     max_concurrent_gpus: float | None = Field(default=None, ge=0, le=1000)
-    soft_thresholds: list[float] = Field(default_factory=lambda: [0.5, 0.8, 0.95])
+    soft_thresholds: list[float] = Field(default_factory=lambda: list(metering.DEFAULT_THRESHOLDS))
     hard_action: Literal['suspend', 'block'] = 'suspend'
     overdraft_credits: float = Field(default=0, ge=0)
 
@@ -1025,9 +1045,7 @@ def budgets(p: P):
     with session() as db:
         out = []
         for b in db.scalars(select(Budget).where(Budget.org_id == p.org_id)):
-            spent = metering.spent_cents(db, p.org_id, b.scope_type, b.scope_id, metering.period_start(b.period))
-            out.append({**budget_view(b), 'spent_cents': round(spent, 2),
-                        'burn_cents_hour': round(metering.burn_rate(db, p.org_id, b.scope_type, b.scope_id), 2)})
+            out.append({**budget_view(b), **metering.budget_status(db, b)})
         return out
 
 
@@ -1382,11 +1400,73 @@ def twin_defaults(p: P):
                        'synthetic': 'Poisson arrivals with a diurnal cycle and heavy-tailed durations (illustrative)'}}
 
 
+# ---------------------------------------------------------------- Live feed (Server-Sent Events)
+
+@router.get('/stream')
+async def live_stream(request: Request, authorization: Annotated[str | None, Header()] = None,
+                      raw: Annotated[str | None, Cookie(alias=COOKIE)] = None, last_event_id: Annotated[str | None, Header()] = None):
+    """Notices of workload events, alerts and metering lines the caller may see, plus a telemetry tick every few seconds.
+    Read-only: the session or token is checked without a write and re-checked on every poll (see platform/feed.py)."""
+    bearer = _bearer(authorization)
+
+    def start():
+        with session() as db:
+            p = feed.authenticate(db, raw, bearer)
+            newest = db.scalar(select(func.max(feed.Event.seq))) or 0
+        return p, newest
+    p, newest = await run_in_threadpool(start)
+    if p is None:
+        raise HTTPException(401, 'Sign in, or pass an API token: Authorization: Bearer pact_...')
+    slot = feed.acquire(p.id)
+    if slot is None:
+        raise HTTPException(429, f'At most {feed.MAX_STREAMS} live streams per person. Close another tab and try again.')
+    cursor = min(int(last_event_id), newest) if last_event_id and last_event_id.isdecimal() and len(last_event_id) < 18 else newest
+
+    def read(cursor, gaps):
+        with session() as db:
+            return feed.poll(db, p, cursor, gaps, raw, bearer)
+
+    async def stream():
+        position, gaps, last_tick = cursor, {}, 0.0
+        try:
+            yield 'retry: 3000\nevent: ready\ndata: {}\n\n'
+            stop = time.monotonic() + feed.WINDOW
+            while time.monotonic() < stop and not await request.is_disconnected():
+                allowed, position, notices, more = await run_in_threadpool(read, position, gaps)
+                if not allowed:
+                    yield 'event: end\ndata: {"reason": "signed_out"}\n\n'
+                    return
+                for line in notices:
+                    yield line
+                now = time.monotonic()
+                if now - last_tick >= feed.TELEMETRY_EVERY:
+                    last_tick = now
+                    yield f'event: telemetry\ndata: {{"at": {time.time():.3f}}}\n\n'
+                elif not notices:
+                    yield ': keepalive\n\n'
+                if not more:  # draining a backlog (reconnect after a burst) does not wait between full pages
+                    await asyncio.sleep(feed.PAUSE)
+        finally:
+            feed.release(p.id, slot)
+
+    return StreamingResponse(stream(), media_type='text/event-stream', headers={'X-Accel-Buffering': 'no', 'Cache-Control': 'no-store'})
+
+
+# ---------------------------------------------------------------- Grid carbon
+
+@router.get('/carbon')
+def grid_carbon(_p: P):
+    """GB grid carbon intensity now and for the next 24 h (public NESO data), labelled live, cached or recorded.
+    No database session: a slow fetch must not hold one (the feed itself caps fetches and retries)."""
+    from .. import carbon
+    return carbon.gb_feed()
+
+
 # ---------------------------------------------------------------- Integrity scan
 
 @router.get('/integrity')
 def integrity_scan(p: P, days: float = Query(7.0, ge=0.1, le=90), only: str | None = None):
-    """Cross-interval abuse detectors (hoarding, self-dealing, credit rings, separation of duties, challenge gaming)."""
+    """Cross-interval abuse detectors (hoarding, self-dealing, credit rings, separation of duties, challenge gaming, sybil GPUs)."""
     need(p, 'admin', 'auditor')
     from . import integrity
     with session() as db:

@@ -1,5 +1,13 @@
 # PACT-Compute
 
+## ⚠️ Before deploying (read first)
+
+**This batch needs migration 0009. The Neon database is at 0008 and needs `alembic upgrade head` before deploying, or console sign-in fails.** Console sign-in and every `/api/v1` request now read the v2 tables `p_user_profiles` and `p_session_meta` (migration 0009).
+
+1. Back up the database first (`BACKUP_RESTORE.md`). It is the team's database: upgrade only, never downgrade, drop or reset.
+2. From `pact-compute/`, with `PACT_DATABASE_URL` pointing at it: `alembic upgrade head`.
+3. Check: `GET /api/health` reports `"migrations"`. `current` means ready. `behind` means run step 2. `ahead` means the database is newer than this code, so deploy the newer code. `unknown` means it was never migrated or the version cannot be read. The API also logs a warning at startup when the database is not current. SQLite reports `not_applicable`, because it creates its tables at startup.
+
 Current RC preparation (13 November 2026): [release assessment](../reports/release-candidate/RELEASE_ASSESSMENT.md), [validation commands](../reports/release-candidate/VALIDATION.md), [hosted staging procedure](../reports/release-candidate/HOSTED_STAGING_VERIFICATION.md) and [local commit plan](../reports/release-candidate/COMMIT_PLAN.md) are the current release index. The completed milestone and [technical inventory](../reports/final-validation/FINAL_TECHNICAL_REPORT.md) remain in reports/final-validation. No commit, push, merge or production change was performed.
 
 PACT-Compute is a GPU job control plane with a React console, FastAPI API, independent worker, and native GPU runner. A reviewer turns an agreement into an approved policy. The control plane checks it at admission and dispatch. The runner executes a pretrained image embedding model and returns a checksummed artifact. An independent monitor reconstructs policy outcomes from execution events.
@@ -152,7 +160,7 @@ Results are written to `.local/evaluations/campus-rq1.json` and `campus-study.js
 
 ### Campus credits
 
-Every member has a credit wallet in each workspace; open **Credits** in the console or the chip in the top bar. Students receive a weekly grant (`PACT_WEEKLY_GRANT_CREDITS`, default 50 credits). Confirming a booking holds the quote's maximum charge and is refused when the wallet is short. When the job ends the hold is released, the actual GPU usage is charged, and the producer workspace's treasury is paid. Admins and operators can top up every student wallet from the Credits page (`POST /api/v1/credits/grants`). Every change is an append-only ledger row; run `alembic upgrade head` once to create the tables (schema head `0008`).
+Every member has a credit wallet in each workspace; open **Credits** in the console or the chip in the top bar. Students receive a weekly grant (`PACT_WEEKLY_GRANT_CREDITS`, default 50 credits). Confirming a booking holds the quote's maximum charge and is refused when the wallet is short. When the job ends the hold is released, the actual GPU usage is charged, and the producer workspace's treasury is paid. Admins and operators can top up every student wallet from the Credits page (`POST /api/v1/credits/grants`). Every change is an append-only ledger row; run `alembic upgrade head` once to create the tables (schema head `0009`).
 
 ## Reproduce the publication study
 

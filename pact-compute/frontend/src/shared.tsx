@@ -50,11 +50,16 @@ async function request(path: string, options: RequestInit = {}): Promise<Respons
   const response = await fetch('/api/v1' + path, { ...options, headers });
   if (!response.ok) {
     const failure = await response.json().catch(() => ({}));
-    throw new Error(typeof failure.detail === 'string' ? failure.detail : Array.isArray(failure.detail)
+    throw new RequestError(typeof failure.detail === 'string' ? failure.detail : Array.isArray(failure.detail)
       ? failure.detail.map((entry: { msg: string }) => entry.msg).join(' · ')
-      : 'Request failed (' + response.status + ').');
+      : 'Request failed (' + response.status + ').', typeof failure.code === 'string' ? failure.code : null);
   }
   return response;
+}
+
+// An API failure, with the machine-readable code some endpoints add (for example 'mfa_required' at sign-in).
+export class RequestError extends Error {
+  constructor(message: string, public code: string | null) { super(message); }
 }
 
 export async function api<T>(path: string, options: RequestInit = {}): Promise<T> {

@@ -146,7 +146,7 @@ def session_principal(db, raw, touch=True):
     return Principal(member.id, member.username, member.org_id, member.role, 'session', (), bool(meta and meta.mfa_passed))
 
 
-def token_principal(db, raw, ip=None):
+def token_principal(db, raw, ip=None, touch=True):
     if not raw or not raw.startswith('pact_'):
         return None
     row = db.scalar(select(ApiToken).where(ApiToken.digest == hashlib.sha256(raw.encode()).hexdigest()))
@@ -157,7 +157,7 @@ def token_principal(db, raw, ip=None):
     prof = db.get(UserProfile, member.id)
     if prof and prof.status in ('suspended', 'deactivated'):
         return None
-    if not row.last_used_at or now - row.last_used_at > 30:
+    if touch and (not row.last_used_at or now - row.last_used_at > 30):
         row.last_used_at, row.last_used_ip = now, ip
     return Principal(member.id, member.username, row.org_id, member.role, 'token', tuple(row.scopes), False)
 
