@@ -1,6 +1,6 @@
 import { lazy, Suspense, useEffect, useRef, useState, type FormEvent } from 'react';
 import { createRoot } from 'react-dom/client';
-import { Activity, ArrowRight, BarChart3, BookOpen, Boxes, CalendarCheck, CalendarClock, ChevronsUpDown, Coins, Cpu, Database, FileCheck2, FlaskConical, Gauge, GraduationCap, HeartPulse, KeyRound, LayoutDashboard, LifeBuoy, Lightbulb, ListOrdered, LogOut, Menu, Moon, Network, Play, ScanSearch, Search, Server, ShieldAlert, ShieldCheck, Sparkles, Store, Sun, UserCog, Users, Wand2 } from 'lucide-react';
+import { Activity, ArrowRight, BarChart3, BookOpen, Boxes, CalendarCheck, CalendarClock, ChevronsUpDown, Coins, Cpu, Database, FileCheck2, FlaskConical, Gauge, GanttChart, GraduationCap, HeartPulse, Home, KeyRound, LayoutDashboard, LayoutGrid, Leaf, LifeBuoy, Lightbulb, ListOrdered, LogOut, Menu, Moon, Network, Play, Plus, Radio, ScanSearch, Search, Server, ShieldAlert, ShieldCheck, Sparkles, Store, Sun, Users, Wand2, type LucideIcon } from 'lucide-react';
 import { Toaster } from 'sonner';
 import '@fontsource-variable/inter';
 import '@fontsource-variable/jetbrains-mono';
@@ -14,6 +14,10 @@ import { Button, DropdownContent, DropdownItem, DropdownLabel, DropdownMenu, Dro
 import { CommandPalette } from './ui/command-palette';
 import { HelpProvider, PlainToggle } from './help/kit';
 import { cn } from './lib/cn';
+import { describeNotice } from './live';
+import { useLiveStatus, useNotices } from './v2';
+import { StatusDot } from './ui/kit';
+import { homeFor, matchNav, navFor, resolveRoute, workspaceFor, workspacesFor, type NavDef, type WorkspaceId } from './workspaces';
 import '@xyflow/react/dist/style.css';
 import './generated/tailwind.css';
 
@@ -31,10 +35,18 @@ const PolicyStudio = lazy(() => campus().then(m => ({ default: m.PolicyStudio })
 const AuditLab = lazy(() => campus().then(m => ({ default: m.AuditLab })));
 const SimulationLab = lazy(() => campus().then(m => ({ default: m.SimulationLab })));
 const StudyResults = lazy(() => campus().then(m => ({ default: m.StudyResults })));
-const CAMPUS = ['/campus', '/campus/policies', '/campus/audit', '/campus/simulate', '/campus/results'];
 const Credits = lazy(() => import('./credits').then(m => ({ default: m.Credits })));
 const PlatformRoute = lazy(() => import('./platform').then(m => ({ default: m.PlatformRoute })));
 const CreditChip = lazy(() => import('./credits').then(m => ({ default: m.CreditChip })));
+const ComputeHome = lazy(() => import('./compute').then(m => ({ default: m.ComputeHome })));
+const RequestWizard = lazy(() => import('./compute').then(m => ({ default: m.RequestWizard })));
+const MachinesHome = lazy(() => import('./machines').then(m => ({ default: m.MachinesHome })));
+const control = () => import('./control');
+const ControlRoom = lazy(() => control().then(m => ({ default: m.ControlRoom })));
+const AllocationTimeline = lazy(() => control().then(m => ({ default: m.AllocationTimeline })));
+const lab = () => import('./lab');
+const LabHome = lazy(() => lab().then(m => ({ default: m.LabHome })));
+const CarbonPage = lazy(() => lab().then(m => ({ default: m.CarbonPage })));
 
 type Theme = 'dark' | 'light';
 function initialTheme(): Theme {
@@ -53,41 +65,19 @@ function useTheme() {
   return [theme, flip] as const;
 }
 
-type NavItem = { path: string; title: string; icon: typeof Activity; group: string; roles?: string[] };
-const PLATFORM_READ = ['admin', 'operator', 'auditor'];
-const nav: NavItem[] = [
-  { path: '/learn', title: 'Learn', icon: Lightbulb, group: 'Start here' },
-  { path: '/', title: 'Overview', icon: LayoutDashboard, group: 'Workspace' },
-  { path: '/market', title: 'GPU exchange', icon: Store, group: 'Workspace' },
-  { path: '/bookings', title: 'Bookings', icon: CalendarCheck, group: 'Workspace' },
-  { path: '/jobs', title: 'Job queue', icon: ListOrdered, group: 'Workspace' },
-  { path: '/agreements', title: 'Agreements', icon: FileCheck2, group: 'Workspace' },
-  { path: '/capacity', title: 'Compute capacity', icon: Cpu, group: 'Workspace' },
-  { path: '/credits', title: 'Credits', icon: Coins, group: 'Workspace' },
-  { path: '/team', title: 'Team', icon: Users, group: 'Workspace' },
-  { path: '/incidents', title: 'Incidents', icon: LifeBuoy, group: 'Workspace' },
-  { path: '/explain', title: 'Explainable AI', icon: BookOpen, group: 'Workspace' },
-  { path: '/platform/fleet', title: 'GPU fleet', icon: Server, group: 'GPU platform' },
-  { path: '/platform/workloads', title: 'Workloads', icon: Boxes, group: 'GPU platform' },
-  { path: '/platform/allocations', title: 'Allocations', icon: CalendarClock, group: 'GPU platform' },
-  { path: '/platform/usage', title: 'Usage and budgets', icon: Gauge, group: 'GPU platform', roles: PLATFORM_READ },
-  { path: '/platform/people', title: 'People and access', icon: UserCog, group: 'GPU platform', roles: PLATFORM_READ },
-  { path: '/platform/health', title: 'Fleet health', icon: HeartPulse, group: 'GPU platform', roles: PLATFORM_READ },
-  { path: '/platform/integrity', title: 'Integrity', icon: ShieldAlert, group: 'GPU platform', roles: ['admin', 'auditor'] },
-  { path: '/platform/twin', title: 'Digital twin', icon: Network, group: 'GPU platform', roles: PLATFORM_READ },
-  { path: '/campus', title: 'Campus overview', icon: GraduationCap, group: 'Campus research' },
-  { path: '/campus/policies', title: 'Policy studio', icon: Wand2, group: 'Campus research' },
-  { path: '/campus/audit', title: 'Audit lab', icon: ScanSearch, group: 'Campus research' },
-  { path: '/campus/simulate', title: 'Simulation lab', icon: Play, group: 'Campus research' },
-  { path: '/campus/results', title: 'Study results', icon: BarChart3, group: 'Campus research' },
-  { path: '/research', title: 'Research Lab', icon: FlaskConical, group: 'Experiments' },
-  { path: '/data', title: 'Data sources', icon: Database, group: 'Experiments' },
-];
+type NavItem = { path: string; title: string; icon: LucideIcon; group: string };
+const ICONS: Record<string, LucideIcon> = {
+  home: Home, plus: Plus, boxes: Boxes, calendar: CalendarClock, server: Server, grid: LayoutGrid, gauge: Gauge, timeline: GanttChart,
+  heart: HeartPulse, lifebuoy: LifeBuoy, coins: Coins, users: Users, flask: FlaskConical, network: Network, shield: ShieldAlert, leaf: Leaf,
+  cap: GraduationCap, wand: Wand2, scan: ScanSearch, play: Play, chart: BarChart3, database: Database, book: BookOpen, dashboard: LayoutDashboard,
+  store: Store, 'calendar-check': CalendarCheck, list: ListOrdered, file: FileCheck2, cpu: Cpu, lightbulb: Lightbulb,
+};
+const withIcon = (item: NavDef): NavItem => ({ path: item.path, title: item.title, group: item.group, icon: ICONS[item.icon] ?? Activity });
 
 function Brand({ compact = false }: { compact?: boolean }) {
   return <a className="inline-flex items-center gap-2.5 text-[17px] font-bold tracking-[-0.04em] text-text" href="#/" aria-label="PACT Compute home">
     <span className="grid h-8 w-8 place-items-center rounded-[10px] bg-[linear-gradient(135deg,var(--primary),var(--accent))] text-primary-ink shadow-[0_8px_22px_-10px_var(--primary)]"><Activity size={18} strokeWidth={2.7} /></span>
-    {!compact && <span>PACT<span className="mx-0.5 font-normal text-muted">/</span>Campus</span>}</a>;
+    {!compact && <span>PACT<span className="mx-0.5 font-normal text-muted">/</span>Compute</span>}</a>;
 }
 
 function Login({ signIn }: { signIn: (user: User) => void }) {
@@ -142,9 +132,9 @@ function Login({ signIn }: { signIn: (user: User) => void }) {
     finally { setBusy(false); }
   }
   const features = [
-    { icon: Wand2, title: 'Plain-English rules, compiled', text: 'Lab and course policies become temporal-logic monitors with evidence spans.' },
-    { icon: ScanSearch, title: 'Agents learned as automata', text: 'Pricing bots are audited for reward-and-punishment strategies, not just price levels.' },
-    { icon: Coins, title: 'Credits, not money', text: 'Weekly student grants, holds on booking, settlement to real GPU usage.' },
+    { icon: Cpu, title: 'Request a GPU in four steps', text: 'Whole GPUs, fractions, MIG slices or gangs, with the price and the expected wait before anything is held.' },
+    { icon: ShieldCheck, title: 'Verified compute, metered every 10 s', text: 'Signed receipts, timed GEMM challenges and power physics: only verified GPU time is charged, in credits.' },
+    { icon: Wand2, title: 'Rules as automata', text: 'Written policies become monitors; learned behaviour is checked against them, and abuse is surfaced with evidence.' },
   ];
   return <div className="grid min-h-screen lg:grid-cols-[1.1fr_1fr]">
     <div className="relative flex flex-col justify-between gap-12 overflow-hidden border-b border-border bg-sidebar p-6 sm:p-10 lg:min-h-screen lg:border-b-0 lg:border-r lg:p-16">
@@ -152,15 +142,15 @@ function Login({ signIn }: { signIn: (user: User) => void }) {
       <div aria-hidden="true" className="pointer-events-none absolute inset-0 opacity-[.35] [background-image:linear-gradient(var(--border)_1px,transparent_1px),linear-gradient(90deg,var(--border)_1px,transparent_1px)] [background-size:44px_44px] [mask-image:radial-gradient(ellipse_at_30%_40%,black,transparent_70%)]" />
       <div className="relative"><Brand /></div>
       <div className="relative">
-        <span className="inline-flex items-center gap-2 rounded-full border border-primary-line bg-primary-soft px-3 py-1 text-xs font-semibold text-primary"><Sparkles size={13} />Campus GPU exchange · formal governance</span>
-        <h1 className="mt-5 max-w-[14ch] text-[clamp(2.4rem,5vw,4.4rem)] font-semibold leading-[1.02] tracking-[-0.05em]">Share campus GPUs under rules you can verify.</h1>
-        <p className="mt-5 max-w-[46ch] text-[15px] leading-relaxed text-text-2">Book lab GPUs with credits, publish spare capacity, and check every pricing agent against the written policy it must follow.</p>
+        <span className="inline-flex items-center gap-2 rounded-full border border-primary-line bg-primary-soft px-3 py-1 text-xs font-semibold text-primary"><Sparkles size={13} />Team GPU platform · verified compute</span>
+        <h1 className="mt-5 max-w-[14ch] text-[clamp(2.4rem,5vw,4.4rem)] font-semibold leading-[1.02] tracking-[-0.05em]">Pool your team's GPUs. Prove every minute of work.</h1>
+        <p className="mt-5 max-w-[46ch] text-[15px] leading-relaxed text-text-2">Lend a GPU or request one, scheduled Run:ai-style with quotas and fair sharing, and every interval checked before it is charged.</p>
         <ul className="mt-9 hidden max-w-xl gap-3 sm:grid">{features.map(({ icon: Icon, title, text }) =>
           <li key={title} className="flex gap-3 rounded-xl border border-border bg-[color-mix(in_srgb,var(--panel)_70%,transparent)] p-3.5 backdrop-blur">
             <span className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-primary-soft text-primary"><Icon size={17} /></span>
             <div><strong className="block text-[13.5px] font-semibold">{title}</strong><span className="text-[12.5px] text-muted">{text}</span></div></li>)}</ul>
       </div>
-      <div className="relative hidden items-center gap-2 text-xs text-muted sm:flex"><ShieldCheck size={15} />Policy approval · GPU execution · Independent audit</div>
+      <div className="relative hidden items-center gap-2 text-xs text-muted sm:flex"><ShieldCheck size={15} />Schedule · Meter · Verify · Audit</div>
     </div>
     <main className="grid place-items-center p-5 sm:p-8"><form className="grid w-full max-w-[400px] gap-4 rounded-2xl border border-border bg-panel p-7 shadow-card animate-pop-in" onSubmit={submit} aria-labelledby="login-title">
       <span className="grid h-11 w-11 place-items-center rounded-xl bg-primary-soft text-primary"><KeyRound size={21} /></span>
@@ -219,18 +209,56 @@ function NavLinks({ links, current }: { links: NavItem[]; current: string }) {
   </nav>;
 }
 
-function SidebarBody({ user, links, current, onSearch }: { user: User; links: NavItem[]; current: string; onSearch: () => void }) {
+function WorkspaceTabs({ role, current, onPick }: { role: string; current: WorkspaceId; onPick: (id: WorkspaceId) => void }) {
+  const mine = workspacesFor(role);
+  if (mine.length < 2) return null;
+  return <div role="tablist" aria-label="Workspaces" className="mb-4 grid gap-1 rounded-xl border border-border bg-panel-2 p-1">
+    {mine.map(w => { const Icon = ICONS[w.icon] ?? Activity; const selected = w.id === current;
+      return <button key={w.id} type="button" role="tab" aria-selected={selected} onClick={() => onPick(w.id)}
+        className={cn('flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-left transition-colors', selected ? 'bg-panel text-text shadow-card' : 'text-muted hover:bg-raised hover:text-text')}>
+        <Icon size={16} className={selected ? 'text-primary' : ''} /><span className="min-w-0"><strong className="block text-[12.5px] font-semibold leading-tight">{w.title}</strong>
+          {selected && <small className="block truncate text-[10.5px] leading-tight">{w.tagline}</small>}</span></button>; })}
+  </div>;
+}
+
+function SidebarBody({ user, links, current, onSearch, workspace, onWorkspace }: { user: User; links: NavItem[]; current: string; onSearch: () => void; workspace: WorkspaceId; onWorkspace: (id: WorkspaceId) => void }) {
   return <>
     <div className="mb-5 px-1"><Brand /></div>
     <button type="button" onClick={onSearch} className="mb-4 flex h-9 items-center gap-2 rounded-lg border border-border bg-panel-2 px-2.5 text-left text-[13px] text-muted transition-colors hover:border-border-strong hover:text-text">
       <Search size={15} /><span className="flex-1">Search…</span><Kbd>Ctrl K</Kbd></button>
-    <div className="mb-4 flex items-center gap-2.5 rounded-xl border border-border bg-panel-2 p-2.5">
+    <WorkspaceTabs role={user.role} current={workspace} onPick={onWorkspace} />
+    <NavLinks links={links} current={current} />
+    <div className="mt-3 flex items-center gap-2.5 rounded-xl border border-border bg-panel-2 p-2.5">
       <span className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-primary-soft text-primary"><Cpu size={16} /></span>
-      <div className="min-w-0"><strong className="block truncate text-[12.5px] font-semibold" title={user.organization}>{user.organization}</strong><small className="block text-[11px]">Compute workspace</small></div>
+      <div className="min-w-0"><strong className="block truncate text-[12.5px] font-semibold" title={user.organization}>{user.organization}</strong><small className="block text-[11px]">{user.role}</small></div>
     </div>
     <WorkspaceSwitcher user={user} />
-    <NavLinks links={links} current={current} />
   </>;
+}
+
+/** The latest live notices (workload changes, alerts, metering) in the top bar; a click opens the thing it is about. */
+function LiveTicker() {
+  const status = useLiveStatus();
+  const notices = useNotices(8);
+  const latest = notices[0];
+  const [, tick] = useState(0);
+  useEffect(() => { const timer = window.setInterval(() => tick(t => t + 1), 5000); return () => window.clearInterval(timer); }, []);
+  const age = latest ? Math.max(0, Math.round((Date.now() - latest.at) / 1000)) : 0;
+  const href = (topic: string, id: string) => topic === 'alert' ? '#/platform/health' : '#/platform/workloads/' + id;
+  return <DropdownMenu>
+    <DropdownTrigger asChild>
+      <button type="button" aria-label={status === 'live' ? 'Live updates on. Recent events' : 'Live updates off'} className="hidden h-8 max-w-[22rem] items-center gap-2 rounded-full border border-border bg-panel-2 px-3 text-[12px] text-muted transition-colors hover:border-border-strong hover:text-text md:flex">
+        <StatusDot tone={status === 'live' ? 'green' : status === 'connecting' ? 'gold' : 'slate'} pulse={status === 'live'} />
+        <span className="truncate" aria-live="polite">{latest ? describeNotice(latest) : status === 'live' ? 'Live: waiting for events' : status === 'connecting' ? 'Connecting…' : 'Live updates off (polling)'}</span>
+        {latest && <span className="shrink-0 tabular-nums text-muted">{age < 60 ? age + 's' : Math.round(age / 60) + 'm'}</span>}
+      </button>
+    </DropdownTrigger>
+    <DropdownContent>
+      <DropdownLabel><span className="flex items-center gap-1.5"><Radio size={13} />Recent live events</span></DropdownLabel>
+      {!notices.length ? <div className="px-2.5 py-2 text-[12.5px] text-muted">Nothing yet. Events appear here as they happen.</div>
+        : notices.map((n, i) => <DropdownItem key={i} onSelect={() => { location.hash = href(n.topic, n.id).slice(1); }}><span className="truncate">{describeNotice(n)}</span></DropdownItem>)}
+    </DropdownContent>
+  </DropdownMenu>;
 }
 
 function UserMenu({ user, theme, onTheme, signOut, signingOut }: { user: User; theme: Theme; onTheme: () => void; signOut: () => void; signingOut: boolean }) {
@@ -264,11 +292,21 @@ function Shell({ user, logout }: { user: User; logout: () => Promise<void> }) {
   const [signOutError, setSignOutError] = useState('');
   const [refreshAt, requestRefresh] = useState(0);
   const mainRef = useRef<HTMLElement>(null);
-  const participant = user.role === 'producer' || user.role === 'consumer';
-  const links = participant ? nav.filter(item => (user.role === 'producer'
-    ? ['/learn', '/market', '/bookings', '/capacity', '/credits', '/team', '/explain', '/platform/fleet', '/platform/workloads', '/platform/allocations', ...CAMPUS]
-    : ['/learn', '/', '/market', '/bookings', '/jobs', '/agreements', '/credits', '/team', '/explain', '/platform/workloads', '/platform/allocations', ...CAMPUS]).includes(item.path)).map(item => item.path === '/' && user.role === 'consumer' ? { ...item, title: 'Home' } : item)
-    : nav.filter(item => (item.path !== '/incidents' || ['admin', 'operator'].includes(user.role)) && (!item.roles || item.roles.includes(user.role)));
+  const [workspace, setWorkspace] = useState<WorkspaceId>(() => workspaceFor(resolveRoute(location.hash.slice(1) || '/', user.role), user.role,
+    (() => { try { return (localStorage.getItem('pact-workspace') as WorkspaceId) || undefined; } catch { return undefined; } })()));
+  const visibleRoute = resolveRoute(route, user.role);
+  const activeWorkspace = workspaceFor(visibleRoute, user.role, workspace);
+  const space = workspacesFor(user.role).find(w => w.id === activeWorkspace)!;
+  const links = navFor(space, user.role).map(withIcon);
+  const allLinks = workspacesFor(user.role).flatMap(w => navFor(w, user.role).map(item => ({ ...withIcon(item), group: w.title })))
+    .filter((item, i, list) => list.findIndex(other => other.path === item.path) === i);
+  function pickWorkspace(id: WorkspaceId) {
+    setWorkspace(id);
+    try { localStorage.setItem('pact-workspace', id); } catch { /* storage unavailable */ }
+    const target = workspacesFor(user.role).find(w => w.id === id);
+    if (target && workspaceFor(visibleRoute, user.role, id) !== id) location.hash = target.home;
+  }
+  useEffect(() => { if (activeWorkspace !== workspace) setWorkspace(activeWorkspace); }, [activeWorkspace, workspace]);
   const refresh = () => requestRefresh(value => value + 1);
   async function signOut() {
     setSigningOut(true);
@@ -301,14 +339,25 @@ function Shell({ user, logout }: { user: User; logout: () => Promise<void> }) {
     const timer = window.setInterval(reload, 4200);
     return () => { current = false; window.clearInterval(timer); };
   }, [refreshAt]);
-  const visibleRoute = route === '/' && participant && user.role === 'producer' ? '/market' : route;
-  const current = links.find(link => link.path === visibleRoute) ?? links.find(link => link.path !== '/' && visibleRoute.startsWith(link.path + '/')) ?? links[0];
+  const currentDef = matchNav(navFor(space, user.role), visibleRoute);
+  const current = (currentDef && withIcon(currentDef)) ?? links[0];
+  const route_ = visibleRoute;
   let screen = null;
-  if (data) {
+  // The workspace pages read /api/v2 themselves; the classic pages below share the v1 workspace data.
+  if (route_ === '/compute') screen = <ComputeHome role={user.role} />;
+  else if (route_ === '/compute/request') screen = <RequestWizard />;
+  else if (route_ === '/machines') screen = <MachinesHome role={user.role} />;
+  else if (route_ === '/control') screen = <ControlRoom role={user.role} />;
+  else if (route_ === '/control/timeline') screen = <AllocationTimeline />;
+  else if (route_ === '/lab') screen = <LabHome role={user.role} />;
+  else if (route_ === '/lab/carbon') screen = <CarbonPage />;
+  else if (route_.startsWith('/platform')) screen = <PlatformRoute route={route_} role={user.role} />;
+  else if (data) {
     const { jobs, runners, policies, runs, datasets, config } = data;
+    const route = route_;
     const id = route.split('/')[2] || '';
-    if (visibleRoute === '/') screen = user.role === 'consumer' ? <ConsumerHome user={user} policies={policies} /> : <Overview {...{ jobs, runners, policies, runs }} />;
-    else if (visibleRoute === '/market') screen = <Exchange {...{ user, runners, policies }} />;
+    if (route === '/' || route === '/overview') screen = user.role === 'consumer' ? <ConsumerHome user={user} policies={policies} /> : <Overview {...{ jobs, runners, policies, runs }} />;
+    else if (route === '/market') screen = <Exchange {...{ user, runners, policies }} />;
     else if (route === '/bookings') screen = <Bookings />;
     else if (route.startsWith('/bookings/') && id) screen = <BookingDetail key={id} id={id} />;
     else if (route === '/explain' || route.startsWith('/explain/')) screen = <ExplainConsole key={route} context={id} reference={route.split('/')[3]} />;
@@ -325,46 +374,44 @@ function Shell({ user, logout }: { user: User; logout: () => Promise<void> }) {
     else if (route.startsWith('/research/') && id) screen = <ResearchResult key={id} id={id} user={user} />;
     else if (route === '/data') screen = <DataSources datasets={datasets} onChange={refresh} />;
     else if (route === '/learn') screen = <Learn user={user} datasets={datasets} />;
-    else if (route.startsWith('/platform')) screen = <PlatformRoute route={route} role={user.role} />;
     else if (route === '/campus') screen = <CampusOverview />;
     else if (route === '/campus/policies') screen = <PolicyStudio />;
     else if (route === '/campus/audit') screen = <AuditLab />;
     else if (route === '/campus/simulate') screen = <SimulationLab />;
     else if (route === '/campus/results') screen = <StudyResults />;
-    else screen = <Notice>Page unavailable. <a href="#/">Open overview</a>.</Notice>;
+    else screen = <Notice>Page unavailable. <a href={'#' + homeFor(user.role)}>Open your home page</a>.</Notice>;
   }
   const online = data?.runners.some(runner => runner.online);
   return <HelpProvider role={user.role}><TooltipProvider><div className="min-h-screen">
     <button type="button" className="skip-link" onClick={() => mainRef.current?.focus()}>Skip to main content</button>
     <aside id="workspace-navigation" className="fixed inset-y-0 left-0 z-20 hidden w-[248px] flex-col border-r border-border bg-sidebar px-3.5 pb-3 pt-5 lg:flex">
-      <SidebarBody user={user} links={links} current={current.path} onSearch={() => setPalette(true)} />
+      <SidebarBody user={user} links={links} current={current.path} onSearch={() => setPalette(true)} workspace={activeWorkspace} onWorkspace={pickWorkspace} />
       {signOutError && <Notice>{signOutError}</Notice>}
-      <div className="mt-3 rounded-xl border border-border bg-[linear-gradient(135deg,var(--primary-soft),transparent)] p-3 text-[12px] text-text-2">
-        <strong className="mb-0.5 flex items-center gap-1.5 text-[12.5px] text-text"><Sparkles size={13} className="text-primary" />New here?</strong>
-        Open <a href="#/learn" className="font-semibold text-primary">Learn</a> for step-by-step guides for your role. Keep Plain English on for an explanation under every box.</div>
+
     </aside>
     <Sheet open={mobile} onOpenChange={setMobile} title="Navigation menu">
-      <SidebarBody user={user} links={links} current={current.path} onSearch={() => { setMobile(false); setPalette(true); }} />
+      <SidebarBody user={user} links={links} current={current.path} onSearch={() => { setMobile(false); setPalette(true); }} workspace={activeWorkspace} onWorkspace={id => { setMobile(false); pickWorkspace(id); }} />
     </Sheet>
     <CommandPalette open={palette} onOpenChange={setPalette} theme={theme} onTheme={flipTheme} onSignOut={() => void signOut()}
-      links={links.map(({ path, title, icon, group }) => ({ path, title, icon, group }))} />
+      links={allLinks.map(({ path, title, icon, group }) => ({ path, title, icon, group }))} />
     <div className="min-w-0 lg:ml-[248px]">
       <header className="sticky top-0 z-10 flex h-14 items-center justify-between gap-3 border-b border-border bg-[color-mix(in_srgb,var(--background)_80%,transparent)] px-4 backdrop-blur-xl sm:px-7">
         <div className="flex min-w-0 items-center gap-2.5 text-[13px] text-muted">
           <Button variant="ghost" size="icon" className="lg:hidden" aria-label="Open navigation" aria-haspopup="dialog" aria-expanded={mobile} onClick={() => setMobile(true)}><Menu size={19} /></Button>
-          <span className="hidden sm:inline">{current.group}</span><span className="hidden text-border-strong sm:inline">/</span><strong className="truncate font-semibold text-text">{current.title}</strong>
+          <span className="hidden sm:inline">{space.title}</span><span className="hidden text-border-strong sm:inline">/</span><strong className="truncate font-semibold text-text">{current.title}</strong>
         </div>
         <div className="flex items-center gap-2 sm:gap-3">
+          <LiveTicker />
           <PlainToggle />
           <Tooltip label="Search pages and actions (Ctrl K)" side="bottom"><Button variant="ghost" size="icon" aria-label="Open command palette" onClick={() => setPalette(true)}><Search size={17} /></Button></Tooltip>
-          {user.role !== 'consumer' && <span className="hidden items-center gap-1.5 whitespace-nowrap text-xs text-muted md:flex"><i className={cn('inline-block h-2 w-2 rounded-full bg-muted', online && 'bg-success shadow-[0_0_10px_var(--success)]')} />{online ? 'GPU connected' : 'GPU offline'}</span>}
+          {user.role !== 'consumer' && <span className="hidden items-center gap-1.5 whitespace-nowrap text-xs text-muted 2xl:flex"><i className={cn('inline-block h-2 w-2 rounded-full bg-muted', online && 'bg-success shadow-[0_0_10px_var(--success)]')} />{online ? 'GPU connected' : 'GPU offline'}</span>}
           <span className="hidden rounded-md border border-border px-2 py-0.5 font-mono text-[11px] text-muted xl:inline">{data?.config.database ?? 'connecting'}</span>
           <Suspense fallback={null}><CreditChip /></Suspense>
           <Tooltip label={theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'} side="bottom"><Button variant="ghost" size="icon" onClick={flipTheme} aria-label={theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'}>{theme === 'dark' ? <Sun size={17} /> : <Moon size={17} />}</Button></Tooltip>
           <UserMenu user={user} theme={theme} onTheme={flipTheme} signOut={() => void signOut()} signingOut={signingOut} />
         </div>
       </header>
-      <main className="main animate-fade-in" id="main-content" tabIndex={-1} ref={mainRef} key={visibleRoute}>{error && <Notice>{error}</Notice>}<Suspense fallback={<PageSkeleton />}>{screen ?? (!error && <PageSkeleton />)}</Suspense></main>
+      <main className="main animate-fade-in" id="main-content" tabIndex={-1} ref={mainRef} key={visibleRoute}>{error && !route_.startsWith('/platform') && !['/compute', '/compute/request', '/machines', '/control', '/control/timeline', '/lab', '/lab/carbon'].includes(route_) && <Notice>{error}</Notice>}<Suspense fallback={<PageSkeleton />}>{screen ?? (!error && <PageSkeleton />)}</Suspense></main>
     </div>
     <Toaster theme={theme} position="bottom-right" richColors closeButton toastOptions={{ className: 'font-sans' }} />
   </div></TooltipProvider></HelpProvider>;

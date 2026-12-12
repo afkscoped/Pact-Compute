@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { LiveFeed, MAX_FAILURES, pollEvery, RETRY_MS, throttle, type SourceLike } from '../src/live.ts';
+import { describeNotice, LiveFeed, MAX_FAILURES, parseNotice, pollEvery, RETRY_MS, throttle, type Notice, type SourceLike } from '../src/live.ts';
 
 class FakeSource implements SourceLike {
   readyState = 0;
@@ -103,4 +103,22 @@ test('throttle runs at once, then once at the end of a busy period', () => {
   assert.equal(queued.length, 1);
   clock = 1000; queued[0]();
   assert.deepEqual(runs, [0, 1000]);
+});
+
+test('the ticker gets parsed notices but no telemetry ticks or malformed bodies', () => {
+  const { feed, sources } = harness();
+  feed.start();
+  const seen: Notice[] = [];
+  const off = feed.onNotice(n => seen.push(n));
+  sources[0].fire('workload', JSON.stringify({ kind: 'BudgetSuspend', id: 'w-1' }));
+  sources[0].fire('telemetry', JSON.stringify({ at: 1 }));
+  sources[0].fire('alert', 'not json');
+  sources[0].fire('meter', JSON.stringify({ kind: 'Metered', id: 'w-2' }));
+  off();
+  sources[0].fire('workload', JSON.stringify({ kind: 'Started', id: 'w-3' }));
+  assert.deepEqual(seen.map(n => [n.topic, n.kind, n.id]), [['workload', 'BudgetSuspend', 'w-1'], ['meter', 'Metered', 'w-2']]);
+  assert.equal(describeNotice(seen[0]), 'Workload w-1: budget suspend');
+  assert.equal(describeNotice(seen[1]), 'Workload w-2: new metering lines');
+  assert.equal(parseNotice('alert', JSON.stringify({ kind: 'BUDGET' })), null);
+  assert.equal(describeNotice(parseNotice('alert', JSON.stringify({ kind: 'BUDGET', id: 'check-9' }), () => 5)!), 'Alert budget on check-9');
 });

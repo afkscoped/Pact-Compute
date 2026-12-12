@@ -1,5 +1,7 @@
 # HANDOFF.md (live status — keep current)
 
+**12 Dec 2026, branch `claude/pact-compute-review-redesign-073fb8`:** includes all of `sasha/batch-1` plus the console redesign (role workspaces Compute/Machines/Control/Lab, Request wizard with live quote, Control room, Allocation timeline, live ticker) and `POST /api/v2/workloads/estimate`. Team-of-three setup, the full credentials list and answers to the teammate's questions are in **TEAM_HANDOFF.md**. Next batches, one at a time: **HANDOFF_TEAMMATE_A.md** (first: real GPUs, G1–G3, R2, R3) then **HANDOFF_TEAMMATE_B.md** (after A's PR is merged: compose, monitoring, cluster builder, e2e + axe, Helm, S1/S2); each ends with a master prompt for the teammate's coding agent. Tests: backend 647 passed / 9 skipped, frontend 57 node tests, build clean. Database decision (owner): the team hub uses PostgreSQL in Docker Compose on the hub (H3), not Neon; the old Neon database stays untouched at 0008 and needs 0009 only if it is ever used again.
+
 ## ⚠️ Before deploying (read first)
 
 **This batch needs migration 0009. The Neon database is at 0008 and needs `alembic upgrade head` before deploying, or console sign-in fails.** Console sign-in and every `/api/v1` request now read the v2 tables `p_user_profiles` and `p_session_meta` (migration 0009).

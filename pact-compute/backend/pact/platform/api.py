@@ -565,6 +565,15 @@ def submit_workload(body: WorkloadBody, p: P):
         return allocation.workload_view(db, w)
 
 
+@router.post('/workloads/estimate')
+def estimate_workload(body: WorkloadBody, p: P):
+    """The request wizard's live quote: maximum hold, hourly rate, project credits left and a wait outlook. Writes nothing."""
+    with session() as db:
+        project = project_or_404(db, p, body.project_id)
+        return allocation.estimate(db, p, project.id, body.template, body.profile, body.count, body.pool,
+                                   body.max_hours * 3600 if body.max_hours else None)
+
+
 @router.get('/workloads')
 def list_workloads(p: P, status: str | None = None, project: str | None = None, mine: bool = False, limit: int = Query(200, le=1000)):
     with session() as db:

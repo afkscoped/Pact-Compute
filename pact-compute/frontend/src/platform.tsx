@@ -1,101 +1,24 @@
 // GPU platform console (/api/v2): fleet, workloads, allocations, people, usage, health, integrity and the digital twin.
 // Every page reads the same API the `pact` CLI uses, so what an administrator sees here can be checked from a terminal.
-import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from 'react';
+import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
 import { CartesianGrid, Legend, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { toast } from 'sonner';
 import { date, Empty, Notice, num, pct, Page, Panel, Status } from './shared';
 import { Button, Card } from './ui';
+import { Badge, Meter, Stat } from './ui/kit';
 import { cn } from './lib/cn';
-import { LiveFeed, pollEvery, throttle, type LiveStatus, type SourceLike, type Topic } from './live';
+import { act, ago, ApiError, credits, READ_ALL, send, useLiveStatus, useV2, type Budget, type Dept, type Fleet, type GpuMetrics, type Grant, type Health,
+  type Me, type NodeRow, type ProjectCredits, type Queue, type Template, type Workload } from './v2';
 import { enrollmentStage } from './enrollment';
 import { timeline, type AuthEvent } from './people';
 import { meterRows, meterSummary, type MeterLine } from './metering';
 import { Check, Copy } from 'lucide-react';
-
-// ------------------------------------------------------------------------------------------------ data access
-
-class ApiError extends Error {
-  constructor(message: string, public status: number) { super(message); }
-}
-
-async function v2<T>(path: string, init: RequestInit = {}): Promise<T> {
-  const headers = new Headers(init.headers);
-  if (init.body) headers.set('Content-Type', 'application/json');
-  const response = await fetch('/api/v2' + path, { ...init, headers });
-  if (!response.ok) {
-    const failure = await response.json().catch(() => ({}));
-    const detail = typeof failure.detail === 'string' ? failure.detail
-      : Array.isArray(failure.detail) ? failure.detail.map((entry: { msg: string }) => entry.msg).join(' · ') : 'Request failed (' + response.status + ').';
-    throw new ApiError(detail, response.status);
-  }
-  const type = response.headers.get('Content-Type') ?? '';
-  return (type.includes('json') ? response.json() : response.text()) as Promise<T>;
-}
-
-const send = <T,>(method: string, path: string, body?: unknown) => v2<T>(path, { method, body: body === undefined ? undefined : JSON.stringify(body) });
-
-// One live stream per tab (GET /api/v2/stream), opened the first time a platform page listens to it.
-let feed: LiveFeed | null = null;
-function liveFeed() {
-  if (!feed) {
-    // The browser's EventSource has the small surface LiveFeed uses (SourceLike); its DOM handler types are just wider.
-    feed = new LiveFeed(() => typeof EventSource === 'undefined' ? null : new EventSource('/api/v2/stream') as unknown as SourceLike);
-    feed.start();
-  }
-  return feed;
-}
-
-function useLiveStatus(enabled = true): LiveStatus {
-  const [status, setStatus] = useState<LiveStatus>(() => enabled ? liveFeed().status : 'polling');
-  useEffect(() => {
-    if (!enabled) return;
-    const hub = liveFeed();
-    setStatus(hub.status);
-    return hub.onStatus(setStatus);
-  }, [enabled]);
-  return status;
-}
-
-/** Load a v2 route. With `topics`, it also refreshes as soon as a matching live notice arrives; polling stays as the
- *  fallback (unchanged when the stream is down, four times slower while it is live). */
-function useV2<T>(path: string | null, pollMs = 0, topics: Topic[] = []) {
-  const [data, setData] = useState<T | null>(null);
-  const [error, setError] = useState<ApiError | null>(null);
-  const listens = topics.length > 0;
-  const topicKey = topics.join(',');
-  const status = useLiveStatus(listens);
-  const every = pollEvery(status, pollMs, listens);
-  const refresh = useCallback(async () => {
-    if (!path) return;
-    try { setData(await v2<T>(path)); setError(null); }
-    catch (failure) { setError(failure instanceof ApiError ? failure : new ApiError(String(failure), 0)); }
-  }, [path]);
-  useEffect(() => {
-    setData(null);
-    void refresh();
-  }, [refresh]);
-  useEffect(() => {
-    if (!every) return;
-    const timer = window.setInterval(() => void refresh(), every);
-    return () => window.clearInterval(timer);
-  }, [refresh, every]);
-  useEffect(() => {
-    if (!topicKey || !path) return;
-    return liveFeed().subscribe(topicKey.split(',') as Topic[], throttle(() => void refresh(), 1000));
-  }, [refresh, topicKey, path]);
-  return { data, error, refresh };
-}
 
 function LiveIndicator() {
   const status = useLiveStatus();
   return <p className="mb-2 flex items-center justify-end gap-1.5 text-[12px] text-muted" role="status" aria-live="polite">
     <span aria-hidden="true" className={cn('h-2 w-2 rounded-full', status === 'live' ? 'bg-success' : status === 'connecting' ? 'bg-warning' : 'bg-muted')} />
     {status === 'live' ? 'Live updates' : status === 'connecting' ? 'Connecting to live updates…' : 'Live updates unavailable: refreshing every few seconds'}</p>;
-}
-
-async function act(label: string, run: () => Promise<unknown>, after?: () => void) {
-  try { await run(); toast.success(label); after?.(); }
-  catch (failure) { toast.error(failure instanceof Error ? failure.message : 'The request failed.'); }
 }
 
 function Problem({ error }: { error: ApiError | null }) {
@@ -105,24 +28,6 @@ function Problem({ error }: { error: ApiError | null }) {
 
 // ------------------------------------------------------------------------------------------------ types
 
-type Me = { id: string; username: string; role: string; projects: { id: string; slug: string; name: string; role: string | null }[] };
-type GpuMetrics = { util?: number; temp_c?: number; power_w?: number; mem_used_mib?: number; mem_free_mib?: number; sm_clock_mhz?: number };
-type Gpu = { id: string; index: number; model: string; catalog_id: string | null; vram_mib: number; sharing: string; mig_layout: string[]; health: string;
-  perf_factor: number; perf_source: string; reputation: number; metrics: GpuMetrics | null; sybil: string | null; workloads?: { id: string; name: string; units: number; profile: string; status: string }[] };
-type NodeRow = { id: string; name: string; kind: string; provenance: string; lifecycle: string; state: string; pool: string; site: string; os: string | null;
-  driver_version: string | null; cuda_version: string | null; last_seen: number; rtt_ms: number | null; reclaimed: boolean; gpus: Gpu[] };
-type Fleet = { nodes: NodeRow[]; summary: { nodes: number; gpus: number; allocated_units: number; online: number; real_gpus: number; simulated_gpus: number } };
-type Reason = { code: string; message: string } | null;
-type Workload = { id: string; name: string; template: string; kind: string; status: string; project: string; member: string; profile: string; count: number;
-  units: number; preemptible: boolean; placement: { gpu_id: string; node_id: string; units: number }[]; pending_reason: Reason; provenance: string; backend: string;
-  created_at: number; started_at: number | null; finished_at: number | null; runtime_s: number | null; progress: { fraction?: number; metric?: string; value?: number };
-  hold_cents: number; charged_cents: number; disputed_cents: number; over_quota: boolean; attempts: number; message: string;
-  events?: { at: number; kind: string; message: string }[] };
-type Template = { id: string; title: string; kind: string; description: string; min_vram_mib: number; metric: string };
-type Queue = { name: string; quota: number; limit: number; weight: number; used: number; pool: string | null } | null;
-type Dept = { id: string; slug: string; name: string; queue: Queue; projects: { id: string; slug: string; name: string; queue: Queue; members: { username: string; role: string }[]; grants: Queue[] }[] };
-type Grant = { id: string; project: string; project_id: string; member: string | null; pool: string; profile: string; count: number; gpu_units: number;
-  starts_at: number; ends_at: number; preemptible: boolean; status: string; reason: string; seconds_left: number | null; extensions: number };
 type Person = { id: string; username: string; role: string; full_name: string; email: string | null; status: string; mfa: boolean; last_login_at: number | null;
   last_login_ip: string | null; failed_logins: number; created_at: number };
 type PersonDetailData = Person & { organization: string; sign_in_methods: string[]; password_changed_at: number | null; created_by: string | null;
@@ -133,22 +38,16 @@ type PersonDetailData = Person & { organization: string; sign_in_methods: string
   auth_events: AuthEvent[] };
 type UsageRow = { name: string; allocated_gpu_hours: number; used_gpu_hours: number; idle_gpu_hours: number; verified_gpu_hours: number; energy_kwh: number;
   carbon_kg: number; carbon_basis: string; metered_credits: number; charged_credits: number };
-type Budget = { id: string; scope_type: string; scope_id: string; period: string; limit_cents: number; spent_cents: number; burn_cents_hour: number; hard_action: string;
-  soft_thresholds: number[]; limit_at: number | null; before_period_end: boolean | null; period_ends_at: number | null };
-type ProjectCredits = { id: string; slug: string; name: string; credits: { balance_cents: number; held_cents: number; burn_cents_per_hour: number; hours_left: number | null; exhausted_at: number | null } };
 type Dispute = { id: string; workload_id: string; node_id: string; cents: number; reason: string; created_at: number };
-type Check = { id: string; host: string; service: string; state: string; state_type: string; attempt: number; max_attempts: number; output: string; flapping: boolean; acknowledged: boolean; ack_by: string | null };
-type Health = { counts: Record<string, number>; problems: Check[]; alerts: { id: string; at: number; host: string; service: string; kind: string; state: string; message: string; suppressed: boolean }[] };
 type Finding = { kind: string; severity: string; subject: string; summary: string; evidence: Record<string, unknown> };
 type TwinSummary = Record<string, number>;
 type TwinResult = { name: string; capacity_gpus: number; trace: { trace: string }; summary: TwinSummary; wait_seconds: Record<string, { p50: number | null; p95: number | null; n: number }>;
   series: { t_h: number; allocated: number; running: number; pending: number }[]; integrity?: Record<string, number | null> };
 type CarbonInterval = { start: number; end: number; intensity: number };
-type CarbonFeed = { source: 'live' | 'cached' | 'recorded'; note: string; unit: string; retrieved_at: number | null; intensity_now: number | null; cleanest: CarbonInterval | null; intervals: CarbonInterval[] };
+export type CarbonFeed = { source: 'live' | 'cached' | 'recorded'; note: string; unit: string; retrieved_at: number | null; intensity_now: number | null; cleanest: CarbonInterval | null; intervals: CarbonInterval[] };
 type TwinRun = { id: string; status: string; created_at: number; created_by: string; base: Record<string, unknown>; variants: { name: string; overrides: Record<string, unknown> }[];
   results?: TwinResult[]; comparison?: Record<string, number | string>[]; error?: string; completed?: number; fleet: boolean };
 
-const READ_ALL = ['admin', 'operator', 'auditor'];
 function budgetOutlook(b: Budget) {
   if (!b.limit_cents) return 'No limit set.';
   if (b.spent_cents >= b.limit_cents) return 'Limit reached.';
@@ -157,7 +56,7 @@ function budgetOutlook(b: Budget) {
 }
 const clock = (ts: number) => new Date(ts * 1000).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' });
 
-function GridCarbon({ feed }: { feed: CarbonFeed | null }) {
+export function GridCarbon({ feed }: { feed: CarbonFeed | null }) {
   const tone = feed?.source === 'live' ? 'green' : feed?.source === 'cached' ? 'gold' : 'slate';
   return <Panel title="Grid carbon now" subtitle="Great Britain grid intensity from NESO's public forecast: how much CO₂ each kWh of GPU power causes, now and over the next 24 hours.">
     {!feed ? <p className="muted">Loading…</p> : <div className="grid gap-4 lg:grid-cols-[minmax(0,14rem)_1fr]">
@@ -175,27 +74,9 @@ function GridCarbon({ feed }: { feed: CarbonFeed | null }) {
   </Panel>;
 }
 
-const credits = (cents: number | null | undefined) => cents == null ? '—' : (cents / 100).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const tooltip = { background: 'var(--panel-2)', border: '1px solid var(--border-strong)', borderRadius: 10, color: 'var(--text)' };
 const palette = ['var(--primary)', 'var(--accent)', 'var(--warning)', 'var(--danger)', 'var(--success)', 'var(--muted)', 'var(--text-2)'];
-const ago = (ts: number | null | undefined) => !ts ? 'never' : (s => s < 90 ? Math.round(s) + ' s ago' : s < 5400 ? Math.round(s / 60) + ' min ago' : Math.round(s / 3600) + ' h ago')(Date.now() / 1000 - ts);
 const hours = (s: number | null | undefined) => s == null ? '—' : s < 3600 ? Math.round(s / 60) + ' min' : num(s / 3600, 1) + ' h';
-
-function Stat({ label, value, hint }: { label: string; value: ReactNode; hint?: string }) {
-  return <Card className="p-4"><div className="text-[12.5px] text-text-2">{label}</div>
-    <div className="mt-1.5 text-2xl font-semibold tabular-nums tracking-tight">{value}</div>{hint && <p className="mt-0.5 text-xs text-muted">{hint}</p>}</Card>;
-}
-
-function Meter({ value, warn = 0.8 }: { value: number; warn?: number }) {
-  const v = Math.max(0, Math.min(1, value));
-  return <span className="inline-block h-1.5 w-16 overflow-hidden rounded-full bg-raised align-middle" aria-label={pct(v)}>
-    <span className={cn('block h-full', v >= warn ? 'bg-warning' : 'bg-primary')} style={{ width: v * 100 + '%' }} /></span>;
-}
-
-function Badge({ children, tone = 'slate' }: { children: ReactNode; tone?: 'slate' | 'green' | 'gold' | 'red' | 'blue' }) {
-  const tones = { slate: 'bg-raised text-text-2', green: 'bg-success/15 text-success', gold: 'bg-warning/15 text-warning', red: 'bg-danger-soft text-danger', blue: 'bg-primary-soft text-primary' };
-  return <span className={cn('inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-semibold', tones[tone])}>{children}</span>;
-}
 
 function Field({ label, children, hint }: { label: string; children: ReactNode; hint?: string }) {
   return <label>{label}{children}{hint && <small className="muted">{hint}</small>}</label>;
