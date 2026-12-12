@@ -9,6 +9,7 @@ Your batch, in this order:
 | # | Task | What it gives the project |
 |---|---|---|
 | 1 | **R1** Link your real GPU and run real work through the platform | First real-hardware proof that agent, metering and verification L1–L5 work |
+| 1b | **TS** Create the team's Tailscale network and run an interim shared server on your PC (section 2.4) | The owner's and Teammate B's GPUs can join one server from anywhere; unblocks the two-GPU checks |
 | 2 | **G1** NVML per-process accounting | Proof that *our* process (not something else) used the GPU |
 | 3 | **G2** Health checks: XID, ECC, thermal throttling, PCIe link width | Nagios-style alerts for real GPU faults |
 | 4 | **R3** L6 spot re-execution | The last verification layer: re-run a finished job on another node and compare |
@@ -50,7 +51,7 @@ The project brief (the owner's prompt to the planning session on 11 Dec 2026, su
 | "Look into Nagios and how it runs" | Nagios-style checks exist, but only disk and simulated health | **G2** | Real XID / ECC / thermal / PCIe checks on your node with SOFT/HARD states and drain on hard failure |
 | "Backend part: GPUs, their drivers, CUDA programming… to make the platform more robust" | Agent uses NVML for telemetry and CUDA for challenges | **G1, G2, G3** | Per-process NVML accounting used in verification; driver-level health; CUDA MPS where the OS allows it |
 | "Workloads must be larger, more realistic" | 8 templates, throughput never measured on a real GPU | **R2** | A committed measurement report per template on your GPU |
-| "Use teammates' GPUs on a hosted server, from remote locations" | Agent code tested only with simulated GPUs | **R1** | Your GPU joined to the team hub over Tailscale (or your local server first), ready, running work |
+| "Use teammates' GPUs on a hosted server, from remote locations" | Agent code tested only with simulated GPUs; no team network | **R1, TS** | The team tailnet running; your interim server reachable over HTTPS from another network; your GPU and the owner's GPU joined to it, ready, running work |
 | "Novelty, not a copy of Run:ai" | L1–L5 verification is the novelty pillar; L6 missing | **R3** | Spot re-execution on a second node, tolerance comparison, dispute + reputation on mismatch — the full "pay only for proven work" loop |
 | "Real-time integration to the finest details" | Live stream (`/api/v2/stream`) exists | all | Your new results (process check, health checks, L6) appear live in the console without reload, using the existing notice feed |
 
@@ -62,16 +63,16 @@ If you're unsure whether something is in scope, check it against this table: if 
 
 **Do I need to run the database migration or touch the Neon database?** No. Your whole batch runs on SQLite (tests) and a local SQLite server (manual checks). The team hub uses its own PostgreSQL in Docker Compose (owner + Teammate B); the old Neon database is not used any more. Never put the Neon URL from `.env` in a command.
 
-**Do I need the hosted server before I can start?** No. Sections 2.3–3 and most of 4–7 work on a server on your own PC. You need the hub only for the hub join (2.4) and the two-node L6 check (5.4).
+**Do I need the hosted server before I can start?** No. Sections 2.3–3 and most of 4–7 work on a server on your own PC. **You set up the team network yourself** (section 2.4): the Tailscale tailnet is yours to create and administer, and your PC is the interim shared server until the owner's permanent hub exists. You need it for the two-node L6 check (5.4).
 
-**What do I need from the owner, and when?**
+**What do I need from the owner (and others), and when?**
 | Item | When | If it isn't ready |
 |---|---|---|
 | This redesign branch merged into `main` | before you clone | Wait; ask the owner. Don't start from an older branch |
-| Tailscale invite + hub address `https://pact-hub.<tailnet>.ts.net` | for 2.4 / 5.4 | Keep working locally; note it in the PR |
-| Your PACT account on the hub (temporary password) | for 2.4 | Same |
-| A single-use join token for your node on the hub | for 2.4 | Same |
-| A second real GPU on the same server for L6 | for 5.4 | Owner's RTX 4050 can join your local server over Tailscale (the owner runs the agent with your join token); otherwise Teammate B does this check first thing in batch 3 — say so in your PR |
+| The email addresses the owner and Teammate B use for Tailscale | for 2.4.1 (you invite them) | Ask them privately; never put them in git |
+| The owner accepting your tailnet invite and joining your interim server with the RTX 4050 | for 2.4.3 / 5.4 | Agree a time window; otherwise Teammate B does the two-node check first thing in batch 3 — say so in your PR |
+| Nothing for the tailnet itself | — | You create it with your own account (free plan, up to 3 users) |
+| Later: the owner's permanent hub (H2) | after your batch | Not needed for your batch; your interim server covers it |
 
 **Do I need Docker or Kubernetes?** No. That is Teammate B's batch.
 
@@ -165,7 +166,7 @@ git switch -c <yourname>/batch-2-real-gpu
 
 ## 2. Link your GPU (task R1, part 1)
 
-You will do this twice: first against a **server on your own PC** (for developing and testing, works today), then against the **team hub** when the owner gives you its address and a join token.
+You will do this twice: first against a **server on your own PC** (for developing and testing, works today), then against the **interim shared server** you set up yourself on the team's Tailscale network (2.4), which the owner's GPU joins too.
 
 ### 2.1 Driver check
 ```powershell
@@ -216,23 +217,80 @@ cd C:\pf\pact-compute
 
 You also need a project with a grant to submit work: either run the demo seed once (`$env:PACT_ADMIN_PASSWORD='<same>'; .\.venv\Scripts\python.exe scripts\platform_demo.py --server http://127.0.0.1:8765` — it adds simulated GPUs in other pools too), or create a project + grant on pool `campus` in the console (*Control → Allocations*). Make sure the grant is on the pool your real node is in, otherwise the work lands on simulated GPUs.
 
-### 2.4 Team hub (when the owner sends you the address)
-The owner runs the always-on server on the team's Tailscale network and sends you, privately:
-* an invite to the tailnet → install Tailscale, sign in with your own account;
-* the hub address `https://pact-hub.<tailnet>.ts.net`;
-* your PACT account (temporary password → change it and enrol MFA at first sign-in);
-* a single-use join token for your node.
+### 2.4 Task TS: the team's Tailscale network and an interim shared server (yours)
 
-To move the agent from your local server to the hub, use a separate agent home so your local identity is kept:
+**You own this.** You create and administer the team's Tailscale network ("tailnet"): a free private network that lets our three PCs reach each other from any home, college or mobile network, with HTTPS, without opening router ports or exposing anything to the internet. Until the owner's always-on hub exists (H2, after your batch), **your PC is the interim shared server**: the owner's and Teammate B's GPUs join it, and the two-node L6 check (5.4) runs on it.
+
+#### 2.4.1 Create the tailnet (≈10 min)
+1. Install Tailscale for Windows from `https://tailscale.com/download` (or `winget install tailscale.tailscale`). It is a VPN client and needs admin rights once; this install is agreed for the project.
+2. Sign in with **your own** Google, GitHub or Microsoft account (with 2-factor on). This creates the tailnet on the free Personal plan (up to 3 users). You are its admin.
+3. In the admin console (`https://login.tailscale.com/admin`):
+   * **DNS** → turn on **MagicDNS** and **HTTPS certificates**. Note your tailnet name (`<tailnet>.ts.net`).
+   * **Machines** → your PC → *Edit machine name* → `<yourname>-pc`. Your server's address becomes `https://<yourname>-pc.<tailnet>.ts.net`. (The name `pact-hub` is kept for the owner's permanent hub.)
+   * **Users** → *Invite users* → the owner and Teammate B (ask them privately for the email they want to use). Then make the **owner an Admin too** (Users → owner → *Edit role*), so the team isn't locked out if you're unavailable.
+   * Leave **Funnel off**. Never run `tailscale funnel`: it publishes a port to the whole internet.
+4. Access rules: the default policy lets the three of us reach each other, which is fine to start. Once everything below works, tighten it in **Access controls** so members can only reach the server's HTTPS port (keep a copy of the default policy to revert if something breaks):
+   ```json
+   {
+     "tagOwners": { "tag:pact-hub": ["autogroup:admin"] },
+     "acls": [
+       { "action": "accept", "src": ["autogroup:member"], "dst": ["tag:pact-hub:443"] },
+       { "action": "accept", "src": ["autogroup:admin"],  "dst": ["*:*"] }
+     ]
+   }
+   ```
+   and give your PC the tag `tag:pact-hub` (Machines → your PC → *Edit ACL tags*) while it is the interim server. Check the owner can still open the server afterwards.
+5. Check: `tailscale status` lists your PC; after they accept, the owner's and Teammate B's machines appear too.
+
+#### 2.4.2 Run the interim shared server on your PC
+Use a **separate state directory and port** from your development loop (2.3), so test data never mixes with shared data:
 ```powershell
-$env:PACT_AGENT_HOME="$HOME\.pact-agent-hub"
-.\scripts\pact-agent.ps1 enroll --server https://pact-hub.<tailnet>.ts.net --token <hub_enroll_token>
-.\scripts\pact-agent.ps1 benchmark
-.\scripts\pact-agent.ps1 run
+cd C:\pf\pact-compute
+$env:PACT_STATE_DIR='C:/Users/<you>/pact-shared'
+$env:PACT_DATABASE_URL='sqlite:///C:/Users/<you>/pact-shared/pact.db'
+$env:PACT_URL='https://<yourname>-pc.<tailnet>.ts.net'
+$env:PACT_SECURE_COOKIE='1'
+$env:PYTHONPATH='backend'
+$env:PACT_ADMIN_PASSWORD='<a strong password, kept in your password manager>'   # read on the first start only
+.\.venv\Scripts\python.exe -m uvicorn pact.api:app --host 127.0.0.1 --port 8766
 ```
-Never run the local-loop agent and the hub agent at the same time on the same GPU against the same server: two nodes claiming one GPU UUID are flagged as a **sybil** duplicate (R4) and the second is blocked.
+In a second terminal publish it **inside the tailnet only**, with HTTPS:
+```powershell
+tailscale serve --bg 8766
+tailscale serve status        # shows https://<yourname>-pc.<tailnet>.ts.net -> http://127.0.0.1:8766
+```
+The server still listens only on `127.0.0.1`; Tailscale terminates HTTPS and forwards to it. `PACT_URL` must be exactly the `https://…ts.net` address (the console refuses writes from any other origin). SQLite is fine for this interim server (a few users, one process); the permanent hub uses PostgreSQL in Docker Compose.
 
-### 2.5 R1 acceptance runs (do these on the local loop now, repeat on the hub later)
+Stop sharing: `tailscale serve reset`. Stop the server: Ctrl+C.
+
+#### 2.4.3 Bring the owner and Teammate B in
+1. Open `https://<yourname>-pc.<tailnet>.ts.net`, sign in as `admin`, and before anything else enrol **MFA** for the admin account.
+2. Create PACT accounts for the owner (role admin) and Teammate B (producer + researcher) with temporary passwords (console: *People and access*, `#/platform/people`). Send each password privately; they change it and enrol MFA at first sign-in.
+3. Create a project with a grant on pool `campus` for the tests.
+4. Create single-use join tokens, one per GPU:
+   ```powershell
+   .\scripts\pact.ps1 login --server https://<yourname>-pc.<tailnet>.ts.net -u admin --admin
+   .\scripts\pact.ps1 nodes enroll <yourname>-gpu --name "<Your name>'s GPU" --pool campus --owner admin
+   .\scripts\pact.ps1 nodes enroll owner-gpu --name "Owner's RTX 4050" --pool campus --owner <owner-username>
+   ```
+   Send each token privately to its GPU's owner (they work once). Teammate B gets theirs at the start of batch 3.
+5. Join your own GPU to the shared server with a separate agent home (keeps your local-loop identity):
+   ```powershell
+   $env:PACT_AGENT_HOME="$HOME\.pact-agent-shared"
+   .\scripts\pact-agent.ps1 enroll --server https://<yourname>-pc.<tailnet>.ts.net --token <your_token>
+   .\scripts\pact-agent.ps1 benchmark
+   .\scripts\pact-agent.ps1 run
+   ```
+   Run **one agent at a time** per GPU (stop the local-loop agent first). Two nodes claiming one GPU on the same server are flagged as a **sybil** duplicate (R4) and the second is blocked.
+6. **Acceptance (this is H2's test, met for the interim server):** the owner, on a *different network* (e.g. phone hotspot), opens the address, signs in with MFA, and their agent enrolls and shows *ready* in the Control room fleet map next to yours. Record both GPUs, the RTT shown by `pact nodes show`, and the date in the progress log.
+7. Agree time windows with the owner and Teammate B when your PC, the server and `tailscale serve` will be on; write them in the progress log.
+
+#### 2.4.4 Later: the permanent hub
+When the owner runs the permanent hub (Docker Compose, H2/H3) it gets the machine name `pact-hub` → `https://pact-hub.<tailnet>.ts.net`. As tailnet admin you then: approve and tag that machine `tag:pact-hub`, remove the tag from your PC, and set its key expiry to *disabled* (Machines → *Disable key expiry*) so the hub doesn't drop off after 180 days. Everyone re-enrolls agents there with new tokens (`$env:PACT_AGENT_HOME="$HOME\.pact-agent-hub"`). The interim server's data is test data and is not migrated; `tailscale serve reset` on your PC.
+
+**What you hold after TS** (personal, never in git or chat): your Tailscale login (with 2FA), the interim server's admin password and MFA, the `pact-shared` state directory (contains the SQLite database and local credentials — don't share or commit it).
+
+### 2.5 R1 acceptance runs (do these on the local loop now, repeat on the interim shared server after 2.4)
 ```powershell
 .\scripts\pact.ps1 projects                                         # find your project id
 .\scripts\pact.ps1 submit gemm-burn --project <project-id> --pool campus
@@ -330,7 +388,7 @@ GPU float results are **not bit-identical across GPU models** (different kernels
 * authorization: an outsider can't see the re-execution of another org's job (matrix test covers new routes).
 
 ### 5.4 Real check (needs two real GPUs)
-Two real nodes on **one** server: yours + the owner's RTX 4050 (over Tailscale on the hub) or Teammate B's after they link. Set `reexecution_base_rate` to 1.0 for the test (`pact settings set verification reexecution_base_rate=1.0`), run gemm-burn, confirm a re-execution ran on the *other* node and came back `equivalent`; record the measured relative difference. Set the rate back to 0.05. If a second real node isn't available before your PR, say so in the PR and the progress log: Teammate B's batch starts by doing this check (they have the second GPU).
+Two real nodes on **one** server: yours + the owner's RTX 4050, both on your interim shared server (2.4.3), or Teammate B's after they join in batch 3. Set `reexecution_base_rate` to 1.0 for the test (`pact settings set verification reexecution_base_rate=1.0`), run gemm-burn, confirm a re-execution ran on the *other* node and came back `equivalent`; record the measured relative difference. Set the rate back to 0.05. If a second real node isn't available before your PR, say so in the PR and the progress log: Teammate B's batch starts by doing this check (they have the second GPU).
 
 ---
 
@@ -362,7 +420,7 @@ From `pact-compute/`:
 1. Backend full suite (SQLite URL in the command) — passed ≥ your baseline + your new tests, 0 failed.
 2. `cd frontend; npm.cmd run build; npm.cmd test` — build clean, tests ≥ 57 passed.
 3. If you changed models: `alembic upgrade head` on a scratch SQLite file, then `alembic check` clean, downgrade/upgrade of your new migration clean.
-4. Real runs from sections 2.5, 3, 4, 5.4, 6, 7 done on your GPU, results written in HANDOFF.md section 6 (progress log) with dates. Tick your boxes in HANDOFF.md section 4 (R1, R2, R3, G1, G2, G3).
+4. TS done (2.4: tailnet with the owner and Teammate B invited, interim server reachable over HTTPS from another network, owner's GPU joined). Real runs from sections 2.5, 3, 4, 5.4, 6, 7 done on your GPU, results written in HANDOFF.md section 6 (progress log) with dates. Tick your boxes in HANDOFF.md section 4 (R1, R2, R3, G1, G2, G3).
 5. Docs: update `deploy/agent/README.md` (new checks, what fractions mean per OS, re-execution), `help/content.ts` for any new panel.
 6. `git status` / `git diff --stat`: only intended files. **Not** in the commit: `.env`, `*.db`, `.local/`, `~/.pact-agent*`, kubeconfigs, `reports/final-validation/contention-postgres.json` (restore it if a test rewrote it: `git restore reports/final-validation/contention-postgres.json`).
 7. Commit in small steps with clear messages (one per task is good).
@@ -373,7 +431,7 @@ git push -u origin <yourname>/batch-2-real-gpu
 ```
 Open a pull request into `main` titled `Batch 2: real GPUs, G1–G3, R2, R3 (L6 re-execution)`. In the description: what each task does, test counts before/after, real-GPU results (GPU, driver, numbers), what is **not** done and why, and the exact steps for a reviewer to reproduce. Then:
 * tell the owner (reviews and merges — you don't merge yourself);
-* tell Teammate B **after the merge**: "batch 2 merged at commit `<sha>`; the R3 two-node check is/isn't done; my node is `<node-id>` on the hub."
+* tell Teammate B **after the merge**: "batch 2 merged at commit `<sha>`; the R3 two-node check is/isn't done; accept my Tailscale invite; the interim server is `https://<yourname>-pc.<tailnet>.ts.net`; your account and join token come by private message; my PC is on during `<time windows>`."
 * Don't keep pushing to the same branch after the PR is merged; anything new = a new branch from the updated `main`.
 
 ---
@@ -386,7 +444,7 @@ Paste everything between the lines into your coding agent as the first message, 
 
 You are a senior engineer on PACT-Compute, a student team's admin-operated GPU allocation platform modelled on NVIDIA Run:ai (FastAPI + SQLAlchemy/Alembic backend under `pact-compute/backend/pact/`, v2 platform in `pact-compute/backend/pact/platform/`, React + TypeScript console in `pact-compute/frontend/`, pytest in `pact-compute/tests/`). I am `<your name>`, "Teammate A", and I own a real NVIDIA GPU: `<GPU model, VRAM, OS>`.
 
-My batch, in this order: R1 (link my real GPU and run gemm-burn and resnet50-train end to end with L1–L5 verified), G1 (NVML per-process accounting used in verification), G2 (XID / ECC / thermal / PCIe passive health checks), R3 (L6 spot re-execution), R2 (measure every template on my GPU, fit fingerprint centroids), G3 (real fractions: memory limit everywhere, CUDA MPS on native Linux only, honest labels elsewhere).
+My batch, in this order: R1 (link my real GPU and run gemm-burn and resnet50-train end to end with L1–L5 verified), TS (I create the team's Tailscale tailnet and run an interim shared PACT server on my PC published with `tailscale serve`, section 2.4 — the tailnet admin console steps are mine to click, you give me the commands and checks), G1 (NVML per-process accounting used in verification), G2 (XID / ECC / thermal / PCIe passive health checks), R3 (L6 spot re-execution), R2 (measure every template on my GPU, fit fingerprint centroids), G3 (real fractions: memory limit everywhere, CUDA MPS on native Linux only, honest labels elsewhere).
 
 **Read first, before writing code:** `HANDOFF_TEAMMATE_A.md` (all of it — it is my task spec; follow its agreed designs, especially section 5 for R3, its "Questions you might have" answers and its brief table), then every file in its "START HERE" table in that order, reading only the parts it names. Then tell me in a few lines: what you understood, the files you will change per task, and how you will prove each works. Continue without waiting unless a decision is not already made in my handoff.
 
@@ -395,6 +453,7 @@ My batch, in this order: R1 (link my real GPU and run gemm-burn and resnet50-tra
 * Secrets: never print, log, commit or paste values from `.env`, `*.db`, `.local/`, `local-credentials.json`, `market-credentials.json`, `~/.pact-agent*` (node keys) or kubeconfigs. Don't dump environment variables. Placeholders in docs.
 * Database: tests always on SQLite with the URL set in the command (`$env:PACT_DATABASE_URL='sqlite:///C:/Users/<me>/pact_test.db'`), never in `.env`. Never touch the Neon PostgreSQL in `.env`.
 * Installs: no system-wide installs, no paid services, no big datasets. Ask me before any download over ~1 GB (CUDA PyTorch) — I run GPU commands and downloads myself if you can't.
+* Tailscale: never run `tailscale funnel` (public internet); the shared server listens on `127.0.0.1` only and is published inside the tailnet with `tailscale serve`; never write tailnet names of other people, email addresses, auth keys or the shared server's admin password into git or logs.
 * Real GPU: you may not be able to see my GPU; when a step needs the real GPU, give me the exact commands, wait for my output, and use only what I report. Never present simulated or guessed numbers as measured. Simulated telemetry stays labelled `simulated`.
 * Windows: edit files with your edit tools or Python, never PowerShell `Get-Content`/`Set-Content` (they corrupt UTF-8).
 

@@ -26,7 +26,7 @@ So R1, R2, G1–G3 can run on the real agent, and H3, H7, S1, S2 can run on Dock
 
 **4. Hosting (H1, H2, H5).**
 * H1: PostgreSQL 16 in Docker Compose on the hub (Teammate B builds the compose file in H3; the owner runs it). No outside account. Backups: nightly `pg_dump` to a second disk or cloud drive (H4, owner). A free Neon project is an **optional** alternative if we later want the data off the hub machine; then only `PACT_DATABASE_URL` and `PACT_DB_TLS=1` change.
-* H2: first host = one always-on machine (the GPU server, or a spare PC) reachable over a Tailscale tailnet (free for 3 users). Fallback: an Oracle Cloud Always Free ARM VM for the API only, GPUs stay on our machines. No paid resources.
+* H2: the Tailscale tailnet (free, up to 3 users) is created and administered by **Teammate A**, whose PC is the interim shared server during batch 2. Permanent host = one always-on machine (the GPU server, or a spare PC) on that tailnet, set up by the owner. Fallback: an Oracle Cloud Always Free ARM VM for the API only, GPUs stay on our machines. No paid resources.
 * H5: one GitHub OAuth app (free) owned by the repo owner, once OIDC sign-in is built. Until then: username + password + MFA.
 
 **5. Design decisions.** U1 (the visual direction) is agreed and implemented on this branch: plan v3 section 4 — dark-first, one cool-blue accent, workspaces by role, live everywhere. U2, U3 and U5 are largely done on top of it (section 2). U4 (cluster builder) and U6 (Playwright + axe + help rewrite) build on the same kit (`frontend/src/ui/kit.tsx`), no further design round needed. R3 protocol decision: spot re-execution reuses the existing agent sync channel — the controller creates a normal workload of kind `verification` (same template, parameters and seed, `reexecution_of` = the original) that the scheduler must place on a *different* node and that the agent starts with the usual `start` command; the server compares the two results with a tolerance (float results differ across GPU models); a mismatch opens a dispute, lowers the node's reputation and raises an integrity finding. No new transport. Full design: `HANDOFF_TEAMMATE_A.md` section 5.
@@ -92,7 +92,7 @@ Legend — **Who**: who creates it / who holds it. **Where**: where the real val
 | What | Who | Where | Notes |
 |---|---|---|---|
 | GitHub repo access (`afkscoped/Pact-Compute`) | Owner invites the two others as collaborators | GitHub | Each uses their own account + 2FA. Feature branches only; `main` protected, PRs reviewed. |
-| Tailscale tailnet | Owner creates; invites 2 teammates | Tailscale admin console | Each person signs in with their own identity. Tag the hub `tag:pact-hub` and GPU machines `tag:pact-gpu`; ACL: everyone → hub:443, hub ↔ GPU nodes. Device keys expire; re-auth when asked. |
+| Tailscale tailnet | **Teammate A** creates it (own account, 2FA), invites the owner and Teammate B, makes the owner a second admin | Tailscale admin console | Each person signs in with their own identity. Tag the hub `tag:pact-hub` and GPU machines `tag:pact-gpu`; ACL: everyone → hub:443, hub ↔ GPU nodes. Device keys expire; re-auth when asked. |
 | Hub PostgreSQL password (H1) | Owner generates it | Password manager → `deploy/compose.env` on the hub only | The compose `db` service creates the database with it; it is never exposed outside the hub (no published port). |
 | Neon project (optional, only if we move the database off the hub) | Owner | Neon dashboard; connection string in password manager | Not needed now. The teammate's existing Neon database stays untouched. |
 | Groq API key (LLM explanations) | One teammate creates it | Password manager → server `.env` only | Free tier. Optional; the app works without it. |
@@ -170,7 +170,7 @@ nvidia-smi
 ---
 
 ## 4. Bring-up checklist (in order)
-1. Owner: create the Tailscale tailnet, invite both teammates (GitHub + Tailscale), generate the hub secrets (section 3b) into the password manager.
+1. Teammate A: create the Tailscale tailnet and invite the owner and Teammate B (`HANDOFF_TEAMMATE_A.md` 2.4). Owner: invite both to GitHub, generate the hub secrets (section 3b) into the password manager.
 2. Hub: install Docker Desktop (or Docker Engine on Linux), clone to a short path, copy `deploy/compose.env.example` to `deploy/compose.env` and fill it from section 3b.
 3. `docker compose up -d --build` (after H3 is merged; until then: venv + uvicorn as in `HANDOFF.md` §3.3 with a local PostgreSQL or SQLite). The entrypoint migrates; `GET /api/health` → `migrations: current`.
 4. Expose over the tailnet with HTTPS (`tailscale serve`), set `PACT_URL` to that address.
@@ -180,7 +180,7 @@ nvidia-smi
 
 ## 5. Task split and order (one teammate at a time)
 Each teammate has a full, self-contained handoff with GPU-linking steps, per-task designs, test plans and a master prompt for their coding agent:
-* **Teammate A goes first — [HANDOFF_TEAMMATE_A.md](HANDOFF_TEAMMATE_A.md):** R1 (link GPU, real runs), G1 per-process accounting, G2 health checks, R3 L6 spot re-execution, R2 real measurements, G3 real fractions. Branch `<name>/batch-2-real-gpu` → PR → owner merges.
+* **Teammate A goes first — [HANDOFF_TEAMMATE_A.md](HANDOFF_TEAMMATE_A.md):** R1 (link GPU, real runs), TS (team Tailscale tailnet + interim shared server on their PC), G1 per-process accounting, G2 health checks, R3 L6 spot re-execution, R2 real measurements, G3 real fractions. Branch `<name>/batch-2-real-gpu` → PR → owner merges.
 * **Teammate B goes second, after A's PR is merged — [HANDOFF_TEAMMATE_B.md](HANDOFF_TEAMMATE_B.md):** link their GPU + the two-node R3 check, H3 compose, H6 live monitoring, U4 cluster builder, U6 Playwright + axe + help, H7 Helm, S1, S2. Branch `<name>/batch-3-deploy-ui-sim` from the updated `main` → PR → owner merges.
 * **Owner:** merge this branch first (both batches build on it), R5, G4, H4, hosting H1/H2 (hub + join tokens for both teammates), remaining redesign (verification chips, entity drawer, error boundary), and review/merge both PRs.
 

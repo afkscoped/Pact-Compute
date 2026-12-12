@@ -81,7 +81,7 @@ If something doesn't serve one of these rows, it isn't your batch.
 | Item | When | If it isn't ready |
 |---|---|---|
 | Batch 2 merged into `main` | before coding | Wait; set up and link your GPU locally meanwhile |
-| Tailscale invite, hub address, your hub account, a join token | task 1, step 2.4 | Do the two-node check on Teammate A's or your own server over Tailscale (both GPUs must be on one server); if neither works, record it as blocked in the PR and continue with H3 |
+| From **Teammate A** (tailnet admin): Tailscale invite, the interim server address, your account there, a join token | task 1, step 2.4 | Do the two-node check on Teammate A's or your own server over Tailscale (both GPUs must be on one server); if neither works, record it as blocked in the PR and continue with H3 |
 | Teammate A's node online at the same time as yours | task 1, step 2.4 | Agree a time with Teammate A |
 | Nothing else | — | Docker images, Playwright (installed Edge) and helm (via the dev-cluster container) need no accounts |
 
@@ -212,12 +212,12 @@ Open `http://127.0.0.1:8765` (exactly that origin, not `localhost`) → *Machine
 Also run `embeddings` (or `resnet50-train` if ≥ 4 GB VRAM) and the reclaim test (`.\scripts\pact-agent.ps1 reclaim on` during a job → job checkpoints and waits; `reclaim off` → resumes). Record GPU model, VRAM, driver, CUDA, PyTorch, OS and each result in the HANDOFF.md progress log. Node key lives in `%USERPROFILE%\.pact-agent\` — never commit or copy it.
 
 ### 2.4 The team hub, and the two-node R3 check
-Two real GPUs must be enrolled on **the same server** for this. Either the team hub (owner sends you, privately: Tailscale invite, `https://pact-hub.<tailnet>.ts.net`, your PACT account with a temporary password → change it + enrol MFA, a single-use join token), or, if the hub isn't up yet, Teammate A's or your local server reached over Tailscale (the server must then listen on the Tailscale address and `PACT_URL` must be that address).
+Two real GPUs must be enrolled on **the same server** for this. Normally that is **Teammate A's interim shared server** (Teammate A created the team's Tailscale tailnet in batch 2 and sends you, privately: the tailnet invite → install Tailscale, sign in with your own account; the address `https://<teammateA>-pc.<tailnet>.ts.net`; your PACT account with a temporary password → change it + enrol MFA; a single-use join token), or the owner's permanent hub `https://pact-hub.<tailnet>.ts.net` once it exists, or, if the hub isn't up yet, Teammate A's or your local server reached over Tailscale (the server must then listen on the Tailscale address and `PACT_URL` must be that address).
 
-Use a separate agent home for the hub so your local identity stays:
+Use a separate agent home for the shared server so your local identity stays:
 ```powershell
-$env:PACT_AGENT_HOME="$HOME\.pact-agent-hub"
-.\scripts\pact-agent.ps1 enroll --server https://pact-hub.<tailnet>.ts.net --token <hub_enroll_token>
+$env:PACT_AGENT_HOME="$HOME\.pact-agent-shared"
+.\scripts\pact-agent.ps1 enroll --server https://<shared-server>.<tailnet>.ts.net --token <enroll_token>
 .\scripts\pact-agent.ps1 benchmark
 .\scripts\pact-agent.ps1 run
 ```
@@ -382,7 +382,7 @@ My batch, in this order: (1) link my real GPU and do the two-node L6 re-executio
 * Every behaviour change gets a test; a bug fix a failing test first. New `/api/v2` routes: authorization, audit entry, test, and an entry in `tests/v2_policy.py`. Model changes: a new Alembic migration after the current head (upgrade/downgrade/upgrade clean, `alembic check` clean).
 * Deployment assets get static tests (parse YAML: health checks, loopback ports, no secrets, every required variable documented), like `tests/test_monitoring_assets.py`.
 * After each task: full backend suite (`$env:PYTEST_DISABLE_PLUGIN_AUTOLOAD='1'; $env:PACT_DATABASE_URL='sqlite:///C:/Users/<me>/pact_test.db'; .\.venv\Scripts\python.exe -m pytest -q --basetemp=C:/Users/<me>/pt` from `pact-compute/`), `cd frontend; npm.cmd run build; npm.cmd test` (and `npm.cmd run test:e2e` once U6 exists); passed counts never go down (baseline: `<my baseline numbers>`). Tick the task in `HANDOFF.md` §4, add a dated progress-log line in §6 (what changed, how verified with numbers, what is left), update docs the change makes wrong, commit.
-* If blocked by something only a person can do (hub address, join token, Teammate A's node online, an account, a design choice), stop and tell me exactly what is needed. No fake data presented as real.
+* If blocked by something only a person can do (Tailscale invite or join token from Teammate A, Teammate A's node or server online, an account, a design choice), stop and tell me exactly what is needed. No fake data presented as real.
 * Decisions the handoff leaves to me (names, speed-up factor, node counts, wording): make them from evidence and log each as a `DECISION (needs review):` line in the HANDOFF.md progress log with the alternative and why. Don't reopen the decisions the handoff lists as made; ask me before anything outside them (new backend behaviour beyond U4's small routes, schema changes, non-loopback ports, Docker resource limits, other people's tasks).
 
 **Quality bar:** production grade — clear error messages that say what to do next, authorization everywhere, no silent failures, idempotent controllers and scripts, honest labels, accessible UI (no serious/critical axe violations in dark and light themes), plain-English help.
