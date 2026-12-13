@@ -62,6 +62,8 @@ def rate_cents_hour(rates, kind, units, perf_factor, over_quota):
 
 
 def workload_rate(db, workload, rates=None):
+    if workload.kind == 'verification':
+        return 0
     rates = rates or settings.get(db, workload.org_id, 'rate_card')
     units = sum(p.get('units', 1) for p in workload.placement) if workload.placement else _requested_units(workload)
     factors = [db.get(Gpu, p['gpu_id']).perf_factor for p in workload.placement if db.get(Gpu, p['gpu_id'])]
@@ -75,6 +77,8 @@ def _requested_units(workload):
 
 
 def hold_amount(db, workload):
+    if workload.kind == 'verification':
+        return 0
     rates = settings.get(db, workload.org_id, 'rate_card')
     hours = (workload.spec.get('max_seconds') or rates['default_hold_hours'] * 3600) / 3600
     perf = workload.spec.get('perf_estimate', 1.0)
@@ -83,6 +87,8 @@ def hold_amount(db, workload):
 
 
 def place_hold(db, workload):
+    if workload.kind == 'verification':
+        return
     """Hold the maximum cost on the project wallet. Raises BudgetError(402) when the project cannot pay."""
     amount = hold_amount(db, workload)
     account = project_wallet(db, workload.org_id, workload.project_id, lock=True)
@@ -176,6 +182,8 @@ def burn_rate(db, org_id, scope_type, scope_id, window=900.0, now=None):
 
 
 def check_budgets(db, workload, extra_cents=0, now=None):
+    if workload.kind == 'verification':
+        return
     now = now or time.time()
     from .catalog import profile_units
     for b in budgets_for(db, workload):
@@ -209,17 +217,19 @@ def meter(db, workload, now=None, samples_for=None, challenge_failed_at=None):
     gpus = [db.get(Gpu, p['gpu_id']) for p in workload.placement]
     gpus = [g for g in gpus if g]
     perf = sum(g.perf_factor for g in gpus) / len(gpus) if gpus else 1.0
-    rate = rate_cents_hour(rates, workload.kind, units, perf, workload.over_quota)
+    rate = 0 if workload.kind == 'verification' else rate_cents_hour(rates, workload.kind, units, perf, workload.over_quota)
     out = []
     from .catalog import gpus as specs
     while now - start >= INTERVAL:
         end = start + INTERVAL
         groups = {g.id: (samples_for(g.id, start, end) if samples_for else [], specs().get(g.catalog_id)) for g in gpus}
         samples = [s for series, _ in groups.values() for s in series]
-        physics = verification.physics_multi(groups)  # each GPU judged on its own series
+        processes = verification.process_check({gid: rows for gid, (rows, _) in groups.items()}, workload.id, workload.fence, start, end)
+        physics = verification.physics_multi(groups, processes)  # sharing is scoped to each GPU
+        workload.verification = {**workload.verification, 'process': processes}
         failed = bool(challenge_failed_at and challenge_failed_at(start, end))
-        status = verification.interval_status(failed, physics, None, None, bool(samples))
-        if workload.verification.get('fingerprint', {}).get('status') == 'suspect' and status == 'verified':
+        status = verification.interval_status(failed, physics, None, None, bool(samples), process_result=processes)
+        if not processes['shared_gpu'] and workload.verification.get('fingerprint', {}).get('status') == 'suspect' and status == 'verified':
             status = 'suspect'
         if workload.verification.get('receipts_ok') is False:
             status = 'failed'
@@ -229,7 +239,7 @@ def meter(db, workload, now=None, samples_for=None, challenge_failed_at=None):
         powers = [s.get('power_w') for s in samples if s.get('power_w') is not None]
         if powers:
             energy = sum(powers) / len(powers) * INTERVAL * max(1, len(gpus))  # mean board power per GPU x time x GPUs
-        charge = status == 'verified' or vset.get('charge_unverified') and status == 'unverified'
+        charge = workload.kind != 'verification' and (status == 'verified' or vset.get('charge_unverified') and status == 'unverified')
         row = MeterInterval(workload_id=workload.id, org_id=workload.org_id, project_id=workload.project_id, member_id=workload.member_id,
                             start=start, end=end, gpu_units=units, rate_cents_hour=rate, cost_millicents=mc, status=status,
                             charged=bool(charge), energy_j=round(energy, 1), active_fraction=round(min(1.0, (sum(utils) / len(utils) / 100) if utils else 0), 3))
@@ -246,6 +256,8 @@ def meter(db, workload, now=None, samples_for=None, challenge_failed_at=None):
 
 def settle_incremental(db, workload):
     """Post whole cents of verified cost not yet charged; move unverified cost into the workload's open dispute."""
+    if workload.kind == 'verification':
+        return
     verified = db.scalar(select(func.coalesce(func.sum(MeterInterval.cost_millicents), 0)).where(
         MeterInterval.workload_id == workload.id, MeterInterval.charged.is_(True)))
     disputed = db.scalar(select(func.coalesce(func.sum(MeterInterval.cost_millicents), 0)).where(
@@ -345,6 +357,8 @@ def enforce_budgets(db, org_id, now=None):
         if spent >= b.limit_cents + b.overdraft_cents and b.hard_action == 'suspend':
             column = Workload.project_id if b.scope_type == 'project' else Workload.member_id
             for w in db.scalars(select(Workload).where(Workload.org_id == org_id, column == b.scope_id, Workload.status.in_(('running', 'admitted', 'starting')))):
+                if w.kind == 'verification':
+                    continue
                 w.status = 'suspending'
                 w.message = f'Suspended: the {b.scope_type} {b.period} budget is used up. It resumes from its checkpoint when credits are added.'
                 db.add(WorkloadEvent(workload_id=w.id, kind='BudgetSuspend', message=w.message))

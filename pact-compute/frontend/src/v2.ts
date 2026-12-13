@@ -95,6 +95,7 @@ export type GpuMetrics = { util?: number; temp_c?: number; power_w?: number; mem
 export type Gpu = { id: string; index: number; model: string; catalog_id: string | null; vram_mib: number; sharing: string; mig_layout: string[]; health: string;
   perf_factor: number; perf_source: string; reputation: number; metrics: GpuMetrics | null; sybil: string | null; workloads?: { id: string; name: string; units: number; profile: string; status: string }[] };
 export type NodeRow = { id: string; name: string; kind: string; provenance: string; lifecycle: string; state: string; pool: string; site: string; os: string | null;
+  labels?: Record<string, string>;
   driver_version: string | null; cuda_version: string | null; last_seen: number; rtt_ms: number | null; reclaimed: boolean; gpus: Gpu[] };
 export type Fleet = { nodes: NodeRow[]; summary: { nodes: number; gpus: number; allocated_units: number; online: number; real_gpus: number; simulated_gpus: number } };
 export type Reason = { code: string; message: string } | null;

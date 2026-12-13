@@ -7,6 +7,7 @@ NVML is used through `nvidia-ml-py` (import name `pynvml`) when installed. Witho
 import hashlib
 import os
 import platform
+import shutil
 import subprocess
 import time
 
@@ -28,6 +29,13 @@ def _num(value):
         return float(value)
     except (ValueError, AttributeError):
         return None
+
+
+def fraction_capabilities():
+    native_linux = platform.system() == 'Linux' and 'microsoft' not in platform.release().lower()
+    return {'fraction_mode': 'memory-limit + time-slicing',
+            'mps_available': bool(native_linux and shutil.which('nvidia-cuda-mps-control')),
+            'mps_active': False}
 
 
 class Probe:
@@ -81,7 +89,8 @@ class Probe:
         except ImportError:
             ram = 0
         return {'os': f'{platform.system()} {platform.release()}', 'driver_version': driver, 'cuda_version': cuda_version(),
-                'cpu_cores': os.cpu_count() or 0, 'ram_gb': round(ram, 1), 'gpus': gpus, 'probe': self.source}
+                'cpu_cores': os.cpu_count() or 0, 'ram_gb': round(ram, 1), 'gpus': gpus, 'probe': self.source,
+                **fraction_capabilities()}
 
     def sample(self):
         """One telemetry sample per GPU with the metric names used across the platform."""
@@ -131,10 +140,25 @@ class Probe:
         except Exception:
             pass
         try:
-            sample['processes'] = [{'pid': p.pid, 'used_mib': (p.usedGpuMemory or 0) / 1048576}
-                                   for p in n.nvmlDeviceGetComputeRunningProcesses(h)]
+            processes = {p.pid: p for p in n.nvmlDeviceGetComputeRunningProcesses(h)}
+            try:
+                processes.update({p.pid: p for p in n.nvmlDeviceGetGraphicsRunningProcesses(h)})
+            except Exception:
+                pass  # compute-process coverage remains available
+            utilization = {}
+            try:
+                for p in n.nvmlDeviceGetProcessUtilization(h, int((now - 2) * 1e6)):
+                    if now - 2 <= p.timeStamp / 1e6 <= now:
+                        utilization[p.pid] = p.smUtil
+            except Exception:
+                pass  # independent capability: memory/PIDs can still be supported
+            sample['processes'] = [
+                {'pid': p.pid, 'mem_mib': p.usedGpuMemory / 1048576
+                 if p.usedGpuMemory is not None and 0 <= p.usedGpuMemory < 2 ** 63 else None,
+                 'sm_util': utilization.get(p.pid)} for p in processes.values()]
+            sample['processes_supported'] = True
         except Exception:
-            pass
+            sample['processes'], sample['processes_supported'] = [], False
         return sample
 
 
@@ -186,6 +210,21 @@ def solve_challenge(seed_hex, n, device_index=0):
     levels = verification.merkle_levels([hashlib.sha256(row.astype('<f4').tobytes()).digest() for row in host])
     done = time.perf_counter()
     return host, levels, {'engine': engine, 'compute_ms': round((computed - started) * 1000, 1), 'total_ms': round((done - started) * 1000, 1)}
+
+
+def prepare_cuda(indices):
+    """Initialize CUDA before polling for timed challenges or accepting workloads.
+
+    This runs a small local challenge, outside any server challenge deadline. It
+    does not change the challenge protocol or relax its timing requirements.
+    """
+    if not indices:
+        return False
+    for index in indices:
+        _, _, timing = solve_challenge('0' * 32, 256, index)
+        if timing['engine'] != 'cuda':
+            return False
+    return True
 
 
 def benchmark(device_index=0, n=4096, repeats=5):

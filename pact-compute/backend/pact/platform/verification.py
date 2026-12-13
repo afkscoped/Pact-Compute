@@ -29,6 +29,24 @@ K1, K2, K3 = 0x9E3779B1, 0x85EBCA77, 0xC2B2AE3D
 ROWS_CHECKED = 8
 
 
+def compare_results(a, b, rel_tol=1e-3, abs_tol=1e-4):
+    """Compare signed summaries; a matching claimed digest never overrides different numbers."""
+    try:
+        av, bv = a['summary'], b['summary']
+        if not av or len(av) != len(bv) or len(av) > 1024:
+            return {'status': 'incomplete'}
+        if any(isinstance(x, bool) or not isinstance(x, (int, float)) or not math.isfinite(x) for x in [*av, *bv]):
+            return {'status': 'incomplete'}
+        diffs = [abs(x - y) for x, y in zip(av, bv)]
+        relative = max(d / max(abs(x), abs(y), abs_tol) for d, x, y in zip(diffs, av, bv))
+        equal = all(math.isclose(x, y, rel_tol=rel_tol, abs_tol=abs_tol) for x, y in zip(av, bv))
+        identical = av == bv and bool(a.get('digest')) and a.get('digest') == b.get('digest')
+        return {'status': 'identical' if identical else 'equivalent' if equal else 'mismatch',
+                'rel_diff': relative, 'abs_diff': max(diffs), 'rel_tol': rel_tol, 'abs_tol': abs_tol}
+    except (TypeError, KeyError, ValueError, OverflowError):
+        return {'status': 'incomplete'}
+
+
 # ---------------------------------------------------------------- L2: timed GEMM challenge
 
 def _mix(x, seed):
@@ -223,10 +241,13 @@ def physics_check(samples, spec=None, declared_util=True):
     return {'status': 'suspect' if findings else 'ok', 'findings': findings or ['Power, clocks, utilisation and energy are consistent.']}
 
 
-def physics_multi(groups):
+def physics_multi(groups, process_result=None):
     """Physics for a workload on several GPUs. groups: {gpu_id: (samples, spec)}. Each GPU is judged on its own
     series (counters, idle levels and noise are per board), then combined: suspect if any GPU is suspect."""
-    results = {gid: physics_check(samples, spec) for gid, (samples, spec) in groups.items() if samples}
+    processes = (process_result or {}).get('gpus', {})
+    results = {gid: ({'status': 'unknown', 'findings': ['Shared GPU: device telemetry includes other processes.']}
+                     if processes.get(gid, {}).get('shared_gpu') else physics_check(samples, spec))
+               for gid, (samples, spec) in groups.items() if samples}
     if not results:
         return None
     if len(results) == 1:
@@ -360,9 +381,55 @@ def sampling_rate(alpha, beta, base=0.05, ceiling=0.5):
     return round(min(ceiling, max(base, (1 - rep) * 1.5 + 1.0 / math.sqrt(evidence))), 4)
 
 
-def interval_status(challenge_failed=False, physics=None, fingerprint_result=None, receipts_ok=None, has_telemetry=True):
+def process_check(groups, workload_id, fence=None, since=None, until=None):
+    """Per-GPU process presence; board energy/utilisation are never process measurements.
+
+    Three observations are the minimum for a verdict. Gaps above the nominal 1 Hz
+    sampling cadence and incomplete ownership coverage remain visible as UNKNOWN.
+    Any measured foreign usage is advisory sharing, not evidence of dishonesty.
+    """
+    results = {}
+    for gpu_id, samples in groups.items():
+        rows = [row for s in samples for row in s.get('process_samples', [s])]
+        rows = [r for r in rows if (since is None or r.get('at', 0) >= since)
+                and (until is None or r.get('at', 0) < until)]
+        usable = [r for r in rows if r.get('processes_supported') is True and r.get('ownership_supported') is True]
+        present = shared = 0
+        for row in usable:
+            processes = row.get('processes') or []
+            present += any(p.get('ours') is True and p.get('workload') == workload_id
+                           and (fence is None or p.get('fence') == fence) for p in processes)
+            shared += any(not (p.get('ours') is True and p.get('workload') == workload_id
+                               and (fence is None or p.get('fence') == fence))
+                          and ((p.get('mem_mib') or 0) > 0 or (p.get('sm_util') or 0) > 0) for p in processes)
+        times = sorted({r['at'] for r in usable if isinstance(r.get('at'), (int, float))})
+        gap = max((b - a for a, b in zip(times, times[1:])), default=0)
+        coverage = len(usable) / len(rows) if rows else 0
+        fraction = present / len(usable) if usable else 0
+        status = 'unknown'
+        if len(usable) >= 3 and coverage > 0.5 and gap <= 2:
+            if present == 0:
+                status = 'absent'
+            elif fraction > 0.5:
+                status = 'shared' if shared else 'ok'
+        results[gpu_id] = {'status': status, 'samples': len(rows), 'supported_samples': len(usable),
+                           'present_samples': present, 'coverage': coverage, 'presence_fraction': fraction,
+                           'largest_gap_s': gap, 'shared_gpu': bool(shared)}
+    states = [r['status'] for r in results.values()]
+    status = 'absent' if 'absent' in states else 'unknown' if not states or 'unknown' in states else 'shared' if 'shared' in states else 'ok'
+    detail = {'ok': 'This execution process appears on every allocated GPU in most supported samples.',
+              'absent': 'The running execution process is absent from supported GPU process samples.',
+              'shared': 'Other processes used this GPU; device power and utilisation include their work.',
+              'unknown': 'Insufficient process coverage, sampling gaps, or unsupported process/ownership data.'}[status]
+    return {'status': status, 'detail': detail, 'shared_gpu': any(r['shared_gpu'] for r in results.values()), 'gpus': results}
+
+
+def interval_status(challenge_failed=False, physics=None, fingerprint_result=None, receipts_ok=None, has_telemetry=True,
+                    process_result=None):
     if challenge_failed or receipts_ok is False:
         return 'failed'
+    if (process_result or {}).get('status') == 'absent':
+        return 'suspect'
     if (physics or {}).get('status') == 'suspect' or (fingerprint_result or {}).get('status') == 'suspect':
         return 'suspect'
     if not has_telemetry:

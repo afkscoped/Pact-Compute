@@ -14,6 +14,7 @@ checkpoints. Plain text lines are kept as logs.
             sdk.checkpoint(path_written); break
 """
 import json
+import hashlib
 import os
 import signal
 import sys
@@ -54,12 +55,25 @@ def resume_from():
 
 
 def emit(kind, **data):
-    sys.stdout.write(json.dumps({'pact': kind, 'at': time.time(), **data}) + '\n')
+    sys.stdout.write(json.dumps({'pact': kind, 'at': time.time(), **data}, allow_nan=False) + '\n')
     sys.stdout.flush()
 
 
 def progress(**metrics):
     emit('progress', **metrics)
+
+
+def seed(parameters):
+    """Stable per-workload seed; the server persists it when scheduling a re-execution."""
+    return int(parameters.get('seed', int(hashlib.sha256(os.getenv('PACT_WORKLOAD_ID', 'standalone').encode()).hexdigest()[:8], 16)))
+
+
+def result(digest, summary, **meta):
+    emit('result', digest=digest, summary=summary, **meta)
+
+
+def summary_digest(summary):
+    return hashlib.sha256(json.dumps([round(float(x), 6) for x in summary], separators=(',', ':'), allow_nan=False).encode()).hexdigest()
 
 
 def checkpoint(path, **meta):
@@ -91,3 +105,17 @@ def device():
 def deadline():
     seconds = os.getenv('PACT_MAX_SECONDS')
     return time.time() + float(seconds) if seconds else None
+
+
+def try_allocation(gib, dev):
+    """Exercise the job's real allocator cap; never allocate outside the child process."""
+    import torch
+    if dev.type != 'cuda':
+        raise RuntimeError('The memory-share validation requires a CUDA GPU.')
+    if not 0 < float(gib) <= 128:
+        raise ValueError('try_alloc_gb must be between 0 and 128 GiB.')
+    try:
+        return torch.empty(int(float(gib) * 1024 ** 3), dtype=torch.uint8, device=dev)
+    except torch.cuda.OutOfMemoryError as error:
+        fraction = float(os.getenv('PACT_MEMORY_FRACTION', '1'))
+        raise RuntimeError(f'Allocation exceeded its {fraction:.0%} memory share or available device memory; reduce try_alloc_gb or request a larger share.') from error

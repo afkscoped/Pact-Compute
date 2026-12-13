@@ -223,7 +223,7 @@ def submit(db, principal, project_id, template_name, name=None, profile=None, co
     except KeyError as error:
         raise AllocationError(400, str(error)) from error
     kind = kind or tpl['kind']
-    if kind not in PRIORITY:
+    if kind not in PRIORITY or kind == 'verification':
         raise AllocationError(400, f'Kind must be one of {", ".join(PRIORITY)}.')
     priority, default_preemptible = PRIORITY[kind]
     profile = profile or 'whole'
@@ -261,6 +261,12 @@ def submit(db, principal, project_id, template_name, name=None, profile=None, co
                         backend=_backend_for(db, principal.org_id, pool or queue.pool))
     db.add(workload)
     db.flush()
+    if template_name in ('gemm-burn', 'embeddings'):
+        import hashlib
+        seeded = dict(workload.spec)
+        seeded['params'] = dict(seeded['params'])
+        seeded['params'].setdefault('seed', int(hashlib.sha256(workload.id.encode()).hexdigest()[:8], 16))
+        workload.spec = seeded
     violation = shield.check(active_rules(db, principal.org_id), {
         'type': 'admit', 'hour': time.localtime(now).tm_hour, 'held_by_member': member_units(db, principal.id),
         'workload': {'id': workload.id, 'member': principal.username, 'role': principal.role, 'project': project.slug, 'kind': kind,
@@ -426,6 +432,8 @@ def finish(db, w, status, message):
     w.status, w.message, w.finished_at = status, message, now
     metering.release_hold(db, w)
     event(db, w, status.capitalize(), message)
+    from . import reexecution
+    reexecution.completed(db, w)
 
 
 def _samples_for(db):
@@ -439,6 +447,18 @@ def _samples_for(db):
     return fetch
 
 
+def finite_metrics(value):
+    """Keep legacy non-finite metrics readable without changing signed receipt payloads."""
+    import math
+    if isinstance(value, float) and not math.isfinite(value):
+        return None
+    if isinstance(value, dict):
+        return {k: finite_metrics(v) for k, v in value.items()}
+    if isinstance(value, list):
+        return [finite_metrics(v) for v in value]
+    return value
+
+
 def workload_view(db, w, now=None, detail=False):
     now = now or time.time()
     project = db.get(Project, w.project_id)
@@ -450,7 +470,7 @@ def workload_view(db, w, now=None, detail=False):
            'profile': w.spec.get('profile'), 'count': w.spec.get('count'), 'units': round(units, 4), 'preemptible': w.preemptible,
            'placement': w.placement, 'pending_reason': w.pending_reason, 'provenance': w.provenance, 'backend': w.backend,
            'created_at': w.created_at, 'started_at': w.started_at, 'finished_at': w.finished_at, 'deadline_at': w.deadline_at,
-           'runtime_s': ((w.finished_at or now) - w.started_at) if w.started_at else 0, 'progress': w.progress,
+           'runtime_s': ((w.finished_at or now) - w.started_at) if w.started_at else 0, 'progress': finite_metrics(w.progress),
            'hold_cents': w.hold_cents, 'charged_cents': w.charged_cents, 'disputed_cents': w.disputed_cents, 'over_quota': w.over_quota,
            'attempts': w.attempts, 'fence': w.fence, 'message': w.message, 'verification': w.verification, 'last_checkpoint': w.last_checkpoint}
     if detail:
@@ -492,7 +512,8 @@ def build_state(db, org_id, now):
             if w.backend != 'embedded':
                 continue
             pending.append(Request(w.id, queue.name, w.spec.get('profile', 'whole'), w.spec.get('count', 1), w.spec.get('pool'),
-                                   w.preemptible, PRIORITY[w.kind][0], w.created_at))
+                                   w.preemptible, PRIORITY[w.kind][0], w.created_at,
+                                   exclude_nodes=frozenset(w.spec.get('exclude_nodes', []))))
         elif w.placement:
             running.append(Running(w.id, queue.name, w.spec.get('profile', 'whole'), [(p['gpu_id'], p.get('mig_start')) for p in w.placement],
                                    w.preemptible and w.status not in STOPPING, PRIORITY[w.kind][0], w.started_at or w.admitted_at or now,
@@ -506,6 +527,8 @@ def tick(db, org_id, now=None):
     cfg = settings.get(db, org_id, 'cluster')
     summary = {'placed': 0, 'preempted': 0, 'requeued': 0, 'stopped': 0, 'metered': 0}
     grants_tick(db, org_id, now)
+    from . import reexecution
+    reexecution.expire(db, org_id, now)
     from . import simulated
     summary['simulated'] = simulated.tick(db, org_id, now)
     nodes = {n.id: n for n in db.scalars(select(Node).where(Node.org_id == org_id))}
@@ -709,7 +732,7 @@ def apply_report(db, node, report, now):
         w.metered_until = w.started_at
         event(db, w, 'Started', f'Running on {node.name}.')
     if report.get('progress'):
-        w.progress = {**(w.progress or {}), **report['progress'], 'at': now}
+        w.progress = finite_metrics({**(w.progress or {}), **report['progress'], 'at': now})
     if report.get('checkpoint'):
         w.last_checkpoint = report['checkpoint']
     if report.get('receipts'):
@@ -745,6 +768,11 @@ def store_receipts(db, node, w, receipts):
     for item in chain:
         db.add(Receipt(workload_id=w.id, seq=item['seq'], at=now, payload=item['payload'], prev_hash=item['prev_hash'],
                        hash=item['hash'], signature=item['signature']))
+        payload = item['payload']
+        if (node.public_key and item.get('signature') and payload.get('workload') == w.id
+                and payload.get('fence') == w.fence and isinstance(payload.get('result'), dict)
+                and verification.compare_results(payload['result'], payload['result'])['status'] != 'incomplete'):
+            set_json(w, 'verification', 'result', payload['result'])
     set_json(w, 'verification', 'receipts_ok', True)
     set_json(w, 'verification', 'receipts', seq + len(chain))
 

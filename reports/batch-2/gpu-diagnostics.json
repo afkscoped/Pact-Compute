@@ -1,0 +1,43 @@
+{
+  "checks": [
+    {
+      "service": "gpu0_thermal",
+      "exit_code": 0,
+      "output": "THERMAL OK - slowdown in 0/3 samples"
+    },
+    {
+      "service": "gpu0_ecc",
+      "exit_code": 3,
+      "output": "ECC UNKNOWN - ECC not supported on this GPU"
+    },
+    {
+      "service": "gpu0_pcie",
+      "exit_code": 0,
+      "output": "PCIE OK - idle, not judged"
+    },
+    {
+      "service": "gpu0_xid",
+      "exit_code": 3,
+      "output": "XID UNKNOWN - XID events unsupported on this OS/driver"
+    }
+  ],
+  "size": 3072,
+  "deadline_ms": 588.8,
+  "runs": [
+    {
+      "engine": "cuda",
+      "compute_ms": 4357.6,
+      "total_ms": 4398.0
+    },
+    {
+      "engine": "cuda",
+      "compute_ms": 64.6,
+      "total_ms": 104.2
+    },
+    {
+      "engine": "cuda",
+      "compute_ms": 64.5,
+      "total_ms": 103.0
+    }
+  ]
+}

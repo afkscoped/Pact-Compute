@@ -439,7 +439,7 @@ export const PANEL_HELP: Record<string, PanelHelp> = {
   'Workload list': { plain: 'Your workloads (or everyone\'s, for operators) with status, GPU share, progress and cost.' },
   'Submit a workload': { plain: 'Starts a new GPU job in one of your projects.' },
   'Placement and progress': { plain: 'Where the workload runs, why it waits if it does, how far it got and what it cost so far.' },
-  'Verification': { plain: 'Evidence that the GPU really did the work: signed progress receipts, timed matrix challenges, power physics and a usage fingerprint.', read: 'Only verified 10-second intervals are charged; the rest become disputes.' },
+  'Verification': { plain: 'Evidence that the GPU really did the work: signed progress receipts, timed matrix challenges, GPU process presence, power physics and a usage fingerprint.', read: 'Only verified 10-second intervals are charged; the rest become disputes. Process unknown means the driver or sampling coverage cannot establish presence. Shared means other processes contributed to device measurements; board power is not exact per-process energy.' },
   'Live metrics': { plain: 'Utilisation, temperature and power of the workload\'s first GPU over the last ten minutes.', origin: 'live' },
   'Metering lines': { plain: 'The 10-second slices this workload was billed in: how busy the GPU was, whether the slice passed verification, what it cost and how much energy it used.', read: 'Green "verified" slices are charged. Suspect, failed or unverified slices are not charged; failed ones may become a dispute an administrator reviews.', terms: ['Credits'], origin: 'live' },
   'Logs': { plain: 'The last lines the workload printed, streamed by the agent.' },

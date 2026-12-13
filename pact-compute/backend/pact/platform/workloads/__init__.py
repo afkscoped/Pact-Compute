@@ -69,7 +69,8 @@ TEMPLATES = {
         'model': {'util': 0.85, 'power': 0.8, 'mem': 0.7, 'class': 'training'},
     },
 }
-PRIORITY = {'inference': (90, False), 'interactive': (80, False), 'train': (50, True), 'distributed': (50, True), 'batch': (20, True)}
+PRIORITY = {'inference': (90, False), 'interactive': (80, False), 'train': (50, True), 'distributed': (50, True), 'batch': (20, True),
+            'verification': (1, True)}
 
 
 def template(name):

@@ -45,6 +45,7 @@ function MachineCard({ node }: { node: NodeRow }) {
         <span className="rounded-md bg-success-soft px-2 py-0.5 font-semibold text-success">earned {detail ? credits(detail.earned_cents) : '…'} cr</span></div>
     </div>
     <p className="mt-1 text-[12px] text-muted">{node.os ?? 'OS unknown'} · driver {node.driver_version ?? '?'} · CUDA {node.cuda_version ?? '?'} · pool {node.pool}</p>
+    {node.labels?.fraction_mode && <p className="text-[12px] text-muted">Fractions: {String(node.labels.fraction_mode)}</p>}
     <div className="mt-3 grid gap-3 md:grid-cols-2 xl:grid-cols-3">{node.gpus.map(g => <GpuCard key={g.id} gpu={g} />)}</div>
     {detail && detail.checks.some(c => c.state !== 'OK') && <div className="mt-3 grid gap-1">{detail.checks.filter(c => c.state !== 'OK').map(c =>
       <p key={c.id} className="flex items-center gap-2 text-[12px]"><StatusDot tone={c.state === 'CRITICAL' ? 'red' : 'gold'} /><strong>{c.service}</strong><span className="text-muted">{c.output}</span></p>)}</div>}

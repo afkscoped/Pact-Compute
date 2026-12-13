@@ -274,7 +274,12 @@ def sybil(db, org_id, since):
     return out
 
 
-DETECTORS = {'hoarding': hoarding, 'self_dealing': self_dealing, 'rings': rings, 'duties': duties, 'challenge_gaming': challenge_gaming,
+def reexecution_mismatches(db, org_id, since):
+    return [w.verification['reexecution_finding'] for w in db.scalars(select(Workload).where(
+        Workload.org_id == org_id, Workload.finished_at >= since)) if w.verification.get('reexecution_finding')]
+
+
+DETECTORS = {'reexecution_mismatch': reexecution_mismatches, 'hoarding': hoarding, 'self_dealing': self_dealing, 'rings': rings, 'duties': duties, 'challenge_gaming': challenge_gaming,
              'sybil': sybil}
 
 

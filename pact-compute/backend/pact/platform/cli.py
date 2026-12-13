@@ -371,6 +371,10 @@ def cmd_verify(a):
     say(f'  physics      {report["physics"]["status"]}: {"; ".join(report["physics"]["findings"])}')
     fp = report['fingerprint']
     say(f'  fingerprint  {fp.get("status")}: {fp.get("detail", "no telemetry yet")}')
+    process = report.get('process', {})
+    say(f'  GPU process  {process.get("status", "unknown")}: {process.get("detail", "No process evidence.")}')
+    l6 = report.get('reexecution', {})
+    say(f'  L6 rerun     {l6.get("status", "not_sampled")}; node={l6.get("node", "-")}; max relative difference={l6.get("rel_diff", "-")}')
     for g in report['gpus']:
         passport = g.get('passport') or {}
         say(f'  gpu          {g["id"]} {g["model"]}: trust {g["reputation"]:.2f}; passport {passport.get("status", "none")} {passport.get("detail", "")}')

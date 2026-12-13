@@ -114,6 +114,20 @@ task that runs `scripts\pact-agent.ps1 run` at log-on. In WSL use `tmux` or `noh
 
 ## Troubleshooting
 
+### GPU process evidence (G1)
+
+The agent reports process IDs, nullable memory/utilisation measurements, and whether each
+process belongs to a workload or its children. It never sends process names. Ownership uses
+process creation time as well as the PID, and includes the execution fence to distinguish retries.
+Windows WDDM commonly returns no per-process memory; this remains unknown, not zero.
+
+The workload Verification panel shows `ok`, `absent`, `shared`, or `unknown`. Absence with
+sufficient supported observations makes the interval suspect. Short runs, unsupported calls,
+sampling gaps and inaccessible process ancestry remain unknown. Shared device telemetry is
+not exact per-process power or energy; physics attribution is suppressed only on the shared
+GPU. Signed receipts and timed challenges still apply. Individual process observations are
+retained inside the existing telemetry JSON so attribution remains inspectable after restart.
+
 | Symptom | Fix |
 | --- | --- |
 | `No NVIDIA GPU found` | `nvidia-smi` must work first. On WSL, update the Windows driver; do not install a Linux driver. |
@@ -122,3 +136,8 @@ task that runs `scripts\pact-agent.ps1 run` at log-on. In WSL use `tmux` or `noh
 | Node stays in burn-in | Run `benchmark`, then keep `run` going; the server marks it Ready after the passport. |
 | Work is `suspect` or `disputed` | Open the workload in the console: the Verification panel says which check failed. Thermal throttling and other heavy GPU use during a job are the usual causes. |
 | Laptop sleeps | Set "When plugged in, put my device to sleep" to Never while sharing. |
+# Batch 2 verification on real GPUs
+
+The agent reports per-GPU thermal, PCIe, ECC and XID checks. PCIe width is judged under load. Unsupported counters appear as UNKNOWN. Native Windows and WSL fractions cap the PyTorch allocator and time-slice GPU compute. A GEMM job can set `try_alloc_gb` to exercise its allocation limit.
+
+GEMM and embeddings emit seeded, signed result summaries. When sampled, a second agent runs the same parameters on a different node. The platform records verification GPU time with zero researcher charge. A disagreement opens a dispute. Reputation changes require a third-node majority when the first two disagree. Training and interactive jobs are outside this sampling protocol.

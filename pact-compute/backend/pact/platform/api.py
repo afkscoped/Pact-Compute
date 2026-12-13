@@ -663,15 +663,17 @@ def verify_workload(workload_id: str, p: P):
                 if live:
                     by_gpu[gid] = live
         specs = {gid: catalog.gpus().get(g.catalog_id) for gid in gpu_ids if (g := db.get(Gpu, gid))}
-        physics = verification.physics_multi({gid: (rows, specs.get(gid)) for gid, rows in by_gpu.items()}) \
+        processes = verification.process_check({gid: by_gpu.get(gid, []) for gid in gpu_ids}, w.id, w.fence, w.started_at, w.finished_at)
+        physics = verification.physics_multi({gid: (rows, specs.get(gid)) for gid, rows in by_gpu.items()}, processes) \
             or {'status': 'unknown', 'findings': ['No telemetry yet.']}
         first = next(iter(by_gpu), None)
         fp = verification.fingerprint(by_gpu[first], w.kind, specs.get(first)) if first else {'status': 'unknown'}
+        fingerprint_shared = processes['gpus'].get(first, {}).get('shared_gpu', False)
         statuses = dict(db.execute(select(MeterInterval.status, func.count()).where(MeterInterval.workload_id == w.id).group_by(MeterInterval.status)).all())
         verdict = 'verified'
         if chain.get('ok') is False or any(c['status'] == 'failed' for c in challenges):
             verdict = 'failed'
-        elif physics['status'] == 'suspect' or fp.get('status') == 'suspect' or statuses.get('suspect'):
+        elif processes['status'] == 'absent' or statuses.get('suspect') or physics['status'] == 'suspect' or (not fingerprint_shared and fp.get('status') == 'suspect'):
             verdict = 'suspect'
         elif w.provenance == 'simulated':
             verdict = 'simulated'  # twin capacity: modelled telemetry, nothing to prove
@@ -679,7 +681,8 @@ def verify_workload(workload_id: str, p: P):
             verdict = 'unverified'
         return {'workload': allocation.workload_view(db, w), 'verdict': verdict, 'provenance': w.provenance, 'node_public_keys': node_keys,
                 'receipts': {'count': len(receipts), **chain, 'last': receipts[-1]['payload'] if receipts else None},
-                'challenges': challenges, 'physics': physics, 'fingerprint': fp, 'intervals': statuses,
+                'challenges': challenges, 'physics': physics, 'fingerprint': fp, 'process': processes, 'intervals': statuses,
+                'reexecution': w.verification.get('reexecution', {'status': 'not_sampled'}),
                 'charged_cents': w.charged_cents, 'disputed_cents': w.disputed_cents,
                 'gpus': [{'id': g.id, 'model': g.model, 'reputation': round(verification.reputation(g.rep_alpha, g.rep_beta), 3),
                           'passport': g.passport.get('check')} for g in (db.get(Gpu, i) for i in gpu_ids) if g]}

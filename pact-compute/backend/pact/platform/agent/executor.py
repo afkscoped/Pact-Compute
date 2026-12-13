@@ -31,7 +31,10 @@ class Task:
         self.process = None
         self.state = 'starting'
         self.started_at = None
+        self.process_created_at = None
         self.progress = {}
+        self.result = None
+        self.reader = None
         self.checkpoint = _inside(spec.get('checkpoint'), workdir)  # resume only from this agent's own work tree
         self.logs, self.receipts = [], []
         self.lock = threading.Lock()
@@ -81,7 +84,13 @@ class Task:
                                         stderr=subprocess.STDOUT, text=True, encoding='utf-8', errors='replace', bufsize=1,
                                         creationflags=flags, start_new_session=not WINDOWS)
         self.state, self.started_at = 'running', time.time()
-        threading.Thread(target=self._read, daemon=True, name=f'out-{self.id[:8]}').start()
+        try:
+            import psutil
+            self.process_created_at = psutil.Process(self.process.pid).create_time()
+        except Exception:
+            pass  # process attribution will explicitly report unknown
+        self.reader = threading.Thread(target=self._read, daemon=True, name=f'out-{self.id[:8]}')
+        self.reader.start()
 
     def _read(self):
         for line in self.process.stdout:
@@ -110,6 +119,12 @@ class Task:
                     self._receipt({'workload': self.id, 'fence': self.fence, 'artifact_sha256': data.get('sha256'), 'rows': data.get('rows'),
                                    'at': data.get('at')})
                     self.logs.append(f'artifact {data.get("path")} sha256={data.get("sha256")}')
+                elif kind == 'result':
+                    if verification.compare_results(data, data)['status'] == 'incomplete':
+                        self.logs.append('Rejected malformed result summary')
+                        continue
+                    self.result = data
+                    self._receipt({'workload': self.id, 'fence': self.fence, 'result': data, 'at': data.get('at')})
 
     def _receipt(self, payload):
         payload = {k: v for k, v in payload.items() if v is not None}
@@ -141,6 +156,11 @@ class Task:
         if self.process is None:
             return self.state
         code = self.process.poll()
+        # Drain final stdout before announcing completion; a result often arrives just before exit.
+        if code is not None and self.reader is not None:
+            self.reader.join(timeout=1)
+            if self.reader.is_alive():
+                return self.state
         if code is not None and self.state == 'running':
             if self.stop_deadline is not None:
                 self.state = 'stopped'
@@ -153,7 +173,10 @@ class Task:
         state = self.poll()
         with self.lock:
             out = {'id': self.id, 'fence': self.fence, 'state': state, 'started_at': self.started_at, 'progress': self.progress or None,
-                   'checkpoint': self.checkpoint, 'receipts': self.receipts[:50], 'log_tail': self.logs[-200:] or None, 'message': self.message}
+                   'checkpoint': self.checkpoint, 'receipts': self.receipts[:50], 'log_tail': self.logs[-200:] or None, 'message': self.message,
+                   'result': self.result}
+            if len(self.receipts) > 50 and state in ('succeeded', 'failed', 'stopped'):
+                out['state'] = 'running'  # deliver the complete chain before the final report
             self.receipts = self.receipts[50:]
             self.logs = []
         return {k: v for k, v in out.items() if v is not None}
@@ -214,3 +237,26 @@ class Executor:
 
     def busy_gpus(self):
         return {i for t in self.tasks.values() if not t.finished for i in t.spec.get('gpu_indices') or []}
+
+    def annotate_processes(self, rows):
+        """Attribute current process identities, never names. Creation time fences PID reuse."""
+        try:
+            import psutil
+        except ImportError:
+            return [{**r, 'ownership_supported': False} for r in rows]
+        tasks = [t for t in list(self.tasks.values()) if t.process is not None and not t.finished]
+        for row in rows:
+            supported = all(t.process_created_at is not None for t in tasks)
+            for proc in row.get('processes', []):
+                proc['ours'] = False
+                try:
+                    process = psutil.Process(proc['pid'])
+                    identities = {(p.pid, p.create_time()) for p in [process, *process.parents()]}
+                    for task in tasks:
+                        if (task.process.pid, task.process_created_at) in identities and row.get('at', 0) >= task.started_at:
+                            proc.update(ours=True, workload=task.id, fence=task.fence)
+                            break
+                except (psutil.Error, OSError):
+                    supported = False  # exited, inaccessible or reused PID: don't accuse a workload
+            row['ownership_supported'] = supported
+        return rows

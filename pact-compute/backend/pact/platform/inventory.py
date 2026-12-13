@@ -118,6 +118,15 @@ def aggregate(samples):
     throttles = sorted({t for _, m in samples for t in (m.get('throttle') or [])})
     if throttles:
         out['throttle'] = throttles
+    # Preserve individual observations: averaging/unioning PIDs fabricates coverage and
+    # loses the execution fence after a controller restart. No new schema is required.
+    process_samples = []
+    for at, metrics in samples:
+        if 'processes_supported' in metrics:
+            process_samples.append({'at': at, **{k: metrics.get(k) for k in (
+                'processes_supported', 'ownership_supported', 'processes', 'mem_used_mib')}})
+    if process_samples:
+        out['process_samples'] = process_samples
     return out
 
 
@@ -192,6 +201,8 @@ def node_for_token(db, raw):
 
 
 def update_inventory(db, node, inventory):
+    if inventory.get('fraction_mode') == 'memory-limit + time-slicing':
+        node.labels = {**node.labels, 'fraction_mode': inventory['fraction_mode']}
     node.os = (inventory.get('os') or '')[:80] or node.os
     node.driver_version = inventory.get('driver_version') or node.driver_version
     node.cuda_version = inventory.get('cuda_version') or node.cuda_version

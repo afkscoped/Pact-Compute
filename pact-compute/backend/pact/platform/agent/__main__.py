@@ -169,7 +169,7 @@ def passive_checks(workdir):
 
 def cmd_run(args):
     from .executor import Executor
-    from .gpu import Probe, solve_challenge
+    from .gpu import Probe, solve_challenge, prepare_cuda
     from .. import verification
     cfg = load()
     if not cfg.get('node_token'):
@@ -180,13 +180,18 @@ def cmd_run(args):
     workdir.mkdir(parents=True, exist_ok=True)
     executor = Executor(workdir, lambda digest: key.sign(digest.encode()).hex())
     probe = Probe()
+    if not prepare_cuda([g['index'] for g in probe.inventory()['gpus']]):
+        raise SystemExit('CUDA is unavailable: run doctor and install a compatible CUDA PyTorch build before accepting work.')
     samples, lock = deque(maxlen=600), threading.Lock()
+    from .health import HealthProbe
+    health = HealthProbe(probe.nvml)
     stop = threading.Event()
 
     def sampler():
         while not stop.is_set():
             try:
-                rows = probe.sample()
+                rows = executor.annotate_processes(probe.sample())
+                health.observe(rows)
                 with lock:
                     samples.extend(rows)
             except Exception as error:  # a sensor hiccup must not stop the agent
@@ -225,9 +230,9 @@ def cmd_run(args):
                 body['inventory'] = probe.inventory()
                 # Unmeasured passports still finish burn-in; the platform then uses catalogue estimates and lower trust.
                 body['passport'] = cfg.get('passport') or [{'index': g['index'], 'measured': False} for g in body['inventory']['gpus']]
-                body['checks'] = passive_checks(workdir)
+                body['checks'] = passive_checks(workdir) + health.results()
             elif int(time.time()) % 60 < 2:
-                body['checks'] = passive_checks(workdir)
+                body['checks'] = passive_checks(workdir) + health.results()
             started = time.perf_counter()
             try:
                 reply = call(cfg['server'], '/api/v2/agent/sync', body, cfg['node_token'])
@@ -255,6 +260,7 @@ def cmd_run(args):
         for task in executor.tasks.values():
             task.request_stop(20)
         stop.set()
+        health.close()
 
 
 def main(argv=None):

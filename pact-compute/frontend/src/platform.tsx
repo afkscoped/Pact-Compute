@@ -261,6 +261,8 @@ function SubmitWorkload({ onDone }: { onDone: () => void }) {
 
 type Verify = { verdict: string; provenance: string; receipts: { count: number; ok: boolean | null; detail?: string }; challenges: { id: string; status: string; size: number; deadline_ms: number; issued_at: number; detail: string }[];
   physics: { status: string; findings?: string[] }; fingerprint: { status: string; label?: string; expected?: string }; intervals: Record<string, number>;
+  process?: { status: string; detail: string; shared_gpu: boolean };
+  reexecution?: { status: string; node?: string; rel_diff?: number; reason?: string };
   gpus: { id: string; model: string; reputation: number; passport: string | null }[]; charged_cents: number; disputed_cents: number };
 type Metrics = { live: Record<string, ({ at: number } & GpuMetrics)[]>; intervals: MeterLine[] };
 
@@ -297,6 +299,8 @@ export function WorkloadDetail({ id }: { id: string }) {
           <div><dt>Receipts</dt><dd>{verify.receipts.count} signed, chain {verify.receipts.ok == null ? 'not started' : verify.receipts.ok ? 'intact' : 'BROKEN: ' + (verify.receipts.detail ?? '')}</dd></div>
           <div><dt>Challenges</dt><dd>{verify.challenges.length ? verify.challenges.map(c => `${c.status} (n=${c.size})`).join(', ') : 'none yet'}</dd></div>
           <div><dt>Physics</dt><dd>{verify.physics.status}{verify.physics.findings?.length ? ': ' + verify.physics.findings.join('; ') : ''}</dd></div>
+          <div><dt>GPU process</dt><dd>{verify.process ? `${verify.process.status}: ${verify.process.detail}` : 'Unknown: no process evidence.'}</dd></div>
+          <div><dt>L6 re-execution</dt><dd>{verify.reexecution?.status ?? 'not_sampled'}{verify.reexecution?.node ? ` on ${verify.reexecution.node}` : ''}{verify.reexecution?.rel_diff != null ? `; max relative difference ${verify.reexecution.rel_diff}` : ''}{verify.reexecution?.reason ? `: ${verify.reexecution.reason}` : ''}</dd></div>
           <div><dt>Fingerprint</dt><dd>{verify.fingerprint.status}{verify.fingerprint.label ? ` (looks like ${verify.fingerprint.label}, expected ${verify.fingerprint.expected})` : ''}</dd></div>
           <div><dt>10 s intervals</dt><dd>{Object.entries(verify.intervals).map(([k, v]) => `${v} ${k}`).join(' · ') || '—'}</dd></div>
           <div><dt>GPU trust</dt><dd>{verify.gpus.map(g => `${g.model} ${num(g.reputation * 100, 0)}%`).join(', ') || '—'}</dd></div>
