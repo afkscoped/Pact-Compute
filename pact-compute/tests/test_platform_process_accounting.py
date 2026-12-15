@@ -144,7 +144,7 @@ def test_agent_sync_process_evidence_controls_interval_status(world):
         w = allocation.submit(db, world['asha'], world['vision'], 'gemm-burn', pool=world['rpool'], max_seconds=300)
         allocation.tick(db, world['admin'].org_id)
         assert w.status == 'admitted'
-        now = time.time()
+        now = time.time() // 10 * 10  # on a 10 s boundary: the server persists telemetry in whole 10 s buckets
         allocation.agent_sync(db, node, {'workloads': [{'id': w.id, 'fence': w.fence, 'state': 'running', 'started_at': now}]}, now)
         rows = [{**sample(now + i, []), 'index': 0, 'util': 90 + i % 3, 'power_w': 70 + i % 3,
                  'temp_c': 65 + i % 2, 'sm_clock_mhz': 2300} for i in range(10)]
