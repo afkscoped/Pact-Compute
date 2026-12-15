@@ -1,7 +1,7 @@
 # Teammate A — finish batch 2 (15 December 2026)
 
 Written by the repo owner after reviewing commit `de2202e` (branch `TEAMMATE-A`). Read this first, then
-`HANDOFF_TEAMMATE_A.md` (your full task spec). Section 2 below is the prompt for your coding agent.
+`HANDOFF_TEAMMATE_A.md` (your full task spec). Section 2 lists the files to read; section 3 is the prompt for your coding agent.
 
 ## 1. Message from the owner
 
@@ -38,7 +38,42 @@ Good work: G1, G2 and L6 are solid, and the real GTX 1650 runs are exactly what 
 7. **Rules:** work on your branch only, no pushes to `main`, and don't merge the PR yourself. The owner reviews
    and merges it. Then send Teammate B the hand-over message (`HANDOFF_TEAMMATE_A.md` section 9).
 
-## 2. Prompt for your coding agent
+## 2. Files to read properly
+
+Paths under `pact-compute/` unless they start at the repository root.
+
+**First, the instructions (repository root):**
+- `TEAMMATE_A_FINISH.md` (this file).
+- `HANDOFF_TEAMMATE_A.md` §2.4 (tailnet), §2.5 (R1 runs), §5.4 (two-GPU check), §6 (R2), §7 (G3), §8 (checklist),
+  §9 (hand-over).
+- `CLAUDE.md`.
+- `HANDOFF.md` §4 rows R1–R3 and G1–G3, and the owner's 2026-12-15 line in §6.
+- `reports/batch-2/PROGRESS.md`.
+
+**What the owner changed in your code (read before you build on it):**
+- `backend/pact/platform/metering.py`: `L6_DISPUTE`, `_refund_l6`, `resolve_dispute`, and the dispute lookup in
+  `settle_incremental`.
+- `backend/pact/platform/reexecution.py`: `_dispute`, `_open_dispute`, the third-node branch of `completed` and
+  the pool filter.
+- `backend/pact/platform/monitoring.py`: `GPU_FAULT` and `passive` (drain on a CRITICAL `gpu<i>_xid` or
+  `gpu<i>_ecc` result).
+- `backend/pact/platform/agent/health.py`: reformatted only, same behaviour.
+- `tests/test_platform_reexecution.py` and `tests/test_platform_gpu_health.py`: the new tests.
+- `deploy/agent/README.md`: the new "Verification and health on real GPUs" section. Keep it current.
+
+**For the remaining tasks:**
+
+| Task | Files |
+|---|---|
+| R1: resnet NaN, reclaim/resume | `backend/pact/platform/workloads/resnet_train.py`, `workloads/embeddings.py`, `workloads/sdk.py` (checkpoint/resume), `agent/__main__.py` (`cmd_reclaim`), `agent/executor.py` |
+| R2: measurements, low gemm-burn TFLOPS | `scripts/measure_templates.py`, `workloads/gemm_burn.py`, `agent/gpu.py` (`benchmark`), `backend/pact/campus/data/gpu_catalog.json` (the `gtx-1650` row), `verification.py` (`CENTROIDS`, `fit_centroids`, `fingerprint`) |
+| R3: two-GPU check, tolerances | `verification.py` (`compare_results`), `reexecution.py`, `settings.py` (`reexecution_base_rate`) |
+| G1: "shared" check | `agent/executor.py` (`annotate_processes`), `verification.py` (`process_check`) |
+| G2: PCIe under load | `agent/health.py` |
+| G3: scheduled fraction job | `agent/gpu.py` (`fraction_capabilities`), `inventory.py` (`update_inventory`), `workloads/sdk.py` (`try_allocation`), `frontend/src/machines.tsx` |
+| Console wording | `frontend/src/platform.tsx` (Verification panel), `frontend/src/help/content.ts` |
+
+## 3. Prompt for your coding agent
 
 Paste everything in the block below as the first message, from the repository root.
 
