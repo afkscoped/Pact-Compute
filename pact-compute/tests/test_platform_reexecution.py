@@ -151,3 +151,129 @@ def test_two_signed_agents_over_http(world, monkeypatch, different):
         assert len(disputes) == (1 if different else 0)
         assert db.get(Workload, rid).charged_cents == 0
     client.close()
+
+
+def _real_node(db, admin, pool, name):
+    """A ready real node in `pool` (no agent; tests drive placement directly)."""
+    import time
+    from pact.platform import inventory
+    node, token = inventory.create_enrollment(db, admin, name, name, pool)
+    node, _ = inventory.enroll(db, token, {'gpus': [{'index': 0, 'name': 'NVIDIA GeForce RTX 4050 Laptop GPU', 'memory_mib': 6144}]})
+    node.lifecycle, node.last_seen = 'ready', time.time()
+    return node
+
+
+def _charged_original(db, world, pool, charged_mc=120_000, unverified_mc=0):
+    """A finished gemm-burn on the world's real node with signed result [1.0] and charged GPU time."""
+    import time
+    from pact.platform import allocation, metering
+    from pact.platform.models import MeterInterval
+    original = allocation.submit(db, world['asha'], world['vision'], 'gemm-burn', pool=pool)
+    original.placement = [{'node_id': world['real'], 'gpu_id': world['real'] + ':0', 'units': 1}]
+    start = time.time() - 100
+    for i, (mc, charged) in enumerate([(charged_mc, True), (unverified_mc, False)]):
+        if mc:
+            db.add(MeterInterval(workload_id=original.id, org_id=original.org_id, project_id=original.project_id,
+                                 member_id=original.member_id, start=start + 10 * i, end=start + 10 * i + 10, gpu_units=1,
+                                 rate_cents_hour=1, cost_millicents=mc, status='verified' if charged else 'suspect', charged=charged))
+    db.flush()
+    metering.settle_incremental(db, original)
+    original.status = 'succeeded'
+    original.verification = {**original.verification, 'result': result([1.0])}
+    metering.release_hold(db, original)
+    return original
+
+
+def _rerun_finishes(db, run, node_id, values):
+    from pact.platform import reexecution
+    run.placement = [{'node_id': node_id, 'gpu_id': node_id + ':0', 'units': 1}]
+    run.status = 'succeeded'
+    run.verification = {**run.verification, 'result': result(values)}
+    reexecution.completed(db, run)
+
+
+def test_l6_dispute_is_separate_and_waiving_it_refunds_the_researcher(world):
+    from sqlalchemy import select
+    from pact.db import session
+    from pact.platform import metering, reexecution
+    from pact.platform.models import Dispute, Node, Workload
+    with session(write=True) as db:
+        original = _charged_original(db, world, world['rpool'], charged_mc=120_000, unverified_mc=5_000)
+        assert original.charged_cents == 120 and original.disputed_cents == 5
+        wallet = metering.project_wallet(db, original.org_id, original.project_id)
+        producer = metering.producer_wallet(db, db.get(Node, world['real']))
+        balance, earned = wallet.balance, producer.balance
+        reexecution.completed(db, original, base=1.0)
+        run = db.get(Workload, original.verification['reexecution']['workload_id'])
+        _rerun_finishes(db, run, world['sim'], [2.0])  # no third real node in this pool: dispute, nobody blamed
+        assert original.verification['reexecution']['status'] == 'mismatch'
+        disputes = {d.reason[:3]: d for d in db.scalars(select(Dispute).where(Dispute.workload_id == original.id))}
+        assert set(disputes) == {'L6:', 'GPU'}  # L6 dispute does not swallow the unverified-time dispute
+        l6, unverified = disputes['L6:'], disputes['GPU']
+        assert l6.cents == 120 and unverified.cents == 5
+        metering.settle_incremental(db, original)  # a later settlement must not overwrite the L6 amount
+        assert l6.cents == 120 and unverified.cents == 5
+        metering.resolve_dispute(db, world['admin'], l6.id, 'waive')
+        assert l6.status == 'waived'
+        assert wallet.balance == balance + 120  # the researcher gets the disputed credits back
+        assert producer.balance < earned  # and the producer's payout for them is reversed
+        assert metering.reconcile(db, original.org_id)['ok']
+        assert unverified.status == 'open'
+        with pytest.raises(metering.BudgetError):
+            metering.resolve_dispute(db, world['admin'], l6.id, 'waive')  # resolving twice refunds once
+
+
+def test_l6_dispute_charge_keeps_the_payment(world):
+    from sqlalchemy import select
+    from pact.db import session
+    from pact.platform import metering, reexecution
+    from pact.platform.models import Dispute, Workload
+    with session(write=True) as db:
+        original = _charged_original(db, world, world['rpool'])
+        wallet = metering.project_wallet(db, original.org_id, original.project_id)
+        reexecution.completed(db, original, base=1.0)
+        _rerun_finishes(db, db.get(Workload, original.verification['reexecution']['workload_id']), world['sim'], [2.0])
+        balance = wallet.balance
+        dispute = db.scalar(select(Dispute).where(Dispute.workload_id == original.id, Dispute.status == 'open'))
+        metering.resolve_dispute(db, world['admin'], dispute.id, 'charge')
+        assert dispute.status == 'charged' and wallet.balance == balance
+        assert original.charged_cents == 120 and metering.reconcile(db, original.org_id)['ok']
+
+
+@pytest.mark.parametrize('third_agrees_with', ['original', 'first_rerun'])
+@pytest.mark.parametrize('pooled', [True, False])
+def test_third_node_tie_break(world, third_agrees_with, pooled):
+    import time
+    from sqlalchemy import select
+    from pact.db import session
+    from pact.platform import reexecution
+    from pact.platform.models import Dispute, Gpu, Workload
+    with session(write=True) as db:
+        pool = world['rpool']
+        second = _real_node(db, world['admin'], pool, f'l6b{time.time_ns() % 10 ** 9}')
+        third = _real_node(db, world['admin'], pool, f'l6c{time.time_ns() % 10 ** 9}')
+        original = _charged_original(db, world, pool)
+        if not pooled:  # a workload submitted without a pool may land anywhere; the tie-break must still find a node
+            original.spec = {**original.spec, 'pool': None}
+        producer = db.get(Gpu, world['real'] + ':0')
+        alpha, beta = producer.rep_alpha, producer.rep_beta
+        reexecution.completed(db, original, base=1.0)
+        _rerun_finishes(db, db.get(Workload, original.verification['reexecution']['workload_id']), second.id, [2.0])
+        state = original.verification['reexecution']
+        assert state['status'] == 'pending' and state['blame_assigned'] is False
+        tie = db.get(Workload, state['workload_id'])
+        assert set(tie.spec['exclude_nodes']) == {world['real'], second.id}
+        _rerun_finishes(db, tie, third.id, [1.0] if third_agrees_with == 'original' else [2.0])
+        state = original.verification['reexecution']
+        dispute = db.scalar(select(Dispute).where(Dispute.workload_id == original.id, Dispute.reason.like('L6:%')))
+        if third_agrees_with == 'original':
+            assert state['majority'] == 'original' and producer.rep_alpha > alpha
+            assert db.get(Gpu, second.id + ':0').rep_beta > 1  # the dissenting re-executor loses trust
+            assert dispute.status == 'charged' and dispute.resolved_by == 'L6 majority'  # the producer is cleared
+            assert 'reexecution_finding' not in original.verification
+            first = db.get(Workload, state['first_run'])
+            assert first.verification['reexecution_finding']['subject'] == f'node {second.id}'
+        else:
+            assert state['majority'] == 'reexecutors' and producer.rep_beta > beta
+            assert dispute.status == 'open'  # an admin decides whether to refund
+            assert original.verification['reexecution_finding']['kind'] == 'reexecution_mismatch'

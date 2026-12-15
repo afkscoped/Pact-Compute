@@ -9,6 +9,7 @@ notifying, as Nagios does for services behind a down host. Event handlers drain 
 uncorrectable ECC errors.
 """
 import json
+import re
 import threading
 import time
 import urllib.request
@@ -19,6 +20,7 @@ from . import audit_chain, feed, sentinel, settings
 from .models import Alert, Check, Downtime, Gpu, Node, Workload
 
 HEARTBEAT = 'agent_heartbeat'
+GPU_FAULT = re.compile(r'gpu(\d+)_(xid|ecc)$')  # agent passive checks whose CRITICAL means a broken board
 
 
 def get_check(db, org_id, host, service, max_attempts=3, interval=60, retry=15):
@@ -163,7 +165,11 @@ def passive(db, node, results, now=None):
     for r in results[:50]:
         service = str(r.get('service') or 'passive')[:60]
         state, output, perfdata = sentinel.parse_plugin_output(r.get('output', ''), r.get('exit_code', 3))
-        record(db, node.org_id, node.id, f'passive/{service}', state, output, perfdata, now, max_attempts=int(r.get('max_attempts', 3)))
+        handler, attempts = None, int(r.get('max_attempts', 3))
+        fault = GPU_FAULT.match(service)
+        if fault:  # the agent's XID / ECC checks (G2): fatal faults drain at once, like the active checks above
+            handler, attempts = drain_gpu_handler(f'{node.id}:{fault[1]}', f'{fault[2].upper()} reported by the agent'), 1
+        record(db, node.org_id, node.id, f'passive/{service}', state, output, perfdata, now, max_attempts=attempts, handler=handler)
 
 
 def tick(db, org_id, now=None):

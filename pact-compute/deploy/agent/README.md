@@ -43,7 +43,8 @@ python3 -m venv .venv-agent
 .venv-agent/bin/pip install -r deploy/agent/requirements-agent.txt
 ```
 
-The PyTorch download is about 3 GB. The agent itself needs only `numpy`, `cryptography`, `nvidia-ml-py` and `psutil`.
+The PyTorch download is about 3 GB. `doctor` and `enroll` need only `numpy`, `cryptography`, `nvidia-ml-py` and
+`psutil`; `benchmark` and `run` need CUDA PyTorch (`run` refuses to start without it).
 
 ## 3. Doctor
 
@@ -112,7 +113,11 @@ task that runs `scripts\pact-agent.ps1 run` at log-on. In WSL use `tmux` or `noh
 * Datasets: workloads use CIFAR-100 or Imagenette when you point `PACT_DATA_DIR` at a folder that has them, otherwise
   labelled synthetic data. Nothing is downloaded automatically.
 
-## Troubleshooting
+## Verification and health on real GPUs (batch 2)
+
+`run` needs CUDA PyTorch: it warms CUDA up with a small local challenge before it accepts work (the first CUDA call
+takes seconds, which would miss a timed challenge) and refuses to start if CUDA is not available. `doctor` and
+`enroll` work without it.
 
 ### GPU process evidence (G1)
 
@@ -128,6 +133,34 @@ not exact per-process power or energy; physics attribution is suppressed only on
 GPU. Signed receipts and timed challenges still apply. Individual process observations are
 retained inside the existing telemetry JSON so attribution remains inspectable after restart.
 
+### Health checks (G2)
+
+The agent reports four Nagios-style checks per GPU (`gpu<i>_thermal`, `gpu<i>_pcie`, `gpu<i>_ecc`, `gpu<i>_xid`) every
+minute, judged over the last 60 samples. Thermal: WARNING if a thermal or hardware slowdown was active, CRITICAL if
+in more than half the samples. PCIe width is judged only while the GPU is over 50 % busy (GPUs narrow the link at
+idle). ECC and XID report UNKNOWN when the GPU, OS or driver does not support them (consumer GPUs have no ECC;
+Windows has no XID events), never CRITICAL.
+
+### What a fraction means on each OS (G3)
+
+A `fraction-0.5` job gets `PACT_MEMORY_FRACTION=0.5`: PyTorch's allocator in the job is capped at half the memory,
+and allocating more fails inside the job with a clear error. Compute is time-sliced, not divided. The node shows this
+as *Fractions: memory-limit + time-slicing*. CUDA MPS compute limits are possible only on native Linux and are not
+switched on yet. A GEMM job can set `try_alloc_gb` to check its memory share.
+
+### L6 spot re-execution (R3)
+
+gemm-burn and embeddings emit a seeded result summary inside the signed receipt chain. A sample of finished jobs
+(more often for new or low-trust GPUs) is re-run with the same parameters on a different node; the platform pays
+for that run, never the researcher. Equal results within a relative tolerance of 1e-3 raise the producer's trust. A
+mismatch opens an L6 dispute for the credits already charged and, when a third suitable node exists, runs a
+tie-break: the majority decides whose trust drops. With no third node nobody is blamed. An admin resolves the
+dispute: *charge* keeps the payment, *waive* refunds the researcher and reverses the payouts. A re-run that finds
+no other node within 24 hours is recorded as skipped. Training and interactive jobs are not re-executed (their
+results are not reproducible).
+
+## Troubleshooting
+
 | Symptom | Fix |
 | --- | --- |
 | `No NVIDIA GPU found` | `nvidia-smi` must work first. On WSL, update the Windows driver; do not install a Linux driver. |
@@ -136,8 +169,3 @@ retained inside the existing telemetry JSON so attribution remains inspectable a
 | Node stays in burn-in | Run `benchmark`, then keep `run` going; the server marks it Ready after the passport. |
 | Work is `suspect` or `disputed` | Open the workload in the console: the Verification panel says which check failed. Thermal throttling and other heavy GPU use during a job are the usual causes. |
 | Laptop sleeps | Set "When plugged in, put my device to sleep" to Never while sharing. |
-# Batch 2 verification on real GPUs
-
-The agent reports per-GPU thermal, PCIe, ECC and XID checks. PCIe width is judged under load. Unsupported counters appear as UNKNOWN. Native Windows and WSL fractions cap the PyTorch allocator and time-slice GPU compute. A GEMM job can set `try_alloc_gb` to exercise its allocation limit.
-
-GEMM and embeddings emit seeded, signed result summaries. When sampled, a second agent runs the same parameters on a different node. The platform records verification GPU time with zero researcher charge. A disagreement opens a dispute. Reputation changes require a third-node majority when the first two disagree. Training and interactive jobs are outside this sampling protocol.

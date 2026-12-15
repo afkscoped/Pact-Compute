@@ -1,3 +1,5 @@
+import pytest
+
 from pact.platform.agent.health import checks
 
 
@@ -77,3 +79,23 @@ def test_sync_passive_checks_soft_hard_recovery(world):
             assert c.state_type==('HARD' if attempt==2 else 'SOFT')
         allocation.agent_sync(db,node,{'checks':checks(0,[row()])})
         assert c.state=='OK' and c.state_type=='HARD'
+
+
+@pytest.mark.parametrize('service,fatal', [('xid', True), ('ecc', True), ('thermal', False), ('pcie', False)])
+def test_agent_reported_fatal_fault_drains_the_gpu(world, service, fatal):
+    """A CRITICAL XID or ECC result from the agent drains the GPU at once, like the server's own XID/ECC checks;
+    throttling and a narrow link only alert."""
+    from pact.db import session
+    from pact.platform import allocation, inventory
+    from pact.platform.models import Gpu, Workload
+    with session(write=True) as db:
+        node = inventory.node_for_token(db, world['node_token'])
+        gpu = db.get(Gpu, node.id + ':0')
+        gpu.health = 'ok'
+        w = allocation.submit(db, world['asha'], world['vision'], 'gemm-burn', pool=world['rpool'])
+        w.status, w.placement = 'running', [{'node_id': node.id, 'gpu_id': gpu.id, 'units': 1}]
+        output = f'{service.upper()} CRITICAL - test'
+        allocation.agent_sync(db, node, {'checks': [{'service': f'gpu0_{service}', 'exit_code': 2, 'output': output}]})
+        assert (gpu.health == 'failed') is fatal
+        assert (db.get(Workload, w.id).status != 'running') is fatal
+        gpu.health = 'ok'

@@ -29,6 +29,9 @@ class BudgetError(Exception):
         self.status, self.message, self.code = status, message, code
 
 
+L6_DISPUTE = 'L6:'  # reason prefix of disputes opened by spot re-execution; they cover credits already charged
+
+
 def project_wallet(db, org_id, project_id, lock=False):
     key = f'{org_id}:project:{project_id}'
     stmt = select(Wallet).where(Wallet.owner_key == key)
@@ -87,9 +90,9 @@ def hold_amount(db, workload):
 
 
 def place_hold(db, workload):
+    """Hold the maximum cost on the project wallet. Raises BudgetError(402) when the project cannot pay."""
     if workload.kind == 'verification':
         return
-    """Hold the maximum cost on the project wallet. Raises BudgetError(402) when the project cannot pay."""
     amount = hold_amount(db, workload)
     account = project_wallet(db, workload.org_id, workload.project_id, lock=True)
     check_budgets(db, workload, amount)
@@ -261,7 +264,7 @@ def settle_incremental(db, workload):
     verified = db.scalar(select(func.coalesce(func.sum(MeterInterval.cost_millicents), 0)).where(
         MeterInterval.workload_id == workload.id, MeterInterval.charged.is_(True)))
     disputed = db.scalar(select(func.coalesce(func.sum(MeterInterval.cost_millicents), 0)).where(
-        MeterInterval.workload_id == workload.id, MeterInterval.charged.is_(False)))
+        MeterInterval.workload_id == workload.id, MeterInterval.charged.is_(False), MeterInterval.status != 'refunded'))
     due = int(verified) // 1000 - workload.charged_cents
     if due > 0:
         project = project_wallet(db, workload.org_id, workload.project_id, lock=True)
@@ -272,7 +275,8 @@ def settle_incremental(db, workload):
         workload.charged_cents += due
     workload.disputed_cents = int(disputed) // 1000
     if workload.disputed_cents:
-        dispute = db.scalar(select(Dispute).where(Dispute.workload_id == workload.id, Dispute.status == 'open'))
+        dispute = db.scalar(select(Dispute).where(Dispute.workload_id == workload.id, Dispute.status == 'open',
+                                                  Dispute.reason.notlike(L6_DISPUTE + '%')))
         node_id = workload.placement[0].get('node_id') if workload.placement else None
         if not dispute:
             db.add(Dispute(org_id=workload.org_id, workload_id=workload.id, node_id=node_id, cents=workload.disputed_cents,
@@ -301,13 +305,47 @@ def _payout(db, workload, cents, seq):
                         f'pfee:{workload.id}:{seq}:{node_id}', ref_type='workload', ref_id=workload.id, note='Platform share')
 
 
+def _refund_l6(db, workload, dispute):
+    """Undo a workload's charge after its L6 dispute is waived: credits back to the project, producer and platform
+    payouts reversed (so `reconcile` still balances), and the charged intervals marked 'refunded' so budgets and
+    usage reports agree with the ledger. Returns the refunded cents."""
+    cents = workload.charged_cents
+    if cents <= 0:
+        return 0
+    ledger.post(db, project_wallet(db, workload.org_id, workload.project_id, lock=True), 'charge', cents,
+                f'pcharge:{workload.id}:refund:{dispute.id}', ref_type='workload', ref_id=workload.id,
+                note=f'Refund: L6 re-execution disagreed with {workload.name}')
+    paid = db.execute(select(LedgerEntry.wallet_id, func.sum(LedgerEntry.amount)).where(
+        LedgerEntry.org_id == workload.org_id, LedgerEntry.ref_id == workload.id, LedgerEntry.kind == 'payout',
+        LedgerEntry.key.like('pp%') | LedgerEntry.key.like('pfee:%')).group_by(LedgerEntry.wallet_id).order_by(LedgerEntry.wallet_id)).all()
+    for wallet_id, amount in paid:  # every charged cent was paid out in full, so reversing each wallet's net payout is exact
+        if amount:
+            ledger.post(db, db.get(Wallet, wallet_id), 'payout', -int(amount), f'ppayout:{workload.id}:refund:{dispute.id}:{wallet_id}',
+                        ref_type='workload', ref_id=workload.id, note=f'Reversed: L6 re-execution disagreed with {workload.name}')
+    for row in db.scalars(select(MeterInterval).where(MeterInterval.workload_id == workload.id, MeterInterval.charged.is_(True))):
+        row.charged, row.status = False, 'refunded'
+    workload.charged_cents -= cents
+    return cents
+
+
 def resolve_dispute(db, actor, dispute_id, decision):
-    """decision: 'charge' (evidence reviewed, the work was real) or 'waive' (not charged)."""
+    """decision: 'charge' (evidence reviewed, the work was real) or 'waive' (not charged).
+
+    An L6 dispute (reason starts with L6_DISPUTE) covers credits already charged: 'charge' keeps them, 'waive' refunds them."""
     dispute = db.get(Dispute, dispute_id)
     if not dispute or dispute.org_id != actor.org_id or dispute.status != 'open':
         raise BudgetError(404, 'Open dispute not found.')
     workload = db.get(Workload, dispute.workload_id)
-    rows = list(db.scalars(select(MeterInterval).where(MeterInterval.workload_id == workload.id, MeterInterval.charged.is_(False))))
+    from . import audit_chain
+    if dispute.reason.startswith(L6_DISPUTE):
+        dispute.status = 'charged' if decision == 'charge' else 'waived'
+        if decision != 'charge':
+            dispute.cents = _refund_l6(db, workload, dispute) or dispute.cents
+        dispute.resolved_by, dispute.resolved_at = actor.username, time.time()
+        audit_chain.append(db, actor.org_id, actor, f'dispute.{dispute.status}', 'workload', workload.id, cents=dispute.cents)
+        return dispute
+    rows = list(db.scalars(select(MeterInterval).where(MeterInterval.workload_id == workload.id, MeterInterval.charged.is_(False),
+                                                       MeterInterval.status != 'refunded')))
     if decision == 'charge':
         for row in rows:
             row.charged = True
@@ -317,7 +355,6 @@ def resolve_dispute(db, actor, dispute_id, decision):
     else:
         dispute.status = 'waived'
     dispute.resolved_by, dispute.resolved_at = actor.username, time.time()
-    from . import audit_chain
     audit_chain.append(db, actor.org_id, actor, f'dispute.{dispute.status}', 'workload', workload.id, cents=dispute.cents)
     return dispute
 

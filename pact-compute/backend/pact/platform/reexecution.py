@@ -5,7 +5,7 @@ import time
 
 from sqlalchemy import select
 
-from . import settings, verification
+from . import metering, settings, verification
 from .models import Dispute, Gpu, Node, Workload
 
 ELIGIBLE = ('gemm-burn', 'embeddings')
@@ -43,14 +43,21 @@ def _reputation(db, workload, passed):
             gpu.rep_alpha, gpu.rep_beta = verification.update_reputation(gpu.rep_alpha, gpu.rep_beta, passed, 1 if passed else 3)
 
 
+def _open_dispute(db, original):
+    return db.scalar(select(Dispute).where(Dispute.workload_id == original.id, Dispute.status == 'open',
+                                           Dispute.reason.like(metering.L6_DISPUTE + '%')))
+
+
 def _dispute(db, original, comparison):
+    """Its own dispute row, apart from any dispute about unverified time: this one covers credits already charged,
+    which an admin keeps ('charge') or refunds ('waive', see metering.resolve_dispute)."""
     from .allocation import set_json
     from .integrity import finding
-    existing = db.scalar(select(Dispute).where(Dispute.workload_id == original.id, Dispute.status == 'open'))
-    reason = 'L6 result mismatch; charged intervals require admin review. No blame without a third-node majority.'
+    reason = (f'{metering.L6_DISPUTE} re-execution result mismatch; the charged credits await admin review (waive refunds them). '
+              'No blame without a third-node majority.')
+    existing = _open_dispute(db, original)
     if existing:
-        existing.cents = max(existing.cents, original.charged_cents)
-        existing.reason = reason
+        existing.cents = original.charged_cents
     else:
         db.add(Dispute(org_id=original.org_id, workload_id=original.id,
                        node_id=original.placement[0]['node_id'] if original.placement else None,
@@ -82,6 +89,17 @@ def completed(db, w, base=None):
             if agrees_original and not agrees_first:
                 _reputation(db, original, True)
                 _reputation(db, first, False)
+                dispute = _open_dispute(db, original)
+                if dispute:  # the majority cleared the producer: the charge stands
+                    dispute.status, dispute.resolved_by, dispute.resolved_at = 'charged', 'L6 majority', time.time()
+                # ... and the integrity finding moves to the re-executor the majority outvoted
+                from .allocation import set_json
+                from .integrity import finding
+                original.verification = {k: v for k, v in original.verification.items() if k != 'reexecution_finding'}
+                dissenter = first.placement[0]['node_id'] if first.placement else None
+                set_json(first, 'verification', 'reexecution_finding', finding(
+                    'reexecution_mismatch', 'critical', f'node {dissenter}',
+                    f'Re-execution {first.id} disagreed with the original {original.id} and a third node.', comparison=other))
                 _record(db, original, **comparison, node=node, majority='original', blame_assigned=True)
             elif agrees_first and not agrees_original:
                 _reputation(db, original, False)
@@ -95,9 +113,10 @@ def completed(db, w, base=None):
         elif comparison['status'] == 'mismatch':
             _dispute(db, original, comparison)
             excluded = {p['node_id'] for p in original.placement + w.placement}
-            candidates = list(db.scalars(select(Node).where(Node.org_id == w.org_id, Node.lifecycle == 'ready',
-                                                           Node.id.notin_(excluded), Node.pool == w.spec.get('pool'),
-                                                           Node.provenance == original.provenance)))
+            where = [Node.org_id == w.org_id, Node.lifecycle == 'ready', Node.id.notin_(excluded), Node.provenance == original.provenance]
+            if w.spec.get('pool'):  # no pool: the scheduler may place it on any pool, so any node counts
+                where.append(Node.pool == w.spec['pool'])
+            candidates = list(db.scalars(select(Node).where(*where)))
             fits = any(g.vram_mib >= w.spec.get('min_vram_mib', 0) for n in candidates
                        for g in db.scalars(select(Gpu).where(Gpu.node_id == n.id)))
             if fits:

@@ -280,19 +280,19 @@ Legend:
 - [ ] **H7 (P3, T)** Helm chart for the platform itself (API + controller) in `deploy/helm/`.
 
 #### R: Real GPUs and the novelty evaluation (plan phase D)
-- [ ] **R1 (P1, every GPU owner)** Join a real GPU through the hosted server (3.5).
-  - [ ] Run `gemm-burn` → `pact verify` shows L1–L5 verified.
+- [ ] **R1 (P1, every GPU owner)** Join a real GPU through the hosted server (3.5). *(Partial, 13 Dec 2026, Teammate A, branch `TEAMMATE-A`: GTX 1650 joined a local server; gemm-burn verified. Open: resnet50-train/embeddings acceptance, reclaim/resume, and the same on the shared tailnet server.)*
+  - [x] Run `gemm-burn` → `pact verify` shows L1–L5 verified. (GTX 1650, local server, 13 Dec 2026)
   - [ ] Run `resnet50-train` → progress, metering lines and credits appear.
-  - [ ] Note the GPU model, driver, CUDA version and any error in the progress log.
-- [ ] **R2 (P1, T)** Measure every template on real GPUs.
+  - [x] Note the GPU model, driver, CUDA version and any error in the progress log.
+- [ ] **R2 (P1, T)** Measure every template on real GPUs. *(Partial: `scripts/measure_templates.py` exists; `reports/real-gpu/gtx-1650-2026-12-13.json` has 3 gemm-burn runs only. Catalogue and centroids not updated yet.)*
   - [ ] Measure throughput, energy per unit of work and VRAM.
   - [ ] Update `perf_estimate` and the catalogue.
   - [ ] Fit fingerprint centroids with `verification.fit_centroids` on the real telemetry.
-- [ ] **R3 (P1, T)** Implement L6 spot re-execution.
-  - [ ] Sample a finished batch at `reexecution_base_rate`, scaled down by reputation.
-  - [ ] Re-run it on another node and compare the outputs/hashes.
-  - [ ] A mismatch disputes the intervals and cuts reputation.
-  - [ ] Tests.
+- [ ] **R3 (P1, T)** Implement L6 spot re-execution. *(Code and tests done, 13–15 Dec 2026, branch `TEAMMATE-A` + review fixes. Open: the real two-GPU check, HANDOFF_TEAMMATE_A.md §5.4.)*
+  - [x] Sample a finished batch at `reexecution_base_rate`, scaled down by reputation.
+  - [x] Re-run it on another node and compare the outputs/hashes.
+  - [x] A mismatch disputes the intervals and cuts reputation (after a third-node majority; with no third node nobody is blamed).
+  - [x] Tests.
 - [x] **R4 (P2, T)** Sybil detection. (12 Dec 2026, branch `sasha/R4-sybil-detection`)
   - [x] The same GPU UUID claimed by two nodes or accounts is flagged as an integrity finding and blocked from grants. Board serials are not collected by the agent yet, so only the UUID is compared.
   - [x] Tests (`tests/test_platform_sybil.py`).
@@ -356,11 +356,11 @@ Legend:
 - [x] **S3 (P3, T)** Carbon-aware policy on the live NESO series vs. the baseline. (12 Dec 2026, `sasha/batch-1`; in the embedded twin: `carbon_aware`, `carbon_defer_hours`)
 
 #### G: GPU driver and CUDA depth (plan phase G)
-- [ ] **G1 (P2, T)** NVML per-process accounting in the agent (which PID used which GPU, and how much); use it in verification.
-- [ ] **G2 (P2, T)** Nagios checks for XID errors, ECC errors, thermal throttling and PCIe link width.
-- [ ] **G3 (P3, T)** Real fractions on consumer GPUs.
-  - [ ] Set CUDA MPS active-thread percentage and a memory limit per fractional job.
-  - [ ] Show that the limit holds.
+- [ ] **G1 (P2, T)** NVML per-process accounting in the agent (which PID used which GPU, and how much); use it in verification. *(Code and tests done; process check `ok` on the GTX 1650 GEMM. Open: the manual `shared` check with a second GPU program.)*
+- [ ] **G2 (P2, T)** Nagios checks for XID errors, ECC errors, thermal throttling and PCIe link width. *(Code and tests done, plus drain on a CRITICAL agent XID/ECC result. Real node: thermal and idle PCIe OK, ECC and XID UNKNOWN on Windows. Open: PCIe under load recorded.)*
+- [ ] **G3 (P3, T)** Real fractions on consumer GPUs. *(Partial: honest `fraction_mode` label, `try_alloc_gb` check; no native Linux host for MPS.)*
+  - [ ] Set CUDA MPS active-thread percentage and a memory limit per fractional job. (native Linux only; not done)
+  - [x] Show that the limit holds. (GTX 1650: a 50 % share refused 3 GiB with 3.22 GiB free, 13 Dec 2026; the end-to-end scheduled fraction job is still open)
 - [ ] **G4 (P3, T)** Admission check: driver ↔ CUDA ↔ compute capability compatibility, with a clear refusal reason.
 
 #### Workloads
@@ -383,6 +383,8 @@ Legend:
 
 ### 6. Progress log
 
+- 2026-12-15 (owner's agent, branch `sasha/batch-2-review` on top of `TEAMMATE-A` `de2202e`): reviewed Teammate A's batch-2 commit. Fixes: (1) an L6 mismatch dispute covers credits already charged, but it merged into the unverified-time dispute and *waive* refunded nothing: it is now its own dispute (reason starts `L6:`), *waive* refunds the project, reverses producer and platform payouts (`reconcile` stays balanced) and marks the intervals `refunded`; *charge* keeps the payment; (2) when a third node sides with the original, the L6 dispute closes as charged and the integrity finding moves to the outvoted re-executor; (3) the tie-break search found no node when the workload had no pool; (4) the agent's `gpu<i>_xid` / `gpu<i>_ecc` CRITICAL results now drain the GPU at once like the server's own XID/ECC checks (the brief's "drain on hard failure"); (5) `agent/health.py` reformatted, `place_hold` docstring order, agent README sections moved out of the troubleshooting table and extended (CUDA needed for `run`, G2, fractions per OS, L6). Tests: baseline on this branch 686 passed / 9 skipped (Python 3.14 with torch); after: **696 passed / 9 skipped**, 0 failed (10 new tests); frontend unchanged, build clean and 57 tests pass. Still needs Teammate A's hardware or people: TS (Serve activation, invites, MFA from another network), R1 resnet/reclaim, R2 remaining templates and centroids, R3 two-GPU check, G3 scheduled fraction job.
+- DECISION (needs review): waiving an L6 dispute refunds the whole charge of the original workload and reverses its payouts. Alternative: refund only intervals after the last agreeing checkpoint. Why: a result mismatch says the final output is wrong, and the re-run compares only the final output.
 - 2026-12-13 (Teammate A). Native Windows GTX 1650, driver 592.00, PyTorch 2.11.0+cu128. The local one-minute GEMM finished verified with seven valid signed receipts, six metering intervals, and passing physics, fingerprint and process checks. Passport measured 1.55 FP32 TFLOPS and 172.7 GB/s. A direct PyTorch child with a 50% share rejected a 3 GiB allocation while 3.22 GiB was physically free (2 GiB permitted). Automated regression: 685 backend passed, 10 skipped, frontend build and 57 tests passed. Two test agents exchanged signed L6 results over HTTP. The physical two-node check, reclaim/resume, training acceptance and complete benchmark report remain open. The separate shared API started on loopback 8766. Private HTTPS awaits Serve activation. See `reports/batch-2/PROGRESS.md`.
 - DECISION (needs review): use the proposed relative tolerance 1e-3 and absolute tolerance 1e-4 provisionally. Cross-model measurements are outstanding. Prime CUDA before enrollment heartbeats because the measured cold solve exceeded four seconds while warm solves took about 104 ms. Challenge deadlines remain unchanged.
 - 2026-12-12 (Teammate A, `nit-hesh-b-s/batch-2-real-gpu`): fetched main at `2d22e55`, clean branch; read Batch 2 handoff and required sources. Baseline on isolated SQLite: **646 passed / 10 skipped**, frontend build clean and **57 passed**. Project-local Python 3.12.16; physical GTX 1650, 4096 MiB, driver 592.00, compute 7.5; NVML/catalogue discovery verified. Local loopback SQLite API healthy and physical agent enrolled. CUDA installation user-approved and in progress. Tailscale user-installed/sign-in confirmed locally; HTTPS, invitations, remote access and two-GPU acceptance not yet verified. No task completion boxes ticked. Evidence and exact commands: `reports/batch-2/BASELINE.md`; task matrix: `reports/batch-2/TASK_MATRIX.md`. Neon untouched.

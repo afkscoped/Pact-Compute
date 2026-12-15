@@ -336,7 +336,7 @@ class MeterInterval(Base):
     gpu_units: Mapped[float] = mapped_column(Float)
     rate_cents_hour: Mapped[float] = mapped_column(Float)
     cost_millicents: Mapped[int] = mapped_column(Integer)  # 1/1000 of a cent: a 10 s interval costs well under a cent
-    status: Mapped[str] = mapped_column(String(12))  # verified unverified suspect failed
+    status: Mapped[str] = mapped_column(String(12))  # verified unverified suspect failed refunded (after a waived L6 dispute)
     charged: Mapped[bool] = mapped_column(Boolean, default=False)
     energy_j: Mapped[float] = mapped_column(Float, default=0)
     active_fraction: Mapped[float] = mapped_column(Float, default=0)
