@@ -19,7 +19,7 @@ Good work: G1, G2 and L6 are solid, and the real GTX 1650 runs are exactly what 
    - A flaky test of yours (`test_agent_sync_process_evidence_controls_interval_status`) now starts on a 10 s
      boundary; it failed about 30 % of runs.
 
-   Tests on `main`: 702 passed, 0 failed.
+   Tests on `main`: 700 passed, 10 skipped, 0 failed (CI, Python 3.12; 701 / 9 with torch installed).
 2. **What is left for you, in order:**
    1. Tailscale Serve and invites.
    2. R1: embeddings or resnet50-train, plus the reclaim test.
@@ -95,7 +95,7 @@ My work (commit de2202e on origin/TEAMMATE-A) is now in origin/main together wit
   git fetch origin
   git switch TEAMMATE-A        (or my local batch-2 branch that tracks it)
   git merge --ff-only origin/main
-Then run the baseline. Expected: about 702 passed, 9-10 skipped, 0 failed. Frontend: build clean, 57 tests pass. Write my exact numbers down.
+Then run the baseline. Expected: about 700 passed, 10 skipped, 0 failed (701 / 9 if torch is installed). Frontend: build clean, 57 tests pass. Write my exact numbers down.
 
 ## What is left (in this order)
 1. TS: the team tailnet and the interim shared server (HANDOFF_TEAMMATE_A.md section 2.4).
