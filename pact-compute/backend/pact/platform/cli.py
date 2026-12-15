@@ -350,7 +350,7 @@ def cmd_verify(a):
         receipts = api.get(f'/workloads/{report["workload"]["id"]}/receipts')
         keys = report.get('node_public_keys') or {}
         key = next(iter(keys.values())) if len(keys) == 1 else None
-        local = verification.verify_receipts(receipts, key)
+        local = verification.verify_receipts(receipts, key, workload_id=report['workload']['id'])
     if a.json:
         print(json.dumps({**report, 'local_receipt_check': local}, indent=2))
         return

@@ -647,7 +647,7 @@ def verify_workload(workload_id: str, p: P):
                     for r in db.scalars(select(Receipt).where(Receipt.workload_id == w.id).order_by(Receipt.seq))]
         node_keys = {n.id: n.public_key for n in db.scalars(select(Node).where(Node.id.in_([pl['node_id'] for pl in w.placement] or ['-'])))}
         key = next(iter(node_keys.values()), None) if len(node_keys) == 1 else None
-        chain = verification.verify_receipts(receipts, key) if receipts else {'ok': None, 'detail': 'No progress receipts.'}
+        chain = verification.verify_receipts(receipts, key, workload_id=w.id) if receipts else {'ok': None, 'detail': 'No progress receipts.'}
         gpu_ids = [pl['gpu_id'] for pl in w.placement]
         challenges = [{'id': c.id, 'gpu_id': c.gpu_id, 'status': c.status, 'size': c.size, 'deadline_ms': c.deadline_ms, 'issued_at': c.issued_at,
                        'detail': c.detail} for c in db.scalars(select(Challenge).where(

@@ -758,7 +758,7 @@ def store_receipts(db, node, w, receipts):
              for i, r in enumerate(receipts)]
     same_attempt = last is not None and last.payload.get('fence') == (chain[0]['payload'].get('fence') if chain else None)
     check = verification.verify_receipts(chain, node.public_key, start=prev,
-                                         last_step=(last.payload.get('step') or -1) if same_attempt else -1)
+                                         last_step=(last.payload.get('step') or -1) if same_attempt else -1, workload_id=w.id)
     if not check['ok']:
         set_json(w, 'verification', 'receipts_ok', False)
         set_json(w, 'verification', 'receipts_detail', check['detail'])

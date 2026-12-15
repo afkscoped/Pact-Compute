@@ -330,9 +330,10 @@ def receipt_hash(prev_hash, payload):
     return hashlib.sha256(prev_hash.encode() + canonical(payload)).hexdigest()
 
 
-def verify_receipts(receipts, public_key_pem=None, start='0' * 64, last_step=-1):
+def verify_receipts(receipts, public_key_pem=None, start='0' * 64, last_step=-1, workload_id=None):
     """receipts: ordered dicts {seq, payload, prev_hash, hash, signature}. Checks chain, signatures, monotonic
-    steps and finite losses. `start`/`last_step` continue an already stored chain."""
+    steps and finite losses. `start`/`last_step` continue an already stored chain. With `workload_id`, every receipt
+    must name that workload: a validly signed chain from another job is not evidence for this one (replay)."""
     prev = start
     fence = receipts[0]['payload'].get('fence') if receipts else None
     key = None
@@ -349,6 +350,8 @@ def verify_receipts(receipts, public_key_pem=None, start='0' * 64, last_step=-1)
                 key.verify(bytes.fromhex(r.get('signature') or ''), r['hash'].encode())
             except Exception:
                 return {'ok': False, 'at': i, 'detail': 'A receipt signature does not match the node key.'}
+        if workload_id is not None and r['payload'].get('workload') != workload_id:
+            return {'ok': False, 'at': i, 'detail': 'A receipt was signed for another workload (replayed evidence).'}
         if r['payload'].get('fence') != fence:  # a new attempt resumes from its checkpoint: steps restart there
             fence, last_step = r['payload'].get('fence'), -1
         step = r['payload'].get('step', last_step)

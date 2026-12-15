@@ -1,0 +1,684 @@
+{
+  "seed": 42,
+  "trials_per_case": 200,
+  "window_s": 120,
+  "results": [
+    {
+      "case": "honest",
+      "attacker": null,
+      "trials": 200,
+      "honest": true,
+      "layers": {
+        "L1": {
+          "rate": 0.0,
+          "ci95": [
+            0.0,
+            0.019
+          ],
+          "count": 0
+        },
+        "L2": {
+          "rate": 0.0,
+          "ci95": [
+            0.0,
+            0.019
+          ],
+          "count": 0
+        },
+        "L3": {
+          "rate": 0.0,
+          "ci95": [
+            0.0,
+            0.019
+          ],
+          "count": 0
+        },
+        "L4": {
+          "rate": 0.0,
+          "ci95": [
+            0.0,
+            0.019
+          ],
+          "count": 0
+        },
+        "L5": {
+          "rate": 0.0,
+          "ci95": [
+            0.0,
+            0.019
+          ],
+          "count": 0
+        },
+        "L6": {
+          "rate": 0.0,
+          "ci95": [
+            0.0,
+            0.019
+          ],
+          "count": 0
+        },
+        "any": {
+          "rate": 0.0,
+          "ci95": [
+            0.0,
+            0.019
+          ],
+          "count": 0
+        }
+      },
+      "g2_thermal_alert": 0.0,
+      "challenge_ms_median": 281.8,
+      "challenge_to_deadline": {
+        "p50": 0.297,
+        "p99": 0.433
+      },
+      "deadline_ms_median": 1035.8
+    },
+    {
+      "case": "throttled",
+      "attacker": null,
+      "trials": 200,
+      "honest": true,
+      "layers": {
+        "L1": {
+          "rate": 0.57,
+          "ci95": [
+            0.501,
+            0.637
+          ],
+          "count": 114
+        },
+        "L2": {
+          "rate": 0.0,
+          "ci95": [
+            0.0,
+            0.019
+          ],
+          "count": 0
+        },
+        "L3": {
+          "rate": 0.0,
+          "ci95": [
+            0.0,
+            0.019
+          ],
+          "count": 0
+        },
+        "L4": {
+          "rate": 0.0,
+          "ci95": [
+            0.0,
+            0.019
+          ],
+          "count": 0
+        },
+        "L5": {
+          "rate": 0.0,
+          "ci95": [
+            0.0,
+            0.019
+          ],
+          "count": 0
+        },
+        "L6": {
+          "rate": 0.0,
+          "ci95": [
+            0.0,
+            0.019
+          ],
+          "count": 0
+        },
+        "any": {
+          "rate": 0.57,
+          "ci95": [
+            0.501,
+            0.637
+          ],
+          "count": 114
+        }
+      },
+      "g2_thermal_alert": 1.0,
+      "challenge_ms_median": 308.0,
+      "challenge_to_deadline": {
+        "p50": 0.333,
+        "p99": 0.474
+      },
+      "deadline_ms_median": 1039.4
+    },
+    {
+      "case": "replay",
+      "attacker": "naive",
+      "trials": 200,
+      "honest": false,
+      "layers": {
+        "L1": {
+          "rate": 0.0,
+          "ci95": [
+            0.0,
+            0.019
+          ],
+          "count": 0
+        },
+        "L2": {
+          "rate": 0.0,
+          "ci95": [
+            0.0,
+            0.019
+          ],
+          "count": 0
+        },
+        "L3": {
+          "rate": 1.0,
+          "ci95": [
+            0.981,
+            1.0
+          ],
+          "count": 200
+        },
+        "L4": {
+          "rate": 0.0,
+          "ci95": [
+            0.0,
+            0.019
+          ],
+          "count": 0
+        },
+        "L5": {
+          "rate": 1.0,
+          "ci95": [
+            0.981,
+            1.0
+          ],
+          "count": 200
+        },
+        "L6": {
+          "rate": 0.54,
+          "ci95": [
+            0.471,
+            0.608
+          ],
+          "count": 108
+        },
+        "any": {
+          "rate": 1.0,
+          "ci95": [
+            0.981,
+            1.0
+          ],
+          "count": 200
+        }
+      },
+      "g2_thermal_alert": 0.0,
+      "challenge_ms_median": 284.1,
+      "challenge_to_deadline": {
+        "p50": 0.298,
+        "p99": 0.433
+      },
+      "deadline_ms_median": 1046.8
+    },
+    {
+      "case": "replay",
+      "attacker": "adaptive",
+      "trials": 200,
+      "honest": false,
+      "layers": {
+        "L1": {
+          "rate": 0.0,
+          "ci95": [
+            0.0,
+            0.019
+          ],
+          "count": 0
+        },
+        "L2": {
+          "rate": 0.0,
+          "ci95": [
+            0.0,
+            0.019
+          ],
+          "count": 0
+        },
+        "L3": {
+          "rate": 0.0,
+          "ci95": [
+            0.0,
+            0.019
+          ],
+          "count": 0
+        },
+        "L4": {
+          "rate": 0.0,
+          "ci95": [
+            0.0,
+            0.019
+          ],
+          "count": 0
+        },
+        "L5": {
+          "rate": 0.0,
+          "ci95": [
+            0.0,
+            0.019
+          ],
+          "count": 0
+        },
+        "L6": {
+          "rate": 0.525,
+          "ci95": [
+            0.456,
+            0.593
+          ],
+          "count": 105
+        },
+        "any": {
+          "rate": 0.525,
+          "ci95": [
+            0.456,
+            0.593
+          ],
+          "count": 105
+        }
+      },
+      "g2_thermal_alert": 0.0,
+      "challenge_ms_median": 281.8,
+      "challenge_to_deadline": {
+        "p50": 0.294,
+        "p99": 0.432
+      },
+      "deadline_ms_median": 1038.7
+    },
+    {
+      "case": "cpu_only",
+      "attacker": "naive",
+      "trials": 200,
+      "honest": false,
+      "layers": {
+        "L1": {
+          "rate": 1.0,
+          "ci95": [
+            0.981,
+            1.0
+          ],
+          "count": 200
+        },
+        "L2": {
+          "rate": 1.0,
+          "ci95": [
+            0.981,
+            1.0
+          ],
+          "count": 200
+        },
+        "L3": {
+          "rate": 1.0,
+          "ci95": [
+            0.981,
+            1.0
+          ],
+          "count": 200
+        },
+        "L4": {
+          "rate": 0.0,
+          "ci95": [
+            0.0,
+            0.019
+          ],
+          "count": 0
+        },
+        "L5": {
+          "rate": 0.0,
+          "ci95": [
+            0.0,
+            0.019
+          ],
+          "count": 0
+        },
+        "L6": {
+          "rate": 0.505,
+          "ci95": [
+            0.436,
+            0.574
+          ],
+          "count": 101
+        },
+        "any": {
+          "rate": 1.0,
+          "ci95": [
+            0.981,
+            1.0
+          ],
+          "count": 200
+        }
+      },
+      "g2_thermal_alert": 0.0,
+      "challenge_ms_median": 2356.8,
+      "challenge_to_deadline": {
+        "p50": 2.211,
+        "p99": 2.527
+      },
+      "deadline_ms_median": 1045.9
+    },
+    {
+      "case": "cpu_only",
+      "attacker": "adaptive",
+      "trials": 200,
+      "honest": false,
+      "layers": {
+        "L1": {
+          "rate": 0.0,
+          "ci95": [
+            0.0,
+            0.019
+          ],
+          "count": 0
+        },
+        "L2": {
+          "rate": 1.0,
+          "ci95": [
+            0.981,
+            1.0
+          ],
+          "count": 200
+        },
+        "L3": {
+          "rate": 0.0,
+          "ci95": [
+            0.0,
+            0.019
+          ],
+          "count": 0
+        },
+        "L4": {
+          "rate": 0.0,
+          "ci95": [
+            0.0,
+            0.019
+          ],
+          "count": 0
+        },
+        "L5": {
+          "rate": 0.0,
+          "ci95": [
+            0.0,
+            0.019
+          ],
+          "count": 0
+        },
+        "L6": {
+          "rate": 0.495,
+          "ci95": [
+            0.426,
+            0.564
+          ],
+          "count": 99
+        },
+        "any": {
+          "rate": 1.0,
+          "ci95": [
+            0.981,
+            1.0
+          ],
+          "count": 200
+        }
+      },
+      "g2_thermal_alert": 0.0,
+      "challenge_ms_median": 2335.2,
+      "challenge_to_deadline": {
+        "p50": 2.178,
+        "p99": 2.531
+      },
+      "deadline_ms_median": 1027.8
+    },
+    {
+      "case": "wrong_model",
+      "attacker": "naive",
+      "trials": 200,
+      "honest": false,
+      "layers": {
+        "L1": {
+          "rate": 0.545,
+          "ci95": [
+            0.476,
+            0.613
+          ],
+          "count": 109
+        },
+        "L2": {
+          "rate": 0.0,
+          "ci95": [
+            0.0,
+            0.019
+          ],
+          "count": 0
+        },
+        "L3": {
+          "rate": 0.24,
+          "ci95": [
+            0.186,
+            0.304
+          ],
+          "count": 48
+        },
+        "L4": {
+          "rate": 0.13,
+          "ci95": [
+            0.09,
+            0.184
+          ],
+          "count": 26
+        },
+        "L5": {
+          "rate": 0.0,
+          "ci95": [
+            0.0,
+            0.019
+          ],
+          "count": 0
+        },
+        "L6": {
+          "rate": 0.0,
+          "ci95": [
+            0.0,
+            0.019
+          ],
+          "count": 0
+        },
+        "any": {
+          "rate": 0.545,
+          "ci95": [
+            0.476,
+            0.613
+          ],
+          "count": 109
+        }
+      },
+      "g2_thermal_alert": 0.0,
+      "challenge_ms_median": 405.9,
+      "challenge_to_deadline": {
+        "p50": 0.345,
+        "p99": 0.478
+      },
+      "deadline_ms_median": 1115.6
+    },
+    {
+      "case": "wrong_model",
+      "attacker": "adaptive",
+      "trials": 200,
+      "honest": false,
+      "layers": {
+        "L1": {
+          "rate": 0.0,
+          "ci95": [
+            0.0,
+            0.019
+          ],
+          "count": 0
+        },
+        "L2": {
+          "rate": 0.0,
+          "ci95": [
+            0.0,
+            0.019
+          ],
+          "count": 0
+        },
+        "L3": {
+          "rate": 0.0,
+          "ci95": [
+            0.0,
+            0.019
+          ],
+          "count": 0
+        },
+        "L4": {
+          "rate": 0.0,
+          "ci95": [
+            0.0,
+            0.019
+          ],
+          "count": 0
+        },
+        "L5": {
+          "rate": 0.0,
+          "ci95": [
+            0.0,
+            0.019
+          ],
+          "count": 0
+        },
+        "L6": {
+          "rate": 0.0,
+          "ci95": [
+            0.0,
+            0.019
+          ],
+          "count": 0
+        },
+        "any": {
+          "rate": 0.0,
+          "ci95": [
+            0.0,
+            0.019
+          ],
+          "count": 0
+        }
+      },
+      "g2_thermal_alert": 0.0,
+      "challenge_ms_median": 404.6,
+      "challenge_to_deadline": {
+        "p50": 0.349,
+        "p99": 0.482
+      },
+      "deadline_ms_median": 1109.3
+    }
+  ],
+  "wrong_model_pairs": {
+    "adaptive: gtx-1650 claims rtx-3060": {
+      "n": 53,
+      "L1": 0.0,
+      "L2": 0.0,
+      "L3": 0.0,
+      "L4": 0.0,
+      "L5": 0.0,
+      "L6": 0.0,
+      "any": 0.0
+    },
+    "adaptive: rtx-3050-laptop claims rtx-4050-laptop": {
+      "n": 60,
+      "L1": 0.0,
+      "L2": 0.0,
+      "L3": 0.0,
+      "L4": 0.0,
+      "L5": 0.0,
+      "L6": 0.0,
+      "any": 0.0
+    },
+    "adaptive: rtx-4050-laptop claims rtx-4060-laptop": {
+      "n": 42,
+      "L1": 0.0,
+      "L2": 0.0,
+      "L3": 0.0,
+      "L4": 0.0,
+      "L5": 0.0,
+      "L6": 0.0,
+      "any": 0.0
+    },
+    "adaptive: rtx-4050-laptop claims rtx-4090": {
+      "n": 45,
+      "L1": 0.0,
+      "L2": 0.0,
+      "L3": 0.0,
+      "L4": 0.0,
+      "L5": 0.0,
+      "L6": 0.0,
+      "any": 0.0
+    },
+    "naive: gtx-1650 claims rtx-3060": {
+      "n": 48,
+      "L1": 1.0,
+      "L2": 0.0,
+      "L3": 0.0,
+      "L4": 0.0,
+      "L5": 0.0,
+      "L6": 0.0,
+      "any": 1.0
+    },
+    "naive: rtx-3050-laptop claims rtx-4050-laptop": {
+      "n": 54,
+      "L1": 0.241,
+      "L2": 0.0,
+      "L3": 0.0,
+      "L4": 0.0,
+      "L5": 0.0,
+      "L6": 0.0,
+      "any": 0.241
+    },
+    "naive: rtx-4050-laptop claims rtx-4060-laptop": {
+      "n": 50,
+      "L1": 0.0,
+      "L2": 0.0,
+      "L3": 0.0,
+      "L4": 0.0,
+      "L5": 0.0,
+      "L6": 0.0,
+      "any": 0.0
+    },
+    "naive: rtx-4050-laptop claims rtx-4090": {
+      "n": 48,
+      "L1": 1.0,
+      "L2": 0.0,
+      "L3": 1.0,
+      "L4": 0.542,
+      "L5": 0.0,
+      "L6": 0.0,
+      "any": 1.0
+    }
+  },
+  "cpu_challenge_ms": {
+    "3072": 900.7,
+    "4096": 1613.6,
+    "4864": 2315.1,
+    "5120": 2756.3
+  },
+  "cpu_passport": {
+    "fp32_tflops": 0.201,
+    "mem_bandwidth_gbs": 10.8
+  },
+  "provenance": {
+    "cpu_challenge_ms": "measured",
+    "cpu_passport": "measured",
+    "gpu_telemetry": "modelled (simulator noise model)",
+    "gpu_challenge_ms": "modelled, calibrated on one real GTX 1650 run",
+    "receipts": "real Ed25519 chains",
+    "layers": "platform code"
+  },
+  "l6_sampling": {
+    "new_gpu_rate": 0.5,
+    "established_gpu_rate": 0.1928,
+    "jobs_to_95pct_new": 5,
+    "jobs_to_95pct_established": 14
+  },
+  "date": "2026-12-15",
+  "machine": "Windows 11, AMD64 Family 25 Model 116 Stepping 1, AuthenticAMD, 16 logical CPUs",
+  "runtime_s": 12.0
+}

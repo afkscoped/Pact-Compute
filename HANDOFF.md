@@ -296,12 +296,12 @@ Legend:
 - [x] **R4 (P2, T)** Sybil detection. (12 Dec 2026, branch `sasha/R4-sybil-detection`)
   - [x] The same GPU UUID claimed by two nodes or accounts is flagged as an integrity finding and blocked from grants. Board serials are not collected by the agent yet, so only the UUID is compared.
   - [x] Tests (`tests/test_platform_sybil.py`).
-- [ ] **R5 (P2, T)** Verifier evaluation for the report. Run each case with fixed seeds and report detection and false-alarm rates per layer:
-  - [ ] honest agent;
-  - [ ] replayed telemetry;
-  - [ ] CPU-only "GPU";
-  - [ ] wrong GPU model;
-  - [ ] throttled GPU.
+- [x] **R5 (P2, T)** Verifier evaluation for the report. Run each case with fixed seeds and report detection and false-alarm rates per layer: *(15 Dec 2026, branch `sasha/R5-verifier-eval`: `scripts/verifier_eval.py`, results and findings in `reports/verifier-eval/`. CPU numbers measured; GPU telemetry and GPU challenge times modelled. Open: re-run on real telemetry from R2.)*
+  - [x] honest agent;
+  - [x] replayed telemetry;
+  - [x] CPU-only "GPU";
+  - [x] wrong GPU model;
+  - [x] throttled GPU.
 
 #### C: Real-time (plan phase C; the mentor's "the dashboard alone isn't saying much")
 - [x] **C1 (P1, T)** Server push. (12 Dec 2026, branch `sasha/batch-1`)
@@ -383,6 +383,8 @@ Legend:
 
 ### 6. Progress log
 
+- 2026-12-15 (owner's agent, branch `sasha/R5-verifier-eval` from `sasha/batch-2-review`): R5 done. `pact.platform.verifier_eval` + `scripts/verifier_eval.py` run the platform's own L1-L6 code on 5 cases x naive/adaptive attackers (seed 42, 200 workloads per row, 12 s). CPU-only challenge times and CPU passport measured on the owner's laptop; GPU telemetry and challenge times modelled (calibrated on A's GTX 1650 run). Results: honest 0 % false alarms; throttled 57 % L1 false alarms (G2 flags 100 %); adaptive attackers pass L1/L3/L4/L5; L2 catches every CPU-only attack but no wrong-model attack (80-93 % of each deadline is copy/hash allowance; laptop CPU only 1.39x over the GTX 1650 deadline); only L6 catches adaptive replay (52 % at the new-GPU rate). Write-up: `reports/verifier-eval/FINDINGS.md`. Bug fixed on the way: the server accepted another job's signed receipt chain as evidence (L5 replay); receipts are now bound to their workload (`verify_receipts(workload_id=)`, used by `store_receipts`, `/verify` and `pact verify`; `tests/test_receipt_binding.py`). Full suite 701 passed / 9 skipped (was 696). Frontend unchanged.
+- DECISION (needs review): two verification changes suggested by R5 are NOT made, because they need real timings first: make the L2 challenge compute-bound (chain several GEMMs or hash on the GPU, and shrink the n^2 overhead allowance), and do not treat an L1 passport mismatch as fraud while G2 reports thermal throttling. Alternative: change now on modelled numbers. Why not: thresholds change only with evidence.
 - 2026-12-15 (owner's agent, branch `sasha/batch-2-review` on top of `TEAMMATE-A` `de2202e`): reviewed Teammate A's batch-2 commit. Fixes: (1) an L6 mismatch dispute covers credits already charged, but it merged into the unverified-time dispute and *waive* refunded nothing: it is now its own dispute (reason starts `L6:`), *waive* refunds the project, reverses producer and platform payouts (`reconcile` stays balanced) and marks the intervals `refunded`; *charge* keeps the payment; (2) when a third node sides with the original, the L6 dispute closes as charged and the integrity finding moves to the outvoted re-executor; (3) the tie-break search found no node when the workload had no pool; (4) the agent's `gpu<i>_xid` / `gpu<i>_ecc` CRITICAL results now drain the GPU at once like the server's own XID/ECC checks (the brief's "drain on hard failure"); (5) `agent/health.py` reformatted, `place_hold` docstring order, agent README sections moved out of the troubleshooting table and extended (CUDA needed for `run`, G2, fractions per OS, L6). Tests: baseline on this branch 686 passed / 9 skipped (Python 3.14 with torch); after: **696 passed / 9 skipped**, 0 failed (10 new tests); frontend unchanged, build clean and 57 tests pass. Still needs Teammate A's hardware or people: TS (Serve activation, invites, MFA from another network), R1 resnet/reclaim, R2 remaining templates and centroids, R3 two-GPU check, G3 scheduled fraction job.
 - DECISION (needs review): waiving an L6 dispute refunds the whole charge of the original workload and reverses its payouts. Alternative: refund only intervals after the last agreeing checkpoint. Why: a result mismatch says the final output is wrong, and the re-run compares only the final output.
 - 2026-12-13 (Teammate A). Native Windows GTX 1650, driver 592.00, PyTorch 2.11.0+cu128. The local one-minute GEMM finished verified with seven valid signed receipts, six metering intervals, and passing physics, fingerprint and process checks. Passport measured 1.55 FP32 TFLOPS and 172.7 GB/s. A direct PyTorch child with a 50% share rejected a 3 GiB allocation while 3.22 GiB was physically free (2 GiB permitted). Automated regression: 685 backend passed, 10 skipped, frontend build and 57 tests passed. Two test agents exchanged signed L6 results over HTTP. The physical two-node check, reclaim/resume, training acceptance and complete benchmark report remain open. The separate shared API started on loopback 8766. Private HTTPS awaits Serve activation. See `reports/batch-2/PROGRESS.md`.
