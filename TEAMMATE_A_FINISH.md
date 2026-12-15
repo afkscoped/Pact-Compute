@@ -7,8 +7,8 @@ Written by the repo owner after reviewing commit `de2202e` (branch `TEAMMATE-A`)
 
 Good work: G1, G2 and L6 are solid, and the real GTX 1650 runs are exactly what we needed.
 
-1. **Review fixes.** They are on branch `sasha/batch-2-review` (on top of your commit). Fast-forward your branch
-   to it before you continue (commands in the prompt). They fix:
+1. **Review fixes.** Your commit and the owner's fixes are now in `main` (with the owner's R5 work). Fast-forward
+   your branch to `main` before you continue (commands in the prompt). The fixes:
    - L6 disputes: waiving one now refunds the researcher and reverses the payouts (before, it refunded nothing).
      It is also kept apart from the "unverified time" dispute.
    - The third-node tie-break: if the third node agrees with you, the dispute closes and the flag moves to the
@@ -16,7 +16,10 @@ Good work: G1, G2 and L6 are solid, and the real GTX 1650 runs are exactly what 
    - A CRITICAL XID or ECC result from your agent now drains the GPU at once.
    - `health.py` reformatted, and the agent README sections reorganised.
 
-   Tests: 686 → 696 passed, 0 failed.
+   - A flaky test of yours (`test_agent_sync_process_evidence_controls_interval_status`) now starts on a 10 s
+     boundary; it failed about 30 % of runs.
+
+   Tests on `main`: 702 passed, 0 failed.
 2. **What is left for you, in order:**
    1. Tailscale Serve and invites.
    2. R1: embeddings or resnet50-train, plus the reclaim test.
@@ -88,11 +91,11 @@ You are a senior engineer on PACT-Compute (FastAPI + SQLAlchemy/Alembic backend 
 Then tell me in a few lines what is done, what is left, and the order you will do it in. Continue without waiting.
 
 ## Git: get the owner's review fixes first
-My work is commit de2202e on origin/TEAMMATE-A. The owner's fixes are on origin/sasha/batch-2-review, on top of de2202e.
+My work (commit de2202e on origin/TEAMMATE-A) is now in origin/main together with the owner's review fixes and R5.
   git fetch origin
   git switch TEAMMATE-A        (or my local batch-2 branch that tracks it)
-  git merge --ff-only origin/sasha/batch-2-review
-Then run the baseline. Expected: about 696 passed, 9-10 skipped, 0 failed. Frontend: build clean, 57 tests pass. Write my exact numbers down.
+  git merge --ff-only origin/main
+Then run the baseline. Expected: about 702 passed, 9-10 skipped, 0 failed. Frontend: build clean, 57 tests pass. Write my exact numbers down.
 
 ## What is left (in this order)
 1. TS: the team tailnet and the interim shared server (HANDOFF_TEAMMATE_A.md section 2.4).

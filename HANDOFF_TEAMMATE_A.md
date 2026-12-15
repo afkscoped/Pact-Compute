@@ -1,6 +1,6 @@
 # HANDOFF — Teammate A (goes FIRST): real GPUs, GPU depth and spot re-execution
 
-> **Update 15 December 2026:** batch 2 is reviewed. To finish it, start with [`TEAMMATE_A_FINISH.md`](TEAMMATE_A_FINISH.md) (owner's message, what is left, and a ready prompt for your coding agent). The owner's fixes are on branch `sasha/batch-2-review`.
+> **Update 15 December 2026:** batch 2 is reviewed. To finish it, start with [`TEAMMATE_A_FINISH.md`](TEAMMATE_A_FINISH.md) (owner's message, what is left, and a ready prompt for your coding agent). Your commit and the owner's fixes are in `main`.
 
 Written 12 December 2026 by the repo owner. Your name: `<fill in>`. Your GitHub user: `<fill in>`.
 
