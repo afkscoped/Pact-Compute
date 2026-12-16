@@ -25,6 +25,7 @@ import json
 import math
 import os
 import platform
+import re
 import shutil
 import statistics
 import subprocess
@@ -85,13 +86,26 @@ def read_pods(lines):
         row = dict(zip(WATCH, rest.split('|')))
         if len(row) != len(WATCH):
             continue  # the last line of a crashed run may be cut short
-        p = pods.setdefault(row['uid'], {'workload': row['workload'], 'seen': float(at), 'placed': None, 'gone': None, 'node': None, 'group': None})
+        p = pods.setdefault(row['uid'], {'workload': row['workload'], 'seen': float(at), 'placed': None, 'gone': None, 'node': None, 'group': None, 'failed': False})
         if row['node'] and p['placed'] is None:
             p['placed'], p['node'] = float(at), row['node']
         p['group'] = row['group'] or p['group']
+        p['failed'] |= row['phase'] == 'Failed'
         if row['type'] == 'DELETED' and p['gone'] is None:
             p['gone'] = float(at)
     return pods
+
+
+def eviction_reasons(lines):
+    """KAI's own words, from its Evict events. Kubernetes drops and combines events when there are many, so these are
+    lower bounds that show the mix of reasons, not a second count of the evictions."""
+    out = Counter()
+    for line in lines:
+        count, _, message = line.partition('|')
+        kind = ('bin packing (consolidation)' if 'consolidation' in message else 'higher priority work of the same project' if 'higher priority' in message
+                else 'quota reclaimed for another project' if 'reclaim' in message.lower() else 'other')
+        out[kind] += int(count or 1)
+    return dict(out.most_common())
 
 
 def percentile(values, q):
@@ -119,7 +133,7 @@ def analyse(plan, submitted, pods, final, t0, t_end, step=60.0):
         by_job.setdefault(p['workload'], []).append(p)
     rows, outcome, use = [], Counter(), [0.0] * cfg['projects']
     intervals, first_waits, spans, delays = [], {}, [], {'submit': [], 'pact': [], 'kai': [], 'overrun': []}
-    evictions = 0
+    evictions, leftover, leftover_jobs = 0, 0.0, 0
     for job in plan['jobs']:
         sent = submitted.get(job['name'])
         if not sent:
@@ -139,25 +153,31 @@ def analyse(plan, submitted, pods, final, t0, t_end, step=60.0):
         # A placed pod that disappears means that the job ended or that KAI evicted it (the Job then creates a new pod;
         # KAI leaves no mark on the old one). PACT notes the end one cycle after the GPU is free: `stopping` until then.
         gone = [p for p in mine if p['placed'] is not None and p['gone'] is not None and p['gone'] <= t_end]
-        over = bool(gone) and len(gone) == sum(1 for p in mine if p['seen'] <= t_end)
+        over = bool(gone) and all(p['gone'] is not None and p['gone'] <= t_end for p in mine if p['seen'] <= t_end)
         last = max((p['gone'] for p in gone), default=None)
         if over and 'status' not in end:  # a crashed run has no final states: judge by the time the GPU was held
             over = last - max(p['placed'] for p in gone) >= job['sim_seconds']
         elif over:
             over = end['status'] in ('succeeded', 'stopping')
-        finished = last if over else None
+        ended = end['finished_at'] if end.get('finished_at') and end['finished_at'] <= t_end else None
+        # PACT does not remove a job from the cluster when it ends while it has no pod, or when PACT marks it failed. KAI
+        # then goes on giving it GPUs. That time is part of the allocation, and also shown on its own.
+        after = sum(max(0.0, b - max(a, ended)) for a, b in span) * share if ended else 0.0
+        leftover += after
+        leftover_jobs += after > 0
+        finished = last if over else ended if end.get('status') == 'succeeded' else None
         taken = math.ceil((len(gone) - (job['count'] if over else 0)) / job['count'])
         evictions += taken
-        if over:
+        if finished:
             state = 'completed'
-        elif end.get('finished_at') and end['finished_at'] <= t_end:
+        elif ended:
             state = 'cancelled' if end['status'] == 'cancelled' else 'failed'
         elif sum(1 for p in mine if p['placed'] is not None and p['placed'] <= t_end and (p['gone'] is None or p['gone'] > t_end)) >= job['count']:
             state = 'running_at_end'
         else:
             state = 'waiting'
         outcome[state] += 1
-        spans.append((sent['at'], last if over else t_end, job['count'], span))
+        spans.append((sent['at'], finished or ended or t_end, job['count'], span))
         delays['submit'].append(sent['at'] - (t0 + job['arrival'] / speed))
         if mine:
             delays['pact'].append(mine[0]['seen'] - sent['at'])
@@ -169,7 +189,8 @@ def analyse(plan, submitted, pods, final, t0, t_end, step=60.0):
         rows.append({'name': job['name'], 'kind': job['kind'], 'profile': job['profile'], 'count': job['count'], 'project': job['project'],
                      'arrival': job['arrival'], 'duration': job['duration'], 'submitted': trace(sent['at']),
                      'admitted': trace(mine[0]['seen']) if mine else None, 'started': trace(started) if started else None,
-                     'finished': trace(finished) if finished else None, 'evictions': taken, 'outcome': state})
+                     'finished': trace(finished) if finished else None, 'evictions': taken, 'outcome': state,
+                     'failed_unplaced': any(p['failed'] and p['placed'] is None for p in mine)})
     series = []
     for i in range(int(window // step) + 1):
         at = min(t0 + i * step / speed, t_end - 0.001)
@@ -191,9 +212,12 @@ def analyse(plan, submitted, pods, final, t0, t_end, step=60.0):
         'label': LABEL,
         'summary': {
             'gpu_allocation': round(sum(use) / (capacity * window), 4) if window > 0 else 0.0,
+            'gpu_allocation_to_jobs_already_ended_in_pact': round(leftover / (capacity * (t_end - t0)), 4) if window > 0 else 0.0,
+            'jobs_left_on_the_cluster_after_their_end': leftover_jobs,
             'jobs_planned': len(plan['jobs']), 'jobs_submitted': len(rows), 'jobs_completed': done, 'jobs_failed': failed,
             'jobs_waiting_at_end': waiting, 'jobs_running_at_end_then_cancelled': running, 'jobs_cancelled_otherwise': cancelled,
             'jobs_waiting_never_started': sum(1 for r in rows if r['started'] is None and r['outcome'] == 'waiting'),
+            'jobs_failed_because_evicted_before_start': sum(1 for r in rows if r['outcome'] == 'failed' and r['failed_unplaced']),
             'totals_agree': len(rows) == len(submitted) == done + failed + waiting + running + cancelled,
             'evictions': evictions, 'jobs_evicted': sum(1 for r in rows if r['evictions']),
             'jain_fairness': round(sum(shares) ** 2 / (len(shares) * sum(s * s for s in shares)), 4) if any(shares) else None,
@@ -512,6 +536,12 @@ def run(a):
             (folder / 'final.json').write_text(json.dumps(final), encoding='utf-8')
         except Exception as error:
             plan['run']['problems'].append(f'final states incomplete: {error}')
+        try:
+            (folder / 'evict-events.txt').write_text(kubectl(
+                'get', 'events', '-A', '--field-selector', 'reason=Evict', '-o',
+                'jsonpath={range .items[*]}{.metadata.namespace}|{.count}|{.message}{"\\n"}{end}'), encoding='utf-8')
+        except Exception as error:
+            plan['run']['problems'].append(f'eviction reasons not saved: {error}')
     if watch:
         plan['run']['watch_restarts'] = watch.restarts
         watch.stop()
@@ -536,9 +566,12 @@ def results(folder, out=None):
     folder = Path(folder)
     plan = json.loads((folder / 'plan.json').read_text(encoding='utf-8'))
     lines = lambda name: (folder / name).read_text(encoding='utf-8').splitlines() if (folder / name).exists() else []
+    plan['run']['command'] = re.sub(r'--(work|out) \S+ ?', '', plan['run'].get('command', '')).strip()  # private folders; they do not matter
     submitted = {r['name']: r for r in map(json.loads, lines('submitted.jsonl'))}
     final = json.loads((folder / 'final.json').read_text(encoding='utf-8')) if (folder / 'final.json').exists() else {}
     report = analyse(plan, submitted, read_pods(lines('pods.tsv')), final, plan['run']['t0'], plan['run']['t_end'])
+    events = [x.split('|', 1)[1] for x in lines('evict-events.txt') if x.startswith(f'pact-{NAME}-')]
+    report['eviction_reasons_logged_by_kai'] = eviction_reasons(events) if (folder / 'evict-events.txt').exists() else None
     report = {'label': report.pop('label'), 'settings': plan['settings'], 'run': {**plan['run'], 'system': system_summary(list(map(json.loads, lines('system.jsonl'))))},
               'credit': CREDIT, 'trace': plan['trace'], **{k: v for k, v in report.items() if k not in ('series', 'jobs')},
               'nodes': plan['nodes'], 'series': report['series'], 'jobs': report['jobs']}

@@ -131,7 +131,63 @@ def test_a_job_that_ends_in_the_last_second_is_completed_not_evicted(tiny):
         assert (out['jobs'][1]['outcome'], out['jobs'][1]['evictions']) == (outcome, evictions) and out['summary']['totals_agree']
 
 
+def test_a_pod_evicted_before_it_had_a_node_explains_the_failed_job(tiny):
+    # Seen live: Kubernetes marks such a pod Failed while removing it, and PACT then fails the whole job.
+    plan, submitted, lines, final = tiny
+    lines = lines[:-1] + [line(1094, 'MODIFIED', 'e1', 'e').replace('Running', 'Failed'), line(1095, 'DELETED', 'e1', 'e').replace('Running', 'Failed')]
+    final['id-e'] = {'status': 'failed', 'finished_at': 1094.5}
+    s = replay.analyse(plan, submitted, replay.read_pods(lines), final, T0, T0 + 100)['summary']
+    assert (s['jobs_failed'], s['jobs_failed_because_evicted_before_start'], s['evictions']) == (1, 1, 1) and s['totals_agree']
+
+
+def test_kais_reasons_for_evictions_are_grouped():
+    assert replay.eviction_reasons(['1|Pod a/b was preempted and rescheduled due to bin packing (resource consolidation) procedure',
+                                    '7|(combined from similar events): Pod a/c was preempted and rescheduled due to bin packing (resource consolidation) procedure',
+                                    '2|Pod a/d was preempted by higher priority workload a/e', '|something new']) == {
+        'bin packing (consolidation)': 8, 'higher priority work of the same project': 2, 'other': 1}
+
+
 def test_without_final_states_a_job_that_held_its_gpu_long_enough_is_completed(tiny):
     plan, submitted, lines, _ = tiny
     out = replay.analyse(plan, submitted, replay.read_pods(lines), {}, T0, T0 + 100)
     assert (out['summary']['jobs_completed'], out['summary']['evictions']) == (1, 1)
+
+
+def test_a_pod_that_never_got_a_node_does_not_turn_a_finished_job_into_a_failed_one(tiny):
+    plan, submitted, lines, final = tiny  # found in the 20-node runs: 5 jobs that succeeded were counted as failed
+    lines = [line(1000.5, 'ADDED', 'a0', 'a'), line(1000.8, 'DELETED', 'a0', 'a'), *lines]
+    out = replay.analyse(plan, submitted, replay.read_pods(lines), final, T0, T0 + 100)
+    assert (out['jobs'][0]['outcome'], out['jobs'][0]['evictions']) == ('completed', 0)
+
+
+def test_gpu_time_of_jobs_that_pact_left_on_the_cluster_is_shown(tiny):
+    # Found in the 20-node runs: PACT ended a job in the moment KAI evicted its pod, and never deleted the Job.
+    plan, submitted, lines, final = tiny
+    lines = lines[:-1] + [line(1056, 'ADDED', 'a2', 'a', 'n1')]
+    out = replay.analyse(plan, submitted, replay.read_pods(lines), final, T0, T0 + 100)
+    s = out['summary']
+    assert out['jobs'][0]['outcome'] == 'completed' and out['jobs'][0]['finished'] == 110.0 and s['totals_agree']
+    assert s['jobs_left_on_the_cluster_after_their_end'] == 1
+    assert s['gpu_allocation_to_jobs_already_ended_in_pact'] == pytest.approx(44 / 400, abs=1e-4)
+
+
+def test_the_report_is_made_from_the_result_files(tiny, tmp_path):
+    spec = importlib.util.spec_from_file_location('replay_report', ROOT / 'scripts' / 'replay_report.py')
+    report = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(report)
+    plan, submitted, lines, final = tiny
+    plan['settings'].update(seed=1)
+    plan.update(nodes=[], trace={}, run={'t0': T0, 't_end': T0 + 100, 'started': '2026-12-17T00:00:00+05:30', 'commit': 'abcdef123', 'command': 'python x --work C:/me --nodes 1',
+                                         'uncommitted_changes': False, 'stop_reason': 'window ended'})
+    for name, text in (('plan.json', json.dumps(plan)), ('submitted.jsonl', '\n'.join(map(json.dumps, submitted.values()))), ('pods.tsv', ''.join(lines)),
+                       ('final.json', json.dumps(final)), ('system.jsonl', '{"cycles": 1, "cycle_ms": 500, "free_gb": 3, "error": null}')):
+        (tmp_path / name).write_text(text)
+    out = tmp_path / 's1'
+    for name in 'ab':
+        replay.results(tmp_path, out / f'{name}.json')
+    (out / 'README.md').write_text(f'# Mine\n{report.BEGIN}\nold\n{report.END}\nkept\n')
+    report.main(out)
+    text = (out / 'README.md').read_text(encoding='utf-8')
+    assert text.startswith('# Mine\n') and text.endswith('kept\n') and 'old' not in text and 'C:/me' not in text
+    assert '| GPU allocation | 70.9 % | 70.9 % |' in text and 'real KAI scheduler' in text and 'scaling trend' in text
+    assert 'SIMULATED nodes' in (out / '1n.svg').read_text(encoding='utf-8')
