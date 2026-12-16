@@ -31,7 +31,7 @@ from pact.security import COOKIE, password_digest  # noqa: E402
 from v2_policy import V2_POLICY  # noqa: E402  (the /api/v2 platform routes; exercised by test_platform_authz)
 
 PASSWORD = 'authz-matrix-password-1'
-ROLES = ('admin', 'operator', 'reviewer', 'researcher', 'submitter', 'consumer', 'producer')
+ROLES = ('admin', 'operator', 'reviewer', 'researcher', 'submitter', 'consumer', 'producer', 'auditor')
 AUTH = {'Authorization': 'Bearer test-runner-token'}
 BUYERS, PRODUCERS = ('admin', 'consumer', 'submitter'), ('admin', 'operator', 'producer')
 PARTICIPANTS = ('admin', 'consumer', 'submitter', 'operator', 'producer', 'reviewer', 'researcher')

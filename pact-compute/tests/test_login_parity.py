@@ -39,8 +39,8 @@ def admin():
         yield client
 
 
-def new_user(admin, name):
-    r = admin.post('/api/v2/users', json={'username': f'{name}{SUFFIX}', 'role': 'consumer'})
+def new_user(admin, name, role='consumer'):
+    r = admin.post('/api/v2/users', json={'username': f'{name}{SUFFIX}', 'role': role})
     assert r.status_code == 200, r.text
     return r.json()
 
@@ -93,6 +93,31 @@ def test_repeated_failures_lock_the_account_on_both_paths(admin):
             assert c.post('/api/v1/session', json={'username': user['username'], 'password': 'not-the-password'}).status_code == 401
         assert v1_login(c, user).status_code == 423
         assert c.post('/api/v2/auth/login', json={'username': user['username'], 'password': user['temporary_password']}).status_code == 423
+
+
+def test_auditors_sign_in_through_the_form_with_every_check_in_place(admin):
+    # The form always sends a workspace, and no workspace used to allow auditors.
+    user = new_user(admin, 'audit', 'auditor')
+    with TestClient(app) as c:
+        for workspace in ('producer', 'consumer'):
+            assert v1_login(c, user, workspace=workspace).status_code == 403
+        r = v1_login(c, user, workspace='operations')
+        assert r.status_code == 200 and r.json()['role'] == 'auditor'
+        assert c.get('/api/v2/fleet').status_code == 200
+        secret = c.post('/api/v2/me/mfa/begin').json()['secret']
+        recovery = c.post('/api/v2/me/mfa/confirm', json={'code': totp_now(secret)}).json()['recovery_codes']
+    with TestClient(app) as c:
+        assert v1_login(c, user, workspace='operations').json()['code'] == 'mfa_required'
+        assert c.get('/api/v1/session').status_code == 401
+        assert v1_login(c, user, workspace='operations', code=recovery[0]).status_code == 200
+        assert admin.post(f"/api/v2/users/{user['id']}/status", json={'status': 'suspended', 'reason': 'test'}).status_code == 200
+        assert c.get('/api/v1/session').status_code == 401
+        assert v1_login(c, user, workspace='operations').json()['code'] == 'suspended'
+    other = new_user(admin, 'audlock', 'auditor')
+    with TestClient(app) as c:
+        for _ in range(5):
+            assert c.post('/api/v1/session', json={'username': other['username'], 'password': 'wrong', 'workspace': 'operations'}).status_code == 401
+        assert v1_login(c, other, workspace='operations').status_code == 423
 
 
 def test_wrong_workspace_is_refused_without_creating_a_session(admin):
