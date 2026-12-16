@@ -1,0 +1,58 @@
+# PACT-Compute on one machine: the API (console, controller, research worker) and its own PostgreSQL.
+# First start and daily use: deploy/COMPOSE.md. All settings come from deploy/compose.env (gitignored). There is no
+# ${...} substitution here on purpose: a root .env file or a shell variable must never redirect this stack to another
+# database. Every port is published on 127.0.0.1 only.
+name: pact-compute
+
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    env_file: deploy/compose.env
+    environment:
+      POSTGRES_DB: pact
+      # The shared env file also holds the API's secrets; the database does not need them.
+      PACT_DATABASE_URL: ""
+      PACT_ADMIN_PASSWORD: ""
+      PACT_SIGNING_SECRET: ""
+      PACT_RUNNER_TOKEN: ""
+      PACT_K8S_WEBHOOK_KEY: ""
+      GROQ_API_KEY: ""
+    volumes:
+      - pact-pg:/var/lib/postgresql/data
+    healthcheck:
+      # -h: over TCP, because the temporary server that initialises an empty volume answers on the socket only.
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U $$POSTGRES_USER -d pact"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+      start_period: 30s
+
+  api:
+    build: .
+    image: pact-compute
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    env_file: deploy/compose.env
+    environment:
+      PACT_DB_TLS: "0"            # the database is only reachable inside this compose network
+      PACT_RUN_MIGRATIONS: "1"    # the entrypoint runs `alembic upgrade head` before the API starts
+      PACT_STATE_DIR: /data
+      PORT: "8765"
+      POSTGRES_PASSWORD: ""       # the API uses PACT_DATABASE_URL
+    ports:
+      - "127.0.0.1:8765:8765"
+    volumes:
+      - pact-data:/data
+    healthcheck:                  # the image's own check, with time for migrations and the dataset import
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8765/api/health', timeout=4)"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 120s
+
+volumes:
+  pact-pg:      # the database
+  pact-data:    # artifacts, workload logs, datasets and the first-start secrets; back up together with pact-pg
