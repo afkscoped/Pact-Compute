@@ -2,6 +2,8 @@
 
 **One machine (the team hub or your PC): use Docker Compose, [deploy/COMPOSE.md](deploy/COMPOSE.md).** It runs the API and its own PostgreSQL with one command. Verified on 16 December 2026 on Docker Desktop: image build, migrations on an empty PostgreSQL 16, sign-in, restart and backup/restore. The rest of this file describes the older hosted (Render/Neon) deployment.
 
+**Kubernetes: use the Helm chart, [deploy/HELM.md](deploy/HELM.md).** It runs PACT as one pod with your own PostgreSQL. Verified on 16 December 2026 on the local dev cluster with simulated GPUs; not yet on a hosted cluster.
+
 Current RC status, 13 November 2026: local regression, clean source packaging and Linux startup checks passed. **The current hosted deployment remains unverified** (the Docker image has been built and run since, on 16 December 2026, with Compose). No push, production migration, cloud-resource creation or deployment change was performed.
 
 Read the [RC assessment](reports/release-candidate/RELEASE_ASSESSMENT.md), [exact hosted staging procedure](reports/release-candidate/HOSTED_STAGING_VERIFICATION.md) and [external requirements](reports/release-candidate/EXTERNAL_REQUIREMENTS.md) before any release action. The completed local milestone is retained in [reports/final-validation](reports/final-validation/FINAL_RELEASE_ASSESSMENT.md).

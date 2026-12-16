@@ -153,6 +153,11 @@ k3d image import pact-workloads:latest -c pact-dev                            # 
 The image (`pytorch/pytorch:2.7.1-cuda12.8-cudnn9-runtime`, several GB) contains only the workloads package and
 runs as a non-root user. Set `cluster.image` if you push it to a registry under another name.
 
+## Run the platform itself in the cluster
+
+The Helm chart (`deploy/helm/pact`, guide `deploy/HELM.md`, both at the repository root) installs PACT in the cluster. Its
+permissions are a copy of `platform-rbac.yaml`; change both together (`tests/test_helm_chart.py` compares them).
+
 ## Tests
 
 `tests/test_platform_k8s.py` runs the whole reconcile loop against an in-memory double of the cluster (FakeKube):
