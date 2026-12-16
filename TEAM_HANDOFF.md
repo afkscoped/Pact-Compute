@@ -197,4 +197,4 @@ Why this order: A changes the agent, verification and templates; B's work (deplo
 * The `events` table grows by one row per 10 s per running workload.
 * R4 sybil detection does not cover Kubernetes pools; usage report carbon uses the fixed grid factor.
 * The v1/v2 workspace-switch mismatch (HANDOFF.md known issues).
-* H6 never run against a live Prometheus/Grafana.
+* H6 ran live on 16 Dec 2026 with simulated GPUs only; not yet with a real GPU.

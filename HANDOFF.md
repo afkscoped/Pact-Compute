@@ -22,7 +22,7 @@ Everything below is on `sasha/batch-1`, which is not merged yet. A single pull r
 * C1 live event stream (`/api/v2/stream`): `738c6c2`
 * Review fixes: test webhook leak `6e97bd5`, live feed after sign-out `c713f54`, HANDOFF docs `c362ef2`
 * S3 carbon-aware twin policy: `fc3538b`
-* H6 Prometheus scrape job and Grafana dashboard: `fbb40e4` (not yet run against a live Prometheus or Grafana)
+* H6 Prometheus scrape job and Grafana dashboard: `fbb40e4` (run live on 16 Dec 2026, see the progress log)
 * U5 first item, connect-a-GPU status and copy buttons: `9b29f50`
 * U3 per-person page with sign-in timeline: `8d18c67`
 * U2 metering lines on the workload page: `ca540f3`
@@ -48,7 +48,7 @@ Everything below is on `sasha/batch-1`, which is not merged yet. A single pull r
 * R4 does not cover the Kubernetes backend (KAI schedules those pools).
 * The usage report's carbon total still uses the fixed `energy.grid_g_per_kwh`, not the live series.
 * The v1/v2 workspace-switch mismatch is still open (Known pitfalls, section 5).
-* H6 has not been run against a live Prometheus or Grafana.
+* H6 ran live on 16 Dec 2026 with simulated GPUs only; real GPUs on the dashboard are still unchecked.
 
 **Latest tests:** backend 642 passed / 10 skipped (isolated SQLite, outbound network blocked: 0 attempts), frontend build clean and 53 node tests.
 
@@ -274,7 +274,7 @@ Legend:
   - [ ] T: login via OIDC that maps to existing members.
   - [ ] T: keep the password + MFA path.
   - [ ] T: tests.
-- [x] **H6 (P3, T)** Observability. (12 Dec 2026, `sasha/batch-1`; checked statically and by a test scrape, **not yet run against a live Prometheus/Grafana**, which needs Docker)
+- [x] **H6 (P3, T)** Observability. (12 Dec 2026, `sasha/batch-1`; run live on 16 Dec 2026 through the Compose `monitoring` profile with simulated GPUs. Open: the Provenance filter with a real GPU next to simulated ones)
   - [x] Scrape `/api/v2/metrics` (DCGM-compatible names) with Prometheus (`deploy/monitoring/prometheus.yml`, read-only auditor token from a file).
   - [x] Add a Grafana dashboard JSON to `deploy/` (`deploy/monitoring/grafana-pact-gpus.json`).
 - [ ] **H7 (P3, T)** Helm chart for the platform itself (API + controller) in `deploy/helm/`.
@@ -382,6 +382,9 @@ Legend:
 * `/api/v2/stream` limits each person to 3 open streams **per API process**; with several API replicas the limit is per replica.
 
 ### 6. Progress log
+- 2026-12-16 (Teammate B, branch `sasha/batch-3-deploy-ui-sim`): H6 run live. Compose profile `monitoring` (Prometheus 3.17.0, Grafana 13.3.3, both on loopback, data source and dashboard provisioned, Grafana password from `compose.env`, scraper token of a read-only auditor in the gitignored `pact-compute/deploy/monitoring/secrets/pact-token`; the token gets 403 on a write). Target `pact-gpus` UP (no failed scrape in an 8-minute window). 8 of 10 panels show data for 11 **simulated** GPUs and match `/api/v2/metrics`; values of busy GPUs changed on nearly every 15 s scrape. Two panels are empty: *XID errors* (no code path puts XID into the metric samples, for real GPUs either) and *Memory copy utilisation* (real GPUs only). Node filter: dgx-a 8 series, dgx-b 3; Provenance: simulated 11, real 0. History survives `down`/`up`. Fixed: *Memory used* showed MiB as decimal MB (test added). Screenshot: `reports/monitoring/grafana-simulated-2026-12-16.png`. Backend 708 -> 713 passed, 10 skipped; frontend 57. Open: a real GPU on the dashboard (no NVIDIA GPU here).
+- FOUND, not fixed (outside H3/H6): (1) after a workload ends, `/api/v2/metrics` and the fleet map keep showing that GPU's last busy sample, so *Mean utilisation* and *Total GPU power* count idle GPUs as busy; (2) XID never reaches the metrics (agent, Teammate A); (3) with `kubectl` on PATH but no cluster configured, `kubectl` hangs, its `TimeoutExpired` is not caught (`GET /api/v2/k8s/status` fails) and 5 tests time out; run the suite without Docker's `kubectl` on PATH; (4) changing `PACT_SIGNING_SECRET` in the environment after the first start has no effect, because `local-credentials.json` in the state directory wins, unlike what `TEAM_HANDOFF.md` §3b says.
+- DECISION (needs review): Compose uses its own `prometheus.compose.yml`; `prometheus.yml` stays as it was for a Prometheus outside Compose. Alternative: one file with the target changed. Why: changing it would break the documented use without Compose. A test keeps the two in step.
 - 2026-12-16 (Teammate B, branch `sasha/batch-3-deploy-ui-sim`): H3 done. `docker-compose.yml` (API + PostgreSQL 16), `deploy/compose.env.example`, `deploy/new-compose-env.ps1` (creates the gitignored `deploy/compose.env` with generated secrets), `deploy/COMPOSE.md`, `tests/test_compose_assets.py` (8 tests). Verified on Docker Desktop from empty volumes: both services healthy about 15 s after the containers start, migrations 0001-0009 applied on PostgreSQL 16 (`migrations: current`), console and CLI sign-in, demo seeded (12 simulated GPUs), Control room opened in Edge, data identical after `down`/`up` and after a database restart, dump/restore into a scratch database, full recovery into an emptied copy (`artifacts-verify`: 1 checked, 0 missing), and the same start from a fresh clone. Without `deploy/compose.env`, startup fails with "env file ... not found". Backend 700 -> 708 passed, 10 skipped; frontend 57. Not done: MinIO and the artifact-to-bucket check (skipped, images gone).
 - DECISION (needs review): the compose file uses `env_file` only and no `${VAR}` substitution. Alternative: `${VAR}` with `--env-file`. Why: plain `docker compose up` works, and neither a root `.env` nor a shell `PACT_DATABASE_URL` can point the stack at another database. Cost: the database password appears twice in `compose.env` (the script fills both), and secrets a container does not need are blanked explicitly (tested).
 - DECISION (needs review): the database health check uses TCP (`-h 127.0.0.1`), unlike the handoff's command. Why: while PostgreSQL initialises an empty volume, a temporary socket-only server already answers the socket check and the API could start too early.

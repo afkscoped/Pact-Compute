@@ -12,8 +12,10 @@ metric names of NVIDIA's dcgm-exporter (`DCGM_FI_DEV_GPU_UTIL`, `DCGM_FI_DEV_POW
 | `grafana-pact-gpus.json` | A Grafana dashboard: GPUs reporting, total power, utilisation, power, temperature, memory, clocks, XID errors |
 
 **Status:** checked by `tests/test_monitoring_assets.py` (every metric the dashboard queries is one the API emits, the
-scrape path and auth match the route, and a read-only auditor token can scrape it). It has **not** been run against a
-live Prometheus or Grafana: that needs Docker (the dev cluster's `-Monitoring` option) or a separate install.
+scrape path and auth match the route, and a read-only auditor token can scrape it), and run live on 16 December 2026
+with Prometheus 3.17.0 and Grafana 13.3.3 from Docker Compose: target UP, 8 of 10 panels with data from 11 simulated
+GPUs ([screenshot](../../../reports/monitoring/grafana-simulated-2026-12-16.png)). It has **not** been run with a real
+GPU, so the Provenance filter has only been seen with simulated ones.
 
 **With Docker Compose** you do not need the steps below: follow the *Monitoring* section of
 [deploy/COMPOSE.md](../../../deploy/COMPOSE.md#monitoring-prometheus-and-grafana-optional).
