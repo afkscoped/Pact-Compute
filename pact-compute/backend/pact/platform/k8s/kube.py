@@ -2,12 +2,14 @@
 with every cluster anyway, honours kubeconfig/contexts, and is easy to reason about. A FakeKube with the same
 methods is used in tests."""
 import json
+import re
 import shutil
 import subprocess
 from typing import NamedTuple
 
 from .manifests import to_yaml
 
+DEBUG_LINE = re.compile(r'[IWEF]\d{4} \d\d:')  # kubectl's own log lines, such as: E1216 18:35:00.80 ... memcache.go:265]
 WINDOW = getattr(subprocess, 'CREATE_NO_WINDOW', 0)
 
 
@@ -49,7 +51,9 @@ class Kubectl:
         except OSError as error:
             raise KubeError(f'kubectl could not be started: {error}') from error
         if result.returncode != 0:
-            raise KubeError(result.stderr.strip()[:500] or f'kubectl {args[0]} failed')
+            lines = result.stderr.strip().splitlines()
+            lines = [line for line in lines if not DEBUG_LINE.match(line)] or lines
+            raise KubeError('\n'.join(lines)[:500] or f'kubectl {args[0]} failed')
         return result.stdout
 
     def apply(self, docs):

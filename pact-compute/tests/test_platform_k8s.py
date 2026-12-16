@@ -291,6 +291,18 @@ def test_kubectl_timeout_and_missing_binary_are_kube_errors(monkeypatch):
         Kubectl(binary='no-such-kubectl-binary').pods()
 
 
+def test_errors_leave_out_kubectls_debug_lines(monkeypatch):
+    noise = 'E1216 18:35:00.801614   25404 memcache.go:265] "Unhandled Error" err="couldn\'t get current server API group list"\n'
+
+    def answer(stderr):
+        monkeypatch.setattr(subprocess, 'run', lambda *_a, **_k: subprocess.CompletedProcess([], 1, '', stderr))
+        with pytest.raises(KubeError) as caught:
+            Kubectl(binary='kubectl').pods()
+        return str(caught.value)
+    assert answer(noise * 5 + 'Unable to connect to the server: connection refused\n') == 'Unable to connect to the server: connection refused'
+    assert 'Unhandled Error' in answer(noise)  # nothing else to show
+
+
 def test_inventory_recognises_its_own_objects(monkeypatch):
     kube = Kubectl(binary='kubectl')
     monkeypatch.setattr(kube, 'run', lambda *a, **k: 'Namespace\tkube-system\t\tk3s\nNode\tdgx-a\ttwin\tpact-platform kwok\nNode\treal\t\tk3s\n')
