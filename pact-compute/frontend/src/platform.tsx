@@ -206,10 +206,10 @@ export function WorkloadsPage({ role }: { role: string }) {
   const { data, error, refresh } = useV2<Workload[]>(`/workloads?status=${filter === 'all' ? '' : filter}`, 4000, ['workload']);
   return <Page title="Workloads" subtitle="Training, fine-tuning, inference and batch jobs on allocated GPUs. Each one is metered, verified and charged in credits.">
     <Problem error={error} />
-    <SubmitWorkload onDone={refresh} />
+    {role !== 'auditor' && <SubmitWorkload onDone={refresh} />}
     <Panel title="Workload list" action={<select aria-label="Filter workloads" value={filter} onChange={e => setFilter(e.target.value)}>
       <option value="active">Active</option><option value="all">All</option><option value="succeeded">Succeeded</option><option value="failed">Failed</option><option value="cancelled">Cancelled</option></select>}>
-      {!data ? <p className="muted">Loading…</p> : !data.length ? <Empty title="Nothing here">Submit a workload above{READ_ALL.includes(role) ? '' : ' in one of your projects'}.</Empty> :
+      {!data ? <p className="muted">Loading…</p> : !data.length ? <Empty title="Nothing here">{role === 'auditor' ? 'No workloads match this filter.' : `Submit a workload above${READ_ALL.includes(role) ? '' : ' in one of your projects'}.`}</Empty> :
         <div className="table-wrap"><table><thead><tr><th>Workload</th><th>Project</th><th>Status</th><th>GPUs</th><th>Progress</th><th>Runtime</th><th className="!text-right">Charged</th></tr></thead>
           <tbody>{data.map(w => <tr key={w.id}>
             <td><a href={'#/platform/workloads/' + w.id}><strong className="text-[13px]">{w.name}</strong></a><small>{w.template} · {w.kind}{w.provenance === 'simulated' ? ' · simulated' : ''}{w.backend === 'kubernetes' ? ' · KAI' : ''}</small></td>
@@ -266,7 +266,7 @@ type Verify = { verdict: string; provenance: string; receipts: { count: number; 
   gpus: { id: string; model: string; reputation: number; passport: string | null }[]; charged_cents: number; disputed_cents: number };
 type Metrics = { live: Record<string, ({ at: number } & GpuMetrics)[]>; intervals: MeterLine[] };
 
-export function WorkloadDetail({ id }: { id: string }) {
+export function WorkloadDetail({ id, role }: { id: string; role: string }) {
   const { data: w, error, refresh } = useV2<Workload>(`/workloads/${id}`, 4000, ['workload', 'meter']);
   const { data: verify } = useV2<Verify>(`/workloads/${id}/verify`, 10000, ['meter']);
   const { data: metrics } = useV2<Metrics>(`/workloads/${id}/metrics`, 5000, ['telemetry', 'meter']);
@@ -277,7 +277,7 @@ export function WorkloadDetail({ id }: { id: string }) {
   const series = first.map(s => ({ t: Math.round(s.at - (first[0]?.at ?? 0)), util: s.util, power: s.power_w, temp: s.temp_c }));
   const verdictTone = verify?.verdict === 'verified' ? 'green' : verify?.verdict === 'failed' || verify?.verdict === 'suspect' ? 'red' : verify?.verdict === 'simulated' ? 'blue' : 'gold';
   return <Page title={w.name} help="Workload detail" subtitle={`${w.template} · ${w.kind} · project ${w.project} · submitted by ${w.member}`}
-    action={<div className="button-row">
+    action={role === 'auditor' ? undefined : <div className="button-row">
       {['pending', 'admitted', 'running', 'suspended'].includes(w.status) && <Button variant="danger" onClick={() => void act('Cancellation requested', () => send('POST', `/workloads/${id}/cancel`), refresh)}>Cancel</Button>}
       {['failed', 'cancelled', 'preempted'].includes(w.status) && <Button onClick={() => void act('Resubmitted from the last checkpoint', () => send('POST', `/workloads/${id}/resume`), refresh)}>Resume</Button>}
     </div>}>
@@ -357,7 +357,7 @@ export function AllocationsPage({ role }: { role: string }) {
             </div>}
           </Card>)}</div>}
       </Panel>
-      <GrantForm admin={admin} projects={projects} onDone={reload} />
+      {role !== 'auditor' && <GrantForm admin={admin} projects={projects} onDone={reload} />}
     </div>
   </Page>;
 }
@@ -745,7 +745,7 @@ export function PlatformRoute({ route, role }: { route: string; role: string }) 
 }
 
 function platformPage(page: string, id: string | undefined, role: string) {
-  if (page === 'workloads' && id) return <WorkloadDetail key={id} id={id} />;
+  if (page === 'workloads' && id) return <WorkloadDetail key={id} id={id} role={role} />;
   if (page === 'workloads') return <WorkloadsPage role={role} />;
   if (page === 'allocations') return <AllocationsPage role={role} />;
   if (page === 'people' && id) return <PersonDetail key={id} id={id} />;

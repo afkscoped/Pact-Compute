@@ -77,6 +77,9 @@ def need(p: Principal, *roles, scope=None):
 
 
 def write_scope(p, scope):
+    """For routes where project membership decides (jobs, grant requests, project members)."""
+    if p.role == 'auditor':
+        raise HTTPException(403, 'Auditor accounts are read-only, also in projects they belong to.')
     if not p.can(scope):
         raise HTTPException(403, f'This API token lacks the "{scope}" scope.')
 
