@@ -521,8 +521,9 @@ def build_state(db, org_id, now):
     return qstates, gstates, running, pending, nodes
 
 
-def tick(db, org_id, now=None):
-    """One controller cycle for an organisation. Safe to run every few seconds."""
+def tick(db, org_id, now=None, cluster=None):
+    """One controller cycle for an organisation. Safe to run every few seconds. `cluster` is what k8s.backend.observe
+    found just before this transaction; without it, Kubernetes pools wait for the next cycle."""
     now = now or time.time()
     cfg = settings.get(db, org_id, 'cluster')
     summary = {'placed': 0, 'preempted': 0, 'requeued': 0, 'stopped': 0, 'metered': 0}
@@ -549,9 +550,9 @@ def tick(db, org_id, now=None):
             stop(db, w, 'expired', f'Reached its maximum runtime of {w.spec["max_seconds"] / 3600:.2f} h.')
             summary['stopped'] += 1
     summary.update(_schedule(db, org_id, now, cfg))
-    if cfg['backend'] == 'kubernetes' or cfg.get('kubernetes_pools'):
+    if cluster and (cfg['backend'] == 'kubernetes' or cfg.get('kubernetes_pools')):
         from .k8s import backend as kube
-        summary['kubernetes'] = kube.reconcile(db, org_id, now)
+        summary['kubernetes'] = kube.reconcile(db, org_id, now, observed=cluster)
     for w in db.scalars(select(Workload).where(Workload.org_id == org_id, Workload.status == 'running')):
         summary['metered'] += len(metering.meter(db, w, now, samples_for=_samples_for(db),
                                                  challenge_failed_at=_challenge_failed(db, w)))
