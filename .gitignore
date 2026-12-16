@@ -3,6 +3,8 @@
 .env
 *.env
 .env.local
+# Dev-cluster kubeconfig for the Compose container (deploy/new-k8s-access.ps1)
+deploy/k8s-access/
 
 # Virtual Environments
 .venv/

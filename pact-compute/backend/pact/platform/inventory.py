@@ -385,15 +385,21 @@ def workload_samples(db, workload_id, since=0.0, until=None):
 
 # ---------------------------------------------------------------- views
 
-def gpu_view(gpu, live=True, claims=None):
+STALE_S = 30  # a reading older than this is not shown as the GPU's current state
+
+
+def gpu_view(gpu, live=True, claims=None, now=None):
     latest = HUB.latest(gpu.id) if live else None
     metrics = latest[1] if latest else (gpu.last_metrics or {})
+    at = latest[0] if latest else (gpu.last_metrics or {}).get('at')
+    if live and metrics and (at is None or (now or time.time()) - at > STALE_S):
+        metrics = {}  # e.g. an agent that stopped reporting: an old busy reading must not look current
     return {'id': gpu.id, 'index': gpu.index, 'model': gpu.model, 'catalog_id': gpu.catalog_id, 'uuid': gpu.uuid,
             'vram_mib': gpu.vram_mib, 'compute_capability': gpu.compute_capability, 'sharing': gpu.sharing,
             'mig_layout': gpu.mig_layout, 'health': gpu.health, 'perf_factor': gpu.perf_factor,
             'perf_source': 'measured' if gpu.passport.get('measured') else 'estimated',
             'reputation': round(gpu.rep_alpha / (gpu.rep_alpha + gpu.rep_beta), 3), 'passport': gpu.passport,
-            'metrics': metrics, 'metrics_at': latest[0] if latest else gpu.last_metrics.get('at'),
+            'metrics': metrics, 'metrics_at': at,
             'sybil': sybil_reason((claims or {}).get(gpu.id))}
 
 

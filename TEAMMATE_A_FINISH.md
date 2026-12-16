@@ -1,4 +1,101 @@
-# Teammate A (Nithesh): start here (16 December 2026)
+# Teammate A (Nithesh): start here
+
+## 0. DO THIS FIRST (17 December 2026): save your work and connect your GPU to the demo
+
+**This section replaces everything below for now.** The owner runs the team demo on their laptop (the "hub"): PACT in
+Docker Compose with PostgreSQL, Prometheus and Grafana, scheduling onto Kubernetes with the real KAI scheduler, and the
+owner's RTX 4050. The demo works without you; your GTX 1650 joining it makes it a real multi-GPU, multi-location setup and
+lets us run the two-GPU re-execution (L6) check live. Nothing here needs a coding agent; it is about 30 minutes.
+
+### 0.1 Push everything you have (tonight)
+Your last commit (`4309c3d`) says "continuation handoff", but no handoff file reached GitHub, so some work is still only on
+your PC. In your clone (`C:\pf` or wherever it is), in PowerShell:
+```powershell
+cd C:\pf
+git status                                   # what is changed or new
+git switch -c nithesh/batch-2-finish         # a NEW branch of your own, from where you are now
+git add -A
+git status                                   # check the list BEFORE committing (next step)
+```
+Before you commit, make sure the list has **none** of these: `.env`, `deploy/compose.env`, anything under `.local/`,
+`*.db`, `.pact-agent*` folders, `pact-compute/deploy/monitoring/secrets/`, kubeconfigs, files with passwords or join tokens.
+If one is there: `git restore --staged <path>` to take it out again. Then:
+```powershell
+git commit -m "Nithesh: work in progress before the demo"
+git push -u origin nithesh/batch-2-finish
+```
+Do **not** push to `main`, `sasha/batch-3-round-2` or `sasha/batch-3-deploy-ui-sim`; the owner merges your branch.
+Also put 3–5 lines in the commit message or a short `NITHESH_NOTES.md`: what you finished, what is half done, what is
+broken (for example: is the ResNet NaN on your GTX 1650 fixed?). Then message the owner "pushed".
+
+### 0.2 Get the demo version of the code (after the owner says "merged to main")
+Your agent must run the same code as the hub:
+```powershell
+cd C:\pf
+git switch main
+git pull --ff-only
+```
+Your existing `pact-compute\.venv-agent` (CUDA PyTorch) stays as it is; nothing to reinstall. Check:
+```powershell
+cd C:\pf\pact-compute
+.\scripts\pact-agent.ps1 doctor              # must show the GTX 1650 and "CUDA available: True"
+```
+
+### 0.3 Tailscale: you are the admin of the team network
+You already installed Tailscale and signed in; that created the team's tailnet with you as admin. Your progress file says
+"Serve still requires account activation": that is two switches in the admin console. Open
+`https://login.tailscale.com/admin` and:
+1. **DNS** → turn on **MagicDNS**, then turn on **HTTPS Certificates**. (This is the "activation" Serve was waiting for.)
+2. **Users** → **Invite users** → the owner's email (ask the owner privately; never put it in git). Invite Sashank too if
+   he wants to open the console from his laptop.
+3. When the owner has joined: **Users** → the owner → **Edit role** → **Admin**, so the team is not locked out if you are away.
+4. Leave **Funnel off**. Never run `tailscale funnel` (it would put the server on the public internet).
+5. Check: `tailscale status` lists your PC and the owner's laptop.
+
+### 0.4 Join your GPU to the hub
+The owner sends you **privately**: the hub address `https://<owner-laptop>.<tailnet>.ts.net`, your PACT account with a
+temporary password, and a single-use join token for your GPU (`enroll_...`).
+1. Open the hub address in your browser and sign in; change the temporary password when asked.
+2. Stop any other PACT agent on your PC (Ctrl+C in its window): one agent per GPU, or the hub blocks the second as a
+   duplicate GPU.
+3. Enroll with a separate agent home, so your old local setup is kept:
+   ```powershell
+   cd C:\pf\pact-compute
+   $env:PACT_AGENT_HOME="$HOME\.pact-agent-demo"
+   .\scripts\pact-agent.ps1 enroll --server https://<owner-laptop>.<tailnet>.ts.net --token <enroll_token>
+   .\scripts\pact-agent.ps1 benchmark
+   .\scripts\pact-agent.ps1 run              # leave this window open during the demo
+   ```
+4. Check in the console: **My GPUs** shows your GTX 1650 as *ready*; the owner sees it on the Control room fleet map.
+5. Run one check job yourself: **Request a GPU** → *GEMM burn-in* → pool `team` → Submit; it must reach *Succeeded* and
+   show L1–L5 verified. **Do not use resnet50-train on the GTX 1650** (the NaN bug), use `gemm-burn` or `embeddings`.
+
+Every new terminal needs `$env:PACT_AGENT_HOME="$HOME\.pact-agent-demo"` again before `pact-agent.ps1 run`.
+
+### 0.5 During the demo
+* PC plugged in, Windows power mode *Best performance*, sleep *Never*, agent window open, Tailscale connected, from the
+  agreed time until the owner says it's over. No games or other GPU programs during it.
+* The owner will run the two-GPU re-execution check: a job runs on one GPU and is re-run on the other. You don't need to do
+  anything except keep the agent running. If your agent window prints errors, screenshot it (without tokens) for the owner.
+* After the demo: `Ctrl+C` the agent. `.\scripts\pact-agent.ps1 reclaim on` also gives your GPU back at any time.
+
+### 0.6 If something doesn't work
+| Problem | Fix |
+|---|---|
+| `tailscale serve` / HTTPS error on the owner's side | MagicDNS and HTTPS Certificates must both be on (0.3 step 1) |
+| Browser can't open the hub address | `tailscale status`: both machines online? Same tailnet? Ask the owner if the hub is running |
+| `enroll` says the token is invalid | Tokens work once. Ask the owner for a new one |
+| Node stays *burn-in* | Run `benchmark`, then keep `run` going |
+| "duplicate GPU" on the fleet map | Another agent for the same GPU is enrolled on the hub; tell the owner which one to retire |
+| Job fails on your GPU | Use `gemm-burn`, not ResNet; send the owner the job id |
+
+### 0.7 After the demo
+Your remaining batch-2 items (section 5 below: ResNet NaN fix, reclaim test, R2 measurements, G1–G3 manual checks) continue
+on `nithesh/batch-2-finish`, started from the updated `main`. Push there; the owner merges.
+
+---
+
+# Earlier instructions (16 December 2026)
 
 You take over the branch `sasha/batch-3-deploy-ui-sim` from Sashank (Teammate B). It contains everything in `main`
 plus 15 commits of batch 3 and this handoff. Sections 1 to 8 are the current instructions. Sections 9 to 11 are the older details of

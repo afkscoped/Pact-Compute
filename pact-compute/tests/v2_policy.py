@@ -20,6 +20,7 @@ V2_POLICY = {
     ('POST', '/api/v2/k8s/admission/{key}'): (WEBHOOK, None),
     # self service
     ('GET', '/api/v2/me'): (AUTHED, None),
+    ('GET', '/api/v2/why'): (AUTHED, None),  # explanations; scoped inside (own projects unless READ_ALL, people page READ_ALL)
     ('POST', '/api/v2/me/password'): (AUTHED, None),
     ('POST', '/api/v2/me/mfa/begin'): (AUTHED, None),
     ('POST', '/api/v2/me/mfa/confirm'): (AUTHED, None),

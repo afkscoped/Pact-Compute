@@ -78,7 +78,30 @@ def tick(db, org_id, now=None):
         _telemetry(db, w, now)
         if _advance(w, now):
             finish(db, w, 'succeeded', 'Simulated run completed.')
+    _idle_telemetry(db, nodes, now)
     return changed
+
+
+IDLE = {'util': 0.0, 'power': 0.0, 'mem': 0.0}
+
+
+def _idle_telemetry(db, nodes, now):
+    """Idle readings for simulated GPUs with no work, like a real agent's sensors keep reporting. Without them a GPU kept
+    the last sample of its finished job, so the fleet map, metrics and Grafana showed it busy after the job ended."""
+    busy = {p['gpu_id'] for w in db.scalars(select(Workload).where(Workload.status.in_(inventory.ACTIVE)))
+            for p in (w.placement or [])}
+    for gpu in db.scalars(select(Gpu).where(Gpu.node_id.in_(list(nodes)))):
+        if gpu.id in busy:
+            continue
+        last = inventory.HUB.latest(gpu.id)
+        if last and now - last[0] < 1:
+            continue
+        spec = catalog.gpus().get(gpu.catalog_id, {})
+        m = sample(IDLE, spec, 0, now, zlib.crc32(gpu.id.encode()) % 97)
+        step = min(10.0, now - last[0]) if last else 1.0
+        m['energy_mj'] = round(((last[1].get('energy_mj') or 0) if last else 0.0) + m['power_w'] * 1000 * step, 1)
+        inventory.HUB.add(gpu.id, now, m, persist=False)
+        gpu.last_metrics = {**m, 'at': now}
 
 
 def _advance(w, now):

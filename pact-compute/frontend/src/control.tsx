@@ -8,6 +8,7 @@ import { Badge, QuotaBar, SectionTitle, Stat, StatusDot, type Tone } from './ui/
 import { cn } from './lib/cn';
 import { ago, credits, hoursText, useLiveStatus, useV2, type Budget, type Dept, type Fleet, type Grant, type Gpu, type Health, type Workload } from './v2';
 import { nodeTone } from './machines';
+import { gpuAlert } from './fleet';
 
 const stateTone = (s: string): Tone => s === 'CRITICAL' ? 'red' : s === 'WARNING' ? 'gold' : s === 'OK' ? 'green' : 'slate';
 
@@ -95,7 +96,7 @@ const SHADES = ['bg-primary', 'bg-primary/70', 'bg-primary/45', 'bg-primary/30']
 function GpuTile({ gpu, ready }: { gpu: Gpu; ready: boolean }) {
   const work = gpu.workloads ?? [];
   const util = gpu.metrics?.util;
-  const label = `GPU ${gpu.index} ${gpu.model}: ${work.length ? work.map(w => `${w.name} (${num(w.units, 2)})`).join(', ') : 'free'}${util != null ? `, ${num(util, 0)}% busy` : ''}${gpu.health !== 'healthy' ? `, ${gpu.health}` : ''}`;
+  const label = `GPU ${gpu.index} ${gpu.model}: ${work.length ? work.map(w => `${w.name} (${num(w.units, 2)})`).join(', ') : 'free'}${util != null ? `, ${num(util, 0)}% busy` : ''}${gpuAlert(gpu) ? `, ${gpu.sybil ? 'duplicate GPU' : gpu.health}` : ''}`;
   const href = work.length === 1 ? '#/platform/workloads/' + work[0].id : undefined;
   const body = <>
     <span className="absolute inset-x-0 bottom-0 flex h-full flex-col-reverse">{work.map((w, i) => <span key={w.id} className={SHADES[i % SHADES.length]} style={{ height: Math.min(1, w.units) * 100 + '%' }} />)}</span>
@@ -104,7 +105,7 @@ function GpuTile({ gpu, ready }: { gpu: Gpu; ready: boolean }) {
       {util != null && <span className="block text-[9.5px] tabular-nums text-text-2">{num(util, 0)}%</span>}</span>
   </>;
   const cls = cn('relative grid h-12 place-content-center overflow-hidden rounded-lg border bg-raised text-center',
-    gpu.health === 'failed' || gpu.sybil ? 'border-danger' : gpu.health !== 'healthy' ? 'border-warning' : 'border-border');
+    gpuAlert(gpu) === 'failed' ? 'border-danger' : gpuAlert(gpu) === 'warning' ? 'border-warning' : 'border-border');
   return href ? <a href={href} title={label} aria-label={label} className={cn(cls, 'hover:border-primary-line')}>{body}</a>
     : <span title={label} aria-label={label} role="img" className={cls}>{body}</span>;
 }

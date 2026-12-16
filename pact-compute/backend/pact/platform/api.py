@@ -20,7 +20,7 @@ from ..config import COOKIE_SECURE, SESSION_SECONDS
 from ..db import LedgerEntry, Member, session
 from ..security import COOKIE
 from . import (allocation, audit_chain, builder, catalog, feed, identity, inventory, logs, metering, monitoring, orgtree, settings, shield,
-               verification)
+               verification, why)
 from .identity import AuthError, Principal
 from .models import (Budget, Challenge, Department, Dispute, Gpu, Grant, MeterInterval, Node, PlatformRule, Project, Receipt,
                      TelemetrySample, Workload)
@@ -959,6 +959,14 @@ def challenge_reveal(challenge_id: str, body: RevealBody, authorization: Annotat
 
 
 # ---------------------------------------------------------------- monitoring
+
+@router.get('/why')
+def explain_page(p: P, topic: Literal['fleet', 'workloads', 'workload', 'quotas', 'usage', 'health', 'people', 'mine'],
+                 ref: str | None = Query(None, max_length=64)):
+    """Plain-English, evidence-listed explanation of what a console page shows and why (rule-based, see platform/why.py)."""
+    with session() as db:
+        return why.explain(db, p, topic, ref)
+
 
 @router.get('/monitoring')
 def monitoring_overview(p: P):

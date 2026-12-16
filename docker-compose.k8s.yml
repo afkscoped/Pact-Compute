@@ -1,0 +1,20 @@
+# Add-on for docker-compose.yml: lets the PACT container schedule Kubernetes pools on the dev cluster
+# (pact-compute/deploy/k8s/dev-cluster.ps1: k3s + KAI Scheduler + KWOK + fake-gpu-operator on 127.0.0.1:6550).
+#
+#   powershell -ExecutionPolicy Bypass -File deploy\new-k8s-access.ps1      # once, after the dev cluster exists
+#   docker compose -f docker-compose.yml -f docker-compose.k8s.yml up -d --build
+#   (add --profile monitoring for Prometheus and Grafana)
+#
+# The image is the `cluster` target of the Dockerfile (the app plus kubectl). The kubeconfig is a copy of the dev cluster's,
+# pointed at host.docker.internal:6550 (the cluster's port on this PC) and checked against the cluster's "localhost"
+# certificate name. It is gitignored and gives full rights on the DEV cluster only: never mount a production kubeconfig here.
+services:
+  api:
+    build:
+      context: .
+      target: cluster
+    image: pact-compute:cluster
+    environment:
+      KUBECONFIG: /kube/config
+    volumes:
+      - ./deploy/k8s-access:/kube:ro
