@@ -1,53 +1,192 @@
-# Teammate A — finish batch 2 (15 December 2026)
+# Teammate A (Nithesh): start here (16 December 2026)
 
-Written by the repo owner after reviewing commit `de2202e` (branch `TEAMMATE-A`). Read this first, then
-`HANDOFF_TEAMMATE_A.md` (your full task spec). Section 2 lists the files to read; section 3 is the prompt for your coding agent.
+You take over the branch `sasha/batch-3-deploy-ui-sim` from Sashank (Teammate B). It contains everything in `main`
+plus 15 commits of batch 3 and this handoff. Sections 1 to 8 are the current instructions. Sections 9 to 11 are the older details of
+your own batch 2 tasks; where they disagree, sections 1 to 8 win.
 
-> **Update 16 December 2026:** you were unavailable, so Teammate B now goes first (`TEAMMATE_B_START.md`). When you
-> come back: `git fetch origin` and fast-forward/merge `origin/main` again (it may contain B's batch 3), re-run the
-> baseline, then continue below. B leaves your areas (agent, verification, re-execution, metering, catalogue
-> templates, measure/eval scripts and their reports) alone. The two-node L6 check (R3) is now done together with B:
-> agree a time when both GPUs are on your tailnet server.
+## 1. Rules
 
-## 1. Message from the owner
+- Work on `sasha/batch-3-deploy-ui-sim`. Never push to `main` or merge into it, never force-push or rewrite history.
+- **Open no pull request until the team agrees.** This replaces the older "open ONE pull request" instructions, here and in
+  `HANDOFF_TEAMMATE_A.md` and `HANDOFF_TEAMMATE_B.md`.
+- Run `git pull --ff-only` before you start and before you push. Tell Sashank when you take over, so that only one of you
+  pushes at a time.
+- **Never use `.env` or the Neon database.** Tests use SQLite with the URL set in the command. Docker Compose uses its own
+  local PostgreSQL.
+- Never commit or share `deploy/compose.env`, kubeconfigs, node keys, join tokens, passwords or database files.
+- Label simulated results as simulated. Tick a task only when its real check has passed.
 
-Good work: G1, G2 and L6 are solid, and the real GTX 1650 runs are exactly what we needed.
+## 2. Get the branch and set up
 
-1. **Review fixes.** Your commit and the owner's fixes are now in `main` (with the owner's R5 work). Fast-forward
-   your branch to `main` before you continue (commands in the prompt). The fixes:
-   - L6 disputes: waiving one now refunds the researcher and reverses the payouts (before, it refunded nothing).
-     It is also kept apart from the "unverified time" dispute.
-   - The third-node tie-break: if the third node agrees with you, the dispute closes and the flag moves to the
-     re-run node. It also works now for jobs with no pool.
-   - A CRITICAL XID or ECC result from your agent now drains the GPU at once.
-   - `health.py` reformatted, and the agent README sections reorganised.
+You need Git, Python 3.12, Node 22 or newer, Microsoft Edge and, for Compose and Tasks 7 to 9, Docker Desktop. Clone to a
+short path outside OneDrive. In PowerShell:
 
-   - A flaky test of yours (`test_agent_sync_process_evidence_controls_interval_status`) now starts on a 10 s
-     boundary; it failed about 30 % of runs.
+```powershell
+git clone https://github.com/afkscoped/Pact-Compute.git C:\pf     # skip this if you already have a clone
+cd C:\pf
+git status                                                        # an existing clone: commit your own work first
+git fetch origin
+git switch sasha/batch-3-deploy-ui-sim
+git pull --ff-only
+cd pact-compute
+py -3.12 -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r requirements-win-py312.lock.txt
+cd frontend; npm.cmd ci; npm.cmd run build; cd ..
+```
 
-   Tests on `main`: 700 passed, 10 skipped, 0 failed (CI, Python 3.12; 701 / 9 with torch installed).
-2. **What is left for you, in order:**
-   1. Tailscale Serve and invites.
-   2. R1: embeddings or resnet50-train, plus the reclaim test.
-   3. R3: the two-GPU check with the owner's RTX 4050.
-   4. R2: measurements.
-   5. G1/G2/G3 manual checks.
-   6. Then ONE pull request into `main`.
-3. **Two things to look into:**
-   - gemm-burn measured about 0.3 TFLOPS when your passport said 1.55. Find out why before those numbers go in
-     the report.
-   - The ResNet run hit a non-finite loss. Fix it or explain it.
-4. **From the owner, privately (never in git or the group chat):** the email addresses for the Tailscale
-   invites. Please make the owner a second admin on the tailnet.
-5. **Two-GPU check:** the owner joins your shared server with the RTX 4050. Agree a time window. Send the owner
-   the server address, their account and their join token privately, and say when your PC and
-   `tailscale serve` will be on.
-6. **If the owner can't join before you finish**, open the PR anyway and say in it that the two-GPU check is
-   still open. Teammate B does it first in batch 3. Don't wait on it.
-7. **Rules:** work on your branch only, no pushes to `main`, and don't merge the PR yourself. The owner reviews
-   and merges it. Then send Teammate B the hand-over message (`HANDOFF_TEAMMATE_A.md` section 9).
+You do not need a `.env` file. For Docker Compose, create **your own** `deploy/compose.env` (do not ask for Sashank's).
+From the repository root:
 
-## 2. Files to read properly
+```powershell
+powershell -ExecutionPolicy Bypass -File deploy\new-compose-env.ps1
+docker compose up -d --build
+docker compose ps                       # wait until both services are healthy
+```
+
+The script generates the secrets and never overwrites an existing file. Keep a copy in your password manager: without it
+you cannot get back into the database in your Docker volumes. Full guide: [deploy/COMPOSE.md](deploy/COMPOSE.md).
+
+## 3. Run the tests
+
+From `pact-compute/`, in PowerShell. Create the folder `C:\Users\<you>\pact-test` first.
+
+```powershell
+# Docker Desktop puts kubectl on PATH. Without a cluster it hangs and 5 tests time out.
+# This removes it for this terminal only.
+$env:Path = ($env:Path -split ';' | Where-Object { $_ -notlike '*Docker\resources*' }) -join ';'
+Get-Command kubectl -ErrorAction SilentlyContinue        # must print nothing
+
+$env:PYTHONPATH='backend'; $env:PYTEST_DISABLE_PLUGIN_AUTOLOAD='1'
+$env:PACT_DATABASE_URL='sqlite:///C:/Users/<you>/pact-test/pact_test.db'
+.\.venv\Scripts\python.exe -m pytest -q --basetemp=C:/Users/<you>/pact-test/pt
+cd frontend; npm.cmd run build; npm.cmd test; cd ..
+.\.venv\Scripts\python.exe scripts\e2e.py                # browser tests, about 3 minutes, throwaway server
+```
+
+Last results on this branch (Sashank's PC, 16 December 2026, no NVIDIA GPU):
+
+| Suite | Result |
+|---|---|
+| Backend | 767 passed, 10 skipped, 0 failed |
+| Frontend | build clean, 65 passed |
+| Browser | 22 passed |
+
+A `PermissionError` printed after the pytest summary is harmless. With torch installed, one skipped test may run instead.
+If you see failures before you change anything, stop and tell Sashank.
+
+**NOT RUN: two browser tests that need a real NVIDIA GPU**, `exchange.spec.ts` and `workspace.spec.ts` in
+`pact-compute/frontend/e2e/`. Their sign-in steps were updated for the new console, but neither has passed on this branch.
+`scripts/e2e.py` leaves them out; `scripts/browser_validation.py` runs them. Read that script first:
+- it needs `.gpu-venv` and the MobileNet weights under `.local/validation/browser`;
+- it needs port 8766 free, which your shared server also uses;
+- it writes to `reports/final-validation/`, which holds old evidence. Do not commit changes there.
+
+## 4. What is done (batch 3)
+
+| Task | Result | Still open |
+|---|---|---|
+| 1. Setup and baseline | Done | |
+| 3. H3 Docker Compose | Done: API and PostgreSQL 16, backup and recovery tested | MinIO and the artifact-to-bucket check skipped: its official images are gone |
+| 4. H6 live monitoring | Done with **simulated** GPUs: Prometheus and Grafana | A real GPU on the dashboard |
+| 5. U4 cluster builder | Done on the dev cluster with **simulated** nodes (`#/control/builder`) | |
+| 6. U6 browser tests, accessibility, help | Done: 22 browser tests | The two GPU browser tests above |
+
+Evidence and design decisions: the 16 December lines in [HANDOFF.md](HANDOFF.md) section 6. Lines marked
+`DECISION (needs review)` still need a team review.
+
+## 5. What is left, in this order
+
+**First, your own tasks.** The steps are in section 11; the full specification is in [HANDOFF_TEAMMATE_A.md](HANDOFF_TEAMMATE_A.md).
+
+| Step | Work | Watch out for |
+|---|---|---|
+| 1 | Tailscale Serve and invites (§2.4) | Never use `tailscale funnel`. Send invites and tokens privately |
+| 2 | R1: embeddings or resnet50-train, and the reclaim test (§2.5) | An earlier ResNet run hit a non-finite loss |
+| 3 | R3: two-GPU check (§5.4). This is also Task 10 | Needs a second NVIDIA GPU online. If nobody is available, record it as blocked and go on |
+| 4 | R2: measurements (§6) | gemm-burn measured about 0.3 TFLOPS, the passport 1.55. Find out why before using the numbers |
+| 5 | G1, G2 and G3 manual checks (§3, §4, §7) | CUDA MPS works only on native Linux |
+
+**Then the rest of batch 3.** Instructions are in [HANDOFF_TEAMMATE_B.md](HANDOFF_TEAMMATE_B.md). None of these is started.
+
+| Task | Instructions | Known risks |
+|---|---|---|
+| 7. H7 Helm chart | §7 | Exactly one controller replica. Secrets only by reference. Test with a PostgreSQL in the cluster, never Neon |
+| 8. S1 trace replay into KWOK through KAI | §8 | Needs a lot of memory: start at 100 nodes, and record the limit if the PC struggles. Bugs 1, 2 and 3 below can distort the results |
+| 9. S2 twin against real KAI | §9 | Needs the S1 results. Same node sample, jobs and seed for both. All results are simulated |
+
+Tasks 7 to 9 use the dev cluster: `.\deploy\k8s\dev-cluster.ps1` from `pact-compute/`
+([guide](pact-compute/deploy/k8s/README.md)). The first start downloads about 1 GB. `-Delete` removes the cluster, and you
+would download it all again. Docker downloads sometimes stop with "EOF"; run the command again. The tests need `kubectl`
+off PATH, so use separate terminals for the cluster and the tests.
+
+**Blocked on Sashank's PC, because they need an NVIDIA GPU:**
+
+| Task | Instructions | Status |
+|---|---|---|
+| 2. Link Teammate B's GPU | `HANDOFF_TEAMMATE_B.md` §2.1 to 2.3 | Not done. Your GTX 1650 is already linked to a local server (R1, partly done) |
+| 10. Two-node L6 check | `HANDOFF_TEAMMATE_B.md` §2.4 | Not done. Same check as your R3; needs two NVIDIA GPUs on one server |
+
+## 6. Open bugs and decisions, most serious first
+
+1. **TEAM DECISION: jobs keep being charged after their Kubernetes cluster is recreated.** Seen live: the jobs stay
+   "running" in PACT with nothing on the cluster, and are charged until they finish. Jobs that had not started would wait until
+   someone cancels them. Options: requeue, stop and refund, or only alert. Until this is decided, do not recreate a
+   cluster while jobs are running.
+2. A job without a pool, in a project without a default pool, can be placed by the built-in scheduler on a GPU of a
+   Kubernetes pool, and KAI does not know about it. Found in the code, not reproduced.
+3. Draining or retiring a simulated node is not passed on to Kubernetes, so KAI can still place work there. Found in the
+   code, not reproduced.
+4. You cannot change your own password or turn on MFA in the console or the CLI. Only the API can:
+   `POST /api/v2/me/password`, `/me/mfa/begin` and `/me/mfa/confirm`. This affects your Tailscale step, which asks for MFA.
+5. A changed `PACT_SIGNING_SECRET` is ignored after the first start, so changing the variable does not rotate the secret.
+6. XID errors never reach the metrics, so that Grafana panel stays empty for real GPUs too (your agent area).
+7. After a job ends, the metrics and the fleet map keep its GPU's last busy values, so utilisation and power read too high.
+8. With `kubectl` on PATH and no cluster, `kubectl` hangs: `GET /api/v2/k8s/status` fails and 5 tests time out.
+9. Smaller: every GPU tile has the amber "degraded" border; Resume is shown for jobs that cannot be resumed; projects and
+   departments can only be created through the API; `tests/test_authorization_matrix.py` only works when it is the first
+   test file to import the app.
+
+Bugs 2 to 9 are reported, not fixed. Other decisions for the team: a replacement for MinIO, and when to open the pull request.
+
+## 7. First prompt for Claude Code
+
+Open Claude Code in the repository root and paste:
+
+```text
+I am Nithesh, Teammate A on PACT-Compute. Read TEAMMATE_A_FINISH.md completely, then CLAUDE.md. Sections 1 to 8 of
+TEAMMATE_A_FINISH.md override older instructions.
+Check my setup without changing any tracked file: the branch is sasha/batch-3-deploy-ui-sim, git status is clean and the
+branch is up to date with origin, and the tools in section 2 are installed. Run the tests as section 3 describes and
+compare the results with its table. Never read or use .env or the Neon database, and never print secrets.
+Then tell me what works, what is missing and what only I can do, and give me a plan for the first open step in section 5.
+Change nothing until I approve the plan. Do not push, merge or open a pull request unless I tell you to.
+```
+
+## 8. After each task
+
+Run all the tests in section 3; the passed counts must not go down. Update the task board (section 4) and the progress log
+(section 6) in `HANDOFF.md`, then commit.
+
+---
+
+## 9. Background: the owner's review of batch 2 (15 December 2026)
+
+The review fixes below are already in this branch.
+
+- L6 disputes: waiving one now refunds the researcher and reverses the payouts (before, it refunded nothing).
+  It is also kept apart from the "unverified time" dispute.
+- The third-node tie-break: if the third node agrees with you, the dispute closes and the flag moves to the
+  re-run node. It also works now for jobs with no pool.
+- A CRITICAL XID or ECC result from your agent now drains the GPU at once.
+- `health.py` reformatted, and the agent README sections reorganised.
+- A flaky test of yours (`test_agent_sync_process_evidence_controls_interval_status`) now starts on a 10 s
+  boundary; it failed about 30 % of runs.
+
+From the owner, privately (never in git or the group chat): the email addresses for the Tailscale invites. Make the owner a
+second admin on the tailnet. For the two-GPU check the owner joins your shared server with the RTX 4050: agree a time window,
+and send the server address, their account and their join token privately.
+
+## 10. Files to read for your own tasks
 
 Paths under `pact-compute/` unless they start at the repository root.
 
@@ -82,28 +221,11 @@ Paths under `pact-compute/` unless they start at the repository root.
 | G3: scheduled fraction job | `agent/gpu.py` (`fraction_capabilities`), `inventory.py` (`update_inventory`), `workloads/sdk.py` (`try_allocation`), `frontend/src/machines.tsx` |
 | Console wording | `frontend/src/platform.tsx` (Verification panel), `frontend/src/help/content.ts` |
 
-## 3. Prompt for your coding agent
+## 11. Your own tasks in detail
 
-Paste everything in the block below as the first message, from the repository root.
+Written so that you can also give a step to your coding agent ("my GPU" is yours). Section numbers here refer to
+`HANDOFF_TEAMMATE_A.md` unless another file is named.
 
-```text
-You are a senior engineer on PACT-Compute (FastAPI + SQLAlchemy/Alembic backend in pact-compute/backend/pact/, v2 GPU platform in pact-compute/backend/pact/platform/, React + TypeScript console in pact-compute/frontend/, pytest in pact-compute/tests/). I am Teammate A. My GPU: NVIDIA GTX 1650, 4 GB, driver 592.00, native Windows, PyTorch 2.11.0+cu128. Continue and FINISH my batch 2. Do not restart it.
-
-## Read first
-1. TEAMMATE_A_FINISH.md (this task) and HANDOFF_TEAMMATE_A.md: my full task spec. Follow its agreed designs and its section 8 checklist.
-2. CLAUDE.md: project rules.
-3. HANDOFF.md section 4 (rows R1-R3, G1-G3) and the newest lines of section 6 (progress log), including the owner's 2026-12-15 review entry.
-4. reports/batch-2/PROGRESS.md and TASK_MATRIX.md: where I stopped.
-Then tell me in a few lines what is done, what is left, and the order you will do it in. Continue without waiting.
-
-## Git: get the owner's review fixes first
-My work (commit de2202e on origin/TEAMMATE-A) is now in origin/main together with the owner's review fixes and R5.
-  git fetch origin
-  git switch TEAMMATE-A        (or my local batch-2 branch that tracks it)
-  git merge --ff-only origin/main
-Then run the baseline. Expected: about 700 passed, 10 skipped, 0 failed (701 / 9 if torch is installed). Frontend: build clean, 57 tests pass. Write my exact numbers down.
-
-## What is left (in this order)
 1. TS: the team tailnet and the interim shared server (HANDOFF_TEAMMATE_A.md section 2.4).
    - Finish turning on Tailscale Serve (HTTPS certificates and MagicDNS in the admin console).
    - Publish the shared API (loopback port 8766, separate state dir, PACT_URL = the https://<my-pc>.<tailnet>.ts.net address, PACT_SECURE_COOKIE=1) with `tailscale serve --bg 8766`.
@@ -125,18 +247,9 @@ Then run the baseline. Expected: about 700 passed, 10 skipped, 0 failed (701 / 9
    - G1: run a second GPU program during a gemm-burn job and check the process check shows "shared".
    - G2: record the PCIe width under load.
    - G3: one fraction-0.5 job placed through the scheduler: it stays within its memory share, and the Machines page shows "Fractions: memory-limit + time-slicing". MPS is native Linux only; say so.
-6. Finish: the HANDOFF_TEAMMATE_A.md section 8 checklist, then push my branch and open ONE pull request into main titled "Batch 2: real GPUs, G1-G3, R2, R3 (L6 re-execution)". It must include:
-   - what each task does;
-   - test counts before and after;
-   - a table of real-GPU results;
-   - what is NOT done and why (e.g. the two-GPU check if the owner could not join);
-   - exact steps for the owner to reproduce.
-   Then give me the hand-over message for Teammate B (HANDOFF_TEAMMATE_A.md section 9).
 
-## Hard rules
-- Git: only my batch-2 branch. Never push to main, never force-push or rewrite history, no `git reset --hard` or `git clean`. Small commits with clear messages. Push only when I say so.
-- Secrets: never print, log, commit or paste values from .env, *.db, .local/, ~/.pact-agent* (node keys), join tokens, passwords, tailnet names of other people or email addresses. Use placeholders in docs.
-- Database: tests always on SQLite with the URL set in the command ($env:PACT_DATABASE_URL='sqlite:///C:/Users/<me>/pact_test.db', $env:PYTEST_DISABLE_PLUGIN_AUTOLOAD='1', --basetemp=<writable dir>). Never touch the Neon database.
+**Rules for these steps**
+
 - Tailscale: never run `tailscale funnel`. The server listens on 127.0.0.1 only and is published inside the tailnet with `tailscale serve`.
 - Real GPU: when a step needs my GPU, give me the exact commands, wait for my output, and use only what I report. Never present simulated or guessed numbers as measured. Simulated stays labelled simulated.
 - Windows: edit files with your edit tools or Python, never PowerShell Get-Content/Set-Content (they corrupt UTF-8).
@@ -148,4 +261,3 @@ Then run the baseline. Expected: about 700 passed, 10 skipped, 0 failed (701 / 9
   - Log each judgement call as "DECISION (needs review):" with the alternative and why.
   - Then commit.
 - If blocked by something only a person can do (the owner joining, Serve activation, a design choice), stop and tell me exactly what is needed. Never work around it with fake data.
-```
