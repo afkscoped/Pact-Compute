@@ -111,7 +111,7 @@ Evidence and design decisions: the 16 December lines in [HANDOFF.md](HANDOFF.md)
 | Task | Instructions | Known risks |
 |---|---|---|
 | 7. H7 Helm chart | §7 | Exactly one controller replica. Secrets only by reference. Test with a PostgreSQL in the cluster, never Neon |
-| 8. S1 trace replay into KWOK through KAI | §8 | Needs a lot of memory: start at 100 nodes, and record the limit if the PC struggles. Bugs 1, 2 and 3 below can distort the results |
+| 8. S1 trace replay into KWOK through KAI (**done 17 Dec 2026**, `reports/s1/README.md`) | §8 | Needs a lot of memory: start at 100 nodes, and record the limit if the PC struggles. Bugs 1, 2 and 3 below can distort the results |
 | 9. S2 twin against real KAI | §9 | Needs the S1 results. Same node sample, jobs and seed for both. All results are simulated |
 
 Tasks 7 to 9 use the dev cluster: `.\deploy\k8s\dev-cluster.ps1` from `pact-compute/`
@@ -133,9 +133,9 @@ off PATH, so use separate terminals for the cluster and the tests.
    someone cancels them. Options: requeue, stop and refund, or only alert. Until this is decided, do not recreate a
    cluster while jobs are running.
 2. A job without a pool, in a project without a default pool, can be placed by the built-in scheduler on a GPU of a
-   Kubernetes pool, and KAI does not know about it. Found in the code, not reproduced.
+   Kubernetes pool, and KAI does not know about it. **Fixed 16 Dec 2026** (`sasha/batch-3-round-2`).
 3. Draining or retiring a simulated node is not passed on to Kubernetes, so KAI can still place work there. Found in the
-   code, not reproduced.
+   code, not reproduced. **Fixed 16 Dec 2026** (`sasha/batch-3-round-2`).
 4. You cannot change your own password or turn on MFA in the console or the CLI. Only the API can:
    `POST /api/v2/me/password`, `/me/mfa/begin` and `/me/mfa/confirm`. This affects your Tailscale step, which asks for MFA.
 5. A changed `PACT_SIGNING_SECRET` is ignored after the first start, so changing the variable does not rotate the secret.
