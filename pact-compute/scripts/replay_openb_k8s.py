@@ -80,15 +80,24 @@ def make_plan(nodes_wanted, hours, seed, load, projects, speed):
 
 def read_pods(lines):
     """Pods from the watch log: when each was created, got a node, and disappeared (this computer's clock)."""
-    pods = {}
+    pods, clock = {}, 0.0
     for line in lines:
         at, _, rest = line.rstrip('\n').partition('\t')
         row = dict(zip(WATCH, rest.split('|')))
         if len(row) != len(WATCH):
             continue  # the last line of a crashed run may be cut short
-        p = pods.setdefault(row['uid'], {'workload': row['workload'], 'seen': float(at), 'placed': None, 'gone': None, 'node': None, 'group': None, 'failed': False})
+        if not row['uid']:
+            continue  # a list of pods instead of one pod
+        if row['type'] == 'DELETED' and float(at) < clock - 1:
+            # Runs made before the fix of after_reconnect: not a deletion, but a pod that was not seen yet after the
+            # watch was opened again (these lines carry that earlier moment). `analyse` decides from what followed.
+            pods[row['uid']]['unsure'] = float(at)
+            continue
+        clock = float(at)
+        p = pods.setdefault(row['uid'], {'workload': row['workload'], 'seen': float(at), 'placed': None, 'gone': None, 'node': None, 'group': None, 'failed': False, 'unsure': None})
         if row['node'] and p['placed'] is None:
             p['placed'], p['node'] = float(at), row['node']
+        p['unsure'] = None  # the cluster has said something about it again
         p['group'] = row['group'] or p['group']
         p['failed'] |= row['phase'] == 'Failed'
         if row['type'] == 'DELETED' and p['gone'] is None:
@@ -97,13 +106,13 @@ def read_pods(lines):
 
 
 def eviction_reasons(lines):
-    """KAI's own words, from its Evict events. Kubernetes drops and combines events when there are many, so these are
-    lower bounds that show the mix of reasons, not a second count of the evictions."""
+    """KAI's own words, from its Evict events. Kubernetes drops and combines events when there are many, so these show
+    the mix of reasons and are not a second count of the evictions."""
     out = Counter()
     for line in lines:
         count, _, message = line.partition('|')
         kind = ('bin packing (consolidation)' if 'consolidation' in message else 'higher priority work of the same project' if 'higher priority' in message
-                else 'quota reclaimed for another project' if 'reclaim' in message.lower() else 'other')
+                else 'GPU taken back for another project\'s share' if 'preempted by workload' in message else 'other')
         out[kind] += int(count or 1)
     return dict(out.most_common())
 
@@ -131,6 +140,12 @@ def analyse(plan, submitted, pods, final, t0, t_end, step=60.0):
     by_job = {}
     for p in pods.values():
         by_job.setdefault(p['workload'], []).append(p)
+    for job in plan['jobs']:  # pods without news since the watch was opened again: gone only if the job ended or got a new pod
+        mine = by_job.get(submitted.get(job['name'], {}).get('id'), [])
+        ended = (final.get(submitted.get(job['name'], {}).get('id')) or {}).get('finished_at')
+        for p in mine:
+            if p['unsure'] and ((ended and ended <= t_end) or sum(1 for q in mine if q['gone'] is None) > job['count']):
+                p['gone'] = p['unsure']
     rows, outcome, use = [], Counter(), [0.0] * cfg['projects']
     intervals, first_waits, spans, delays = [], {}, [], {'submit': [], 'pact': [], 'kai': [], 'overrun': []}
     evictions, leftover, leftover_jobs = 0, 0.0, 0
@@ -360,9 +375,18 @@ class Api:
         self.log.close()
 
 
+def after_reconnect(alive, listed):
+    """The lines to write when the watch was opened again: pods that vanished meanwhile, then the ones that exist."""
+    now = {row.split('|')[0]: row for row in listed}
+    lines = [f'DELETED|{row}' for uid, row in alive.items() if uid not in now] + [f'ADDED|{row}' for row in now.values()]
+    alive.clear()
+    alive.update(now)
+    return lines
+
+
 class Watch(threading.Thread):
     """Writes every change of the replay's pods to pods.tsv. The server ends a watch after 30 to 60 minutes; it is then
-    opened again, and pods that vanished in between are closed at that moment."""
+    opened again, and the pods are listed once, because kubectl sends existing pods as lists that the format cannot read."""
 
     def __init__(self, path):
         super().__init__(daemon=True)
@@ -371,23 +395,24 @@ class Watch(threading.Thread):
     def run(self):
         with open(self.path, 'a', encoding='utf-8', buffering=1) as out:
             while not self.stopping:
-                before, opened, checked = dict(self.alive), time.time(), False
                 self.process = subprocess.Popen(['kubectl', '--kubeconfig', str(KUBECONFIG), '--context', CONTEXT, 'get', 'pods', '-A', '-l', 'pact.io/workload',
                                                  '--watch', '--output-watch-events', '-o', f'jsonpath={WATCH_PATH}'], stdout=subprocess.PIPE, text=True)
-                for line in self.process.stdout:
+                if self.restarts:
+                    path = WATCH_PATH.removeprefix('{.type}{"|"}').replace('.object.', '.')
+                    rows = kubectl('get', 'pods', '-A', '-l', 'pact.io/workload', '-o', 'jsonpath={range .items[*]}' + path + '{end}').splitlines()
                     now = time.time()
-                    if before and not checked and now - opened > 5:
-                        checked = True
-                        for lost in before.values():
-                            out.write(f'{opened:.3f}\tDELETED|{lost}\n')
-                    kind, _, rest = line.rstrip('\n').partition('|')
+                    out.writelines(f'{now:.3f}\t{line}\n' for line in after_reconnect(self.alive, rows))
+                for line in self.process.stdout:
+                    line = line.rstrip('\n')
+                    kind, _, rest = line.partition('|')
                     uid = rest.split('|')[0]
-                    before.pop(uid, None)
+                    if not uid:
+                        continue
                     if kind == 'DELETED':
                         self.alive.pop(uid, None)
                     else:
                         self.alive[uid] = rest
-                    out.write(f'{now:.3f}\t{line.rstrip(chr(10))}\n')
+                    out.write(f'{time.time():.3f}\t{line}\n')
                 if not self.stopping:
                     self.restarts += 1
                     time.sleep(0.5)

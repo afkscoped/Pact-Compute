@@ -196,7 +196,7 @@
  "eviction_reasons_logged_by_kai": {
   "bin packing (consolidation)": 518,
   "higher priority work of the same project": 63,
-  "other": 3
+  "GPU taken back for another project's share": 3
  },
  "nodes": [
   {"id": "s1-replay-openb-node-0975", "gpu": "v100-32", "gpus": 8, "source_model": "G2"},
