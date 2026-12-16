@@ -25,7 +25,8 @@ PowerShell; the `docker` commands are the same on Linux and macOS.
 3. Check `http://127.0.0.1:8765/api/health`: `"status": "ok"`, `"database": "postgresql"`, `"migrations": "current"`.
 
 4. Open `http://127.0.0.1:8765`, choose the workspace **Operations and research**, and sign in as `admin` with the
-   `PACT_ADMIN_PASSWORD` from `deploy/compose.env`. Then change the password and turn on MFA.
+   `PACT_ADMIN_PASSWORD` from `deploy/compose.env`. The console has no page for
+   changing your own password or turning on MFA yet; the API does (`POST /api/v2/me/password`, `/api/v2/me/mfa/begin`).
 
 | If you see | Do this |
 |---|---|
@@ -67,8 +68,8 @@ The services restart by themselves with Docker unless you stopped them.
 
 **First-start values.** `POSTGRES_USER`, `POSTGRES_PASSWORD`, `PACT_ADMIN_PASSWORD`, `PACT_SIGNING_SECRET` and
 `PACT_RUNNER_TOKEN` are read when the volumes are empty and then kept in them. Editing them later has no effect, and
-changing the database password in `compose.env` alone stops the API from connecting. Change the admin password in the
-console. Deleting `compose.env` while keeping the volumes locks the API out of its database, so keep the copy.
+changing the database password in `compose.env` alone stops the API from connecting. Change the admin password
+through the API (`POST /api/v2/me/password`). Deleting `compose.env` while keeping the volumes locks the API out of its database, so keep the copy.
 
 ## Security
 

@@ -169,6 +169,8 @@ $env:PYTEST_DISABLE_PLUGIN_AUTOLOAD='1'; $env:PACT_DATABASE_URL='sqlite:///C:/Us
 .\.venv\Scripts\python.exe -m pytest -q          # expect about 596 passed, 9-10 skipped (some skips depend on the machine)
 cd frontend; npm.cmd test; cd ..                  # expect 41 passed
 ```
+* Browser tests (about 3 minutes, installed Microsoft Edge, nothing to set up): `.\.venv\Scripts\python.exe scripts\e2e.py` from `pact-compute/` after `npm run build`. It starts a throwaway server on 127.0.0.1 with its own SQLite database, ignores `.env` and every `PACT_*` variable, and deletes its folder afterwards. Extra arguments go to Playwright, for example `accessibility.spec.ts`. `exchange.spec.ts` and `workspace.spec.ts` (Playwright project `gpu`) need a real NVIDIA GPU runner: `scripts/browser_validation.py`.
+* Run the backend suite without Docker's `kubectl` on PATH, or without a cluster configured it can time out.
 * If pytest cannot write to `%TEMP%`, add `--basetemp=C:/Users/<you>/pt`.
 * A `PermissionError` printed *after* the summary is Windows temp-file cleanup and is harmless.
 
@@ -340,10 +342,10 @@ Legend:
 - [ ] **U5 (P2, T)** *My machines*.
   - [x] Connect-a-GPU flow with a copyable agent command and a live "waiting for your machine" status. (12 Dec 2026, `sasha/batch-1`, inside the existing *Enroll a real GPU* panel)
   - [ ] Per-GPU live cards, earnings, reputation, downtime.
-- [ ] **U6 (P2, T)** Tests and help.
-  - [ ] One Playwright flow per role.
-  - [ ] Axe accessibility checks.
-  - [ ] Rewrite `help/content.ts` per workspace.
+- [x] **U6 (P2, T)** Tests and help. (16 Dec 2026, `sasha/batch-3-deploy-ui-sim`)
+  - [x] One Playwright flow per role (`frontend/e2e/platform-roles.spec.ts`; how to run: section 3.2).
+  - [x] Axe accessibility checks (`frontend/e2e/accessibility.spec.ts`).
+  - [x] Rewrite `help/content.ts` per workspace.
 
 #### S: Simulation at scale (plan phase F)
 - [ ] **S1 (P2, T)** Replay the openb trace in real time into the KWOK cluster with 100–500 fake nodes, through KAI.
@@ -382,6 +384,10 @@ Legend:
 * `/api/v2/stream` limits each person to 3 open streams **per API process**; with several API replicas the limit is per replica.
 
 ### 6. Progress log
+- 2026-12-16 (Teammate B, branch `sasha/batch-3-deploy-ui-sim`): U6 done. `scripts/e2e.py` runs 22 browser tests on a throwaway server: journeys for administrator, operator, researcher, GPU owner and auditor with what the server must refuse, role guides against the real screens, and axe. Two full runs on new databases: 22 passed each; journeys also pass twice on one database. Axe (WCAG 2.2 A and AA): 23 screens and steps, dark and light, 78 scans, no violation of any level; no sideways scrolling at 320 px. Fixed on the way: pale blue text in the light theme, unreadable labels on fleet tiles and timeline bars, small job links, tables only a mouse could scroll, cards wider than a small phone, and the phone menu losing keyboard focus. Backend 755 -> 767 passed, 10 skipped; frontend 64 -> 65.
+- 2026-12-16 (same), old browser specs: `roles.spec.ts` and `session.spec.ts` updated to the new console (sign-in heading, home pages, account menu; the what-if test now registers the runner inventory it needs instead of relying on a GPU machine). No test was removed and no assertion weakened. **NOT RUN: `exchange.spec.ts` and `workspace.spec.ts`**, which need a real NVIDIA GPU; their sign-in steps are updated and `workspace.spec.ts` was checked up to the point where it waits for the GPU. `frontend/rc-e2e/` (release-candidate suite) was not touched and still expects the old console.
+- 2026-12-16 (same): auditors can sign in to the console (the form's workspace list left them out), and are read-only: membership in a project, even as lead, no longer lets them submit, cancel or resume jobs, request GPUs or change members. `GET /metrics` with the monitoring token still works.
+- FOUND, not fixed (outside U6): (1) **the console and the CLI have no way to change your own password or turn on MFA**; only the API does (`POST /api/v2/me/password`, `/me/mfa/begin`, `/me/mfa/confirm`), although section 3c of `TEAM_HANDOFF.md` expects everybody to do it; (2) every GPU tile in the Control room has the amber "degraded" border, because the page expects health `healthy` and the server says `ok`; (3) the Resume button appears for failed and cancelled jobs, but the server only resumes suspended ones; (4) projects and departments can only be created through the API; (5) `tests/test_authorization_matrix.py` only works when it is the first test file to import the app.
 - 2026-12-16 (Teammate B, branch `sasha/batch-3-deploy-ui-sim`): U4 done: page `frontend/src/builder.tsx` + `builder-plan.ts`, route `POST /api/v2/cluster/build` (`platform/builder.py`), help text, tests (`tests/test_platform_builder.py`, `frontend/test/builder-plan.test.ts`). All changes are saved together or not at all; the preview is rolled back; Apply checks everything again and is refused if nodes, GPUs, quotas or Kubernetes settings changed since. Operators cannot change quotas or the Kubernetes switch (403 from the server). Verified in Edge on the dev cluster (k3s v1.35.11, KAI v0.19.2): built pool `shared-a100` (8 simulated A100, fractions, quota 4) by keyboard only; `kubectl` and `pact k8s` show the node and queues; two 0.5-GPU jobs ran on one GPU. No serious or critical axe findings on any step in both themes; no sideways scrolling at 360 px. Backend 713 -> 755 passed, 10 skipped; frontend 57 -> 64.
 - 2026-12-16 (same): fixed the Kubernetes sync. A simulated node was marked synced before `kubectl apply`, so a failed apply was never retried and a recreated cluster stayed empty. The controller now compares with the cluster itself (details: `deploy/k8s/README.md`). Live: after stopping the cluster, the node appeared 14 s after it started again; after recreating it (new cluster id), nodes and queues came back by themselves. The check takes about 0.2 s per cycle, outside the write lock; with the cluster stopped there were 37 cycles in 75 s (normal is one per 2 s), one log line, no audit entries. Timeouts of `kubectl` no longer abort the whole cycle.
 - **TEAM DECISION NEEDED:** jobs on a recreated cluster are not requeued (decided for now: it would change scheduling and charging). Seen live: such jobs stay "running" in PACT with nothing on the cluster and **keep being charged** until they finish; a job that had not started would wait until someone cancels it. Options: requeue them, stop and refund them, or only alert.
