@@ -332,12 +332,17 @@ class Api:
             time.sleep(1)
         raise RuntimeError(f'The API did not start; see {folder / "server.log"}')
 
+    refused = 0  # reads answered with a server error: a long controller cycle holds the database for more than 15 s
+
     def call(self, method, path, **kw):
         import httpx
-        for left in range(4, -1, -1):
+        for left in range(9, -1, -1):
             try:
                 r = self.client.request(method, path, **kw)
-                break
+                if r.status_code < 500 or method != 'GET' or not left:
+                    break
+                self.refused += 1
+                time.sleep(1)
             except httpx.TransportError:
                 if method != 'GET' or not left or self.process.poll() is not None:  # only reading is safe to repeat
                     raise
@@ -523,7 +528,7 @@ def run(a):
     plan['run']['stop_reason'] = reason
     if 't0' in plan['run']:
         plan['run']['t_end'] = min(plan['run']['t_end'], time.time())
-        plan['run']['problems'] = problems
+        plan['run'].update(problems=problems, reads_refused_by_a_busy_server=api.refused)
         try:
             sender.join(30)
             final = {}

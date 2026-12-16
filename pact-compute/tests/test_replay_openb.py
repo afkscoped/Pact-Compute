@@ -191,3 +191,23 @@ def test_the_report_is_made_from_the_result_files(tiny, tmp_path):
     assert text.startswith('# Mine\n') and text.endswith('kept\n') and 'old' not in text and 'C:/me' not in text
     assert '| GPU allocation | 70.9 % | 70.9 % |' in text and 'real KAI scheduler' in text and 'scaling trend' in text
     assert 'SIMULATED nodes' in (out / '1n.svg').read_text(encoding='utf-8')
+
+
+def test_a_busy_server_does_not_end_the_run(monkeypatch):
+    # Found in the first 100-node run: one cycle held the database for over 15 s, and a status read was answered with 500.
+    class Answer:
+        headers, text = {'content-type': 'application/json'}, 'busy'
+
+        def __init__(self, status_code):
+            self.status_code = status_code
+
+        def json(self):
+            return {'ok': True}
+    monkeypatch.setattr(replay.time, 'sleep', lambda _s: None)
+    api = replay.Api.__new__(replay.Api)
+    answers = [Answer(500), Answer(500), Answer(200)]
+    api.client = type('Client', (), {'request': lambda self, *a, **k: answers.pop(0)})()
+    assert api.call('GET', '/controller/status') == {'ok': True} and api.refused == 2
+    answers[:] = [Answer(500), Answer(200)]
+    with pytest.raises(RuntimeError, match='500'):  # a write is never repeated blindly
+        api.call('POST', '/departments')
