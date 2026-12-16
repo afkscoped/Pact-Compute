@@ -36,6 +36,7 @@ export const WORKSPACES: WorkspaceDef[] = [
       { path: '/control', title: 'Control room', icon: 'gauge', group: 'Operate' },
       { path: '/control/timeline', title: 'Allocation timeline', icon: 'timeline', group: 'Operate' },
       { path: '/platform/fleet', title: 'GPU fleet', icon: 'server', group: 'Operate' },
+      { path: '/control/builder', title: 'Cluster builder', icon: 'network', group: 'Operate', roles: ['admin', 'operator'] },
       { path: '/platform/workloads', title: 'Workloads', icon: 'boxes', group: 'Operate' },
       { path: '/platform/health', title: 'Alerts and health', icon: 'heart', group: 'Operate' },
       { path: '/incidents', title: 'Incidents', icon: 'lifebuoy', group: 'Operate', roles: ['admin', 'operator'] },
