@@ -305,9 +305,11 @@ def test_errors_leave_out_kubectls_debug_lines(monkeypatch):
 
 def test_inventory_recognises_its_own_objects(monkeypatch):
     kube = Kubectl(binary='kubectl')
-    monkeypatch.setattr(kube, 'run', lambda *a, **k: 'Namespace\tkube-system\t\tk3s\nNode\tdgx-a\ttwin\tpact-platform kwok\nNode\treal\t\tk3s\n')
+    monkeypatch.setattr(kube, 'run', lambda *a, **k: 'Namespace\tkube-system\t\tk3s\t\nNode\tdgx-a\ttwin\tpact-platform kwok\t\n'
+                                                   'Node\tdgx-b\ttwin\tpact-platform\ttrue\nNode\treal\t\tk3s\t\n')
     seen = kube.inventory()
-    assert seen['Node', 'dgx-a'] == (True, 'twin') and seen['Node', 'real'] == (False, None)
+    assert seen['Node', 'dgx-a'] == (True, 'twin', False) and seen['Node', 'real'] == (False, None, False)
+    assert seen['Node', 'dgx-b'] == (True, 'twin', True)  # cordoned
 
 
 def test_an_unreachable_cluster_does_not_stop_other_pools_or_flood_anything(world, monkeypatch, caplog):
@@ -445,3 +447,54 @@ def test_a_job_left_behind_in_a_pool_moved_to_kubernetes_says_so(world):
         assert (w.status, w.backend) == ('pending', 'embedded')
         assert w.pending_reason['code'] == 'POOL_MOVED_TO_KUBERNETES' and 'submit it again' in w.pending_reason['message']
         db.rollback()
+
+
+def test_draining_and_retiring_a_node_cordons_it_on_the_cluster(world):
+    # Without this KAI goes on placing work on a node that PACT is taking out of service.
+    kube, name, pool = FakeKube(), f'{world["node"]}dr', world['pool']
+
+    def node():
+        return next((o for o in kube.objects if o['kind'] == 'Node' and o['metadata']['name'] == name), None)
+
+    def move(target):
+        with session(write=True) as db:
+            inventory.transition(db, world['admin'], name, target)
+        with session(write=True) as db:
+            sent = backend.reconcile(db, ORG, kube=kube)['nodes']
+            assert backend.reconcile(db, ORG, kube=kube)['nodes'] == 0  # told once, not every cycle
+            return sent, node()['spec']['unschedulable']
+    with session(write=True) as db:
+        inventory.create_simulated_node(db, world['admin'], name, pool, 'h100-sxm', count=1)
+        backend.reconcile(db, ORG, kube=kube)
+        assert node()['spec']['unschedulable'] is False
+    assert move('draining') == (1, True)
+    assert move('ready') == (1, False)
+    assert move('draining') == (1, True)
+    assert move('maintenance') == (0, True)
+    assert move('ready') == (1, False)
+    assert move('maintenance') == (1, True)
+    assert move('retired') == (0, True)  # stays on the cluster, blocked: PACT has no permission to delete nodes
+    kube.objects = [o for o in kube.objects if o['kind'] != 'Node']
+    with session(write=True) as db:
+        backend.reconcile(db, ORG, kube=kube)
+        assert node() is None  # a retired node is not created again
+
+
+def test_a_failed_cordon_is_tried_again(world):
+    class Flaky(FakeKube):
+        broken = False
+
+        def apply(self, docs):
+            if self.broken and any(d['kind'] == 'Node' for d in docs):
+                raise KubeError('connection refused')
+            return super().apply(docs)
+    kube, name, t0 = Flaky(), f'{world["node"]}fc', time.time()
+    with session(write=True) as db:
+        inventory.create_simulated_node(db, world['admin'], name, world['pool'], 'h100-sxm', count=1)
+        backend.reconcile(db, ORG, now=t0, kube=kube)
+        inventory.transition(db, world['admin'], name, 'draining')
+        kube.broken = True
+        assert 'error' in backend.reconcile(db, ORG, now=t0 + 2, kube=kube)
+        kube.broken = False
+        backend.reconcile(db, ORG, now=t0 + 120, kube=kube)
+    assert next(o for o in kube.objects if o['metadata']['name'] == name)['spec']['unschedulable'] is True

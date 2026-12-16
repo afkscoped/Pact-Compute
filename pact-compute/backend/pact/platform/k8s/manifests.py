@@ -161,7 +161,8 @@ def kwok_node(node, gpus):
                                     'node-role.kubernetes.io/agent': '', 'run.ai/simulated-gpu-node-pool': shape_pool(gpus), f'{LABEL}/pool': node.pool,
                                     'nvidia.com/gpu.product': product_label(spec), 'nvidia.com/gpu.count': str(count),
                                     'nvidia.com/gpu.memory': str(int(spec.get('vram_gb', 0) * 1024))}},
-            'spec': {'taints': [{'key': 'kwok.x-k8s.io/node', 'value': 'fake', 'effect': 'NoSchedule'}]},
+            'spec': {'unschedulable': node.lifecycle != 'ready',  # draining, maintenance, retired: no new pods
+                     'taints': [{'key': 'kwok.x-k8s.io/node', 'value': 'fake', 'effect': 'NoSchedule'}]},
             'status': {'allocatable': {'cpu': str(node.cpu_cores or 32), 'memory': f'{int(node.ram_gb or 256)}Gi', 'pods': '110'},
                        'capacity': {'cpu': str(node.cpu_cores or 32), 'memory': f'{int(node.ram_gb or 256)}Gi', 'pods': '110'},
                        'nodeInfo': {'kubeletVersion': 'fake', 'operatingSystem': 'linux', 'architecture': 'amd64'}}}

@@ -9,7 +9,8 @@ cluster that the platform did not create are never changed.
 Each controller cycle (`reconcile`):
   1. syncs Namespaces, NetworkPolicies, ResourceQuotas and the KAI Queue tree (department -> project / grant queues)
      whenever a queue changed (synced_at is cleared on every quota change) or one is missing on the cluster;
-  2. syncs KWOK nodes for simulated platform nodes in Kubernetes pools that the cluster does not have (or has in another pool);
+  2. syncs KWOK nodes for simulated platform nodes in Kubernetes pools that the cluster does not have (or has in another pool),
+     and cordons the ones that are not ready (draining, maintenance, retired);
   3. submits pending Kubernetes workloads as Jobs (gangs via kai.scheduler/batch-min-member), one per attempt (fence);
   4. reads pods back: Pending with KAI's reason becomes the workload's pending reason, Running gives placement and
      start time (metering starts), Succeeded/Failed finish the workload; a pod evicted by KAI reclaim is recreated by
@@ -96,7 +97,8 @@ def _split(docs, objects):
 def _applied(objects, docs):
     for d in docs:
         if d['kind'] in ('Node', 'Namespace', 'PriorityClass', 'Queue'):
-            objects[d['kind'], d['metadata']['name']] = Seen(True, d['metadata'].get('labels', {}).get('pact.io/pool'))
+            objects[d['kind'], d['metadata']['name']] = Seen(True, d['metadata'].get('labels', {}).get('pact.io/pool'),
+                                                              d.get('spec', {}).get('unschedulable', False))
 
 
 def kubernetes_pool(db, org_id, pool):
@@ -156,7 +158,7 @@ def sync_view(db, org_id):
     nodes = db.scalars(select(Node).where(Node.org_id == org_id, Node.kind == 'simulated', Node.pool.in_(cfg.get('kubernetes_pools') or []),
                                           Node.lifecycle != 'retired'))
     queues = db.scalars(select(Queue).where(Queue.org_id == org_id, Queue.kind != 'grant'))
-    return {'nodes': {n.id: state('Node', n.id, lambda seen, n=n: seen.pool == n.pool) for n in nodes},
+    return {'nodes': {n.id: state('Node', n.id, lambda seen, n=n: seen.pool == n.pool and seen.cordoned == (n.lifecycle != 'ready')) for n in nodes},
             'queues': {q.name: state('Queue', q.name, lambda seen, q=q: q.synced_at is not None) for q in queues}}
 
 
@@ -190,7 +192,8 @@ def sync_queues(db, org_id, kube, prefix, objects):
 
 
 def sync_simulated_nodes(db, org_id, kube, objects):
-    """Create the KWOK nodes the cluster lacks and correct the pool label of nodes that moved. Compares with the cluster
+    """Create the KWOK nodes the cluster lacks, correct the pool label of nodes that moved, and cordon nodes that are not
+    ready (draining, maintenance, retired). A retired node stays on the cluster, cordoned. Compares with the cluster
     itself, so a failed apply or a recreated cluster is repaired on the next cycle. Returns like `_split`."""
     cfg = settings.get(db, org_id, 'cluster')
     pools = set(cfg.get('kubernetes_pools') or [])
@@ -198,8 +201,8 @@ def sync_simulated_nodes(db, org_id, kube, objects):
     for node in db.scalars(select(Node).where(Node.org_id == org_id, Node.kind == 'simulated')):
         seen = objects.get(('Node', node.id))
         wanted = node.pool in pools and node.lifecycle != 'retired'
-        moved = seen and seen.pool != node.pool and (seen.ours or wanted)
-        if moved or (wanted and not seen):
+        changed = seen and (seen.pool != node.pool or seen.cordoned != (node.lifecycle != 'ready')) and (seen.ours or wanted)
+        if changed or (wanted and not seen):
             gpus = list(db.scalars(select(Gpu).where(Gpu.node_id == node.id).order_by(Gpu.index)))
             docs.append(manifests.kwok_node(node, gpus))
     docs, conflicts = _split(docs, objects)
