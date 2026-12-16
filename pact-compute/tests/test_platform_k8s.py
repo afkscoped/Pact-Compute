@@ -409,3 +409,39 @@ def test_jobs_are_not_requeued_after_a_cluster_is_recreated(world):
         w = db.get(Workload, wid)
         assert (w.status, w.fence) == ('admitted', fence) and not names(second, 'Job')
         allocation.cancel(db, world['user'], wid)
+
+
+def test_a_job_without_a_pool_never_gets_a_kubernetes_gpu(world):
+    # Such a job is scheduled by the platform itself, so KAI would not know that the GPU is taken.
+    with session(write=True) as db:
+        for wid in [w.id for w in db.scalars(select(Workload).where(Workload.status.notin_(allocation.FINAL)))]:
+            db.get(Workload, wid).status = 'cancelled'
+        db.flush()
+        w = allocation.submit(db, world['user'], world['project'], 'gemm-burn', max_seconds=600)
+        assert (w.backend, w.spec['pool']) == ('embedded', None)
+        pools = sorted(set(db.scalars(select(Node.pool).where(Node.org_id == ORG))))  # other tests' nodes too
+        settings.put(db, world['admin'], 'cluster', {'kubernetes_pools': pools})
+        quote = allocation.estimate(db, world['user'], world['project'], 'gemm-burn')
+        assert quote['outlook'] == 'no_capacity' and 'Choose a pool' in quote['message'] and world['pool'] in quote['message']
+        allocation.tick(db, ORG, time.time())
+        assert (w.status, w.placement) == ('pending', [])
+        assert w.pending_reason['code'] == 'POOL_REQUIRED' and 'Choose a pool' in w.pending_reason['message']
+        assert world['pool'] in w.pending_reason['pools']
+        # With a GPU the platform schedules itself, the same job starts there.
+        own = world['pool'] + 'own'
+        inventory.create_simulated_node(db, world['admin'], f'{world["node"]}own', own, 'h100-sxm', count=1)
+        allocation.tick(db, ORG, time.time())
+        assert w.status == 'admitted' and {p['node_id'] for p in w.placement} == {f'{world["node"]}own'}
+        db.rollback()
+
+
+def test_a_job_left_behind_in_a_pool_moved_to_kubernetes_says_so(world):
+    with session(write=True) as db:
+        pool = world['pool'] + 'late'
+        inventory.create_simulated_node(db, world['admin'], f'{world["node"]}late', pool, 'h100-sxm', count=1)
+        w = allocation.submit(db, world['user'], world['project'], 'gemm-burn', pool=pool, max_seconds=600)
+        settings.put(db, world['admin'], 'cluster', {'kubernetes_pools': [world['pool'], pool]})
+        allocation.tick(db, ORG, time.time())
+        assert (w.status, w.backend) == ('pending', 'embedded')
+        assert w.pending_reason['code'] == 'POOL_MOVED_TO_KUBERNETES' and 'submit it again' in w.pending_reason['message']
+        db.rollback()
