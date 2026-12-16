@@ -74,6 +74,18 @@ Run the API inside the same WSL distribution, or make sure Windows `kubectl` has
 Or set `backend=kubernetes` in the `cluster` settings group to send every pool to the cluster. Check what the
 controller sees with `GET /api/v2/k8s/status` (kubectl found, server version, last sync, errors).
 
+Or use the console: **Control room → Cluster builder** (`#/control/builder`, administrators and operators) puts nodes in
+a pool, sets how GPUs are shared and the project quotas, shows the YAML first, and can hand the pool to Kubernetes.
+
+Before each cycle the controller asks the cluster which nodes, namespaces and queues it has (one `kubectl get`, outside
+the database transaction). What is missing is created again, so a failed apply or a recreated cluster repairs itself.
+If the cluster does not answer, nothing is assumed or applied and the check is repeated after 5 to 60 seconds; pools
+that do not use Kubernetes keep scheduling. Objects that PACT did not create (another field manager than
+`pact-platform`) are never changed: a name clash is reported in `pact k8s` and on the page.
+
+**Known limit:** jobs that were on a cluster that is recreated are *not* submitted again. PACT keeps showing them as
+they were, and simulated ones that were running keep being charged until they finish. Cancel and resubmit them.
+
 Each controller cycle then:
 
 1. syncs a Namespace, NetworkPolicy and ResourceQuota per project, and the KAI Queue tree:
