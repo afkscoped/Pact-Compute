@@ -7,6 +7,10 @@ test('consumer signup, reviewer invitation and inbox approval work across isolat
   const suffix = Date.now().toString(36);
   const password = 'local-browser-fixture-password';
   await page.goto('/');
+  const loginForm = page.getByRole('form', { name: 'Welcome back' });
+  await expect(loginForm).toBeVisible();
+  await expect.poll(() => loginForm.evaluate(form => form.getAnimations()
+    .filter(animation => animation.playState === 'running' && animation.effect?.getTiming().iterations !== Infinity).length)).toBe(0);
   const loginAudit = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa']).analyze();
   await page.getByRole('button', { name: 'Create account', exact: true }).click();
   await page.getByLabel('Organization name').fill('Browser validation ' + suffix);
