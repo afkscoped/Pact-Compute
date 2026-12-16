@@ -1,0 +1,6 @@
+# The chart on the local dev cluster, with the throwaway PostgreSQL of postgres.yaml. Simulated GPUs only.
+image: {tag: h7, pullPolicy: Never}   # the local image, loaded into the cluster by hand (deploy/HELM.md)
+existingSecret: pact-h7
+database: {tls: false}                # inside the cluster only
+persistence: {size: 1Gi}
+kubernetes: {enabled: true}
