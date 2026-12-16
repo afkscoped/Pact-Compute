@@ -1,0 +1,18 @@
+{{- range $key, $_ := .Values.env }}
+{{- if regexMatch "PASSWORD|SECRET|TOKEN|KEY|DATABASE_URL" $key }}
+{{- fail (printf "env.%s looks like a secret. Put it in the Secret named by existingSecret, not in the chart's values." $key) }}
+{{- end }}
+{{- end }}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "pact.name" . }}
+  labels: {{- include "pact.labels" . | nindent 4 }}
+data:
+  PACT_URL: {{ .Values.url | quote }}
+  PACT_SECURE_COOKIE: {{ ternary "1" "0" (hasPrefix "https://" .Values.url) | quote }}
+  {{- range $key, $value := .Values.env }}
+  {{- if not (has $key (list "PACT_URL" "PACT_SECURE_COOKIE")) }}
+  {{ $key }}: {{ $value | quote }}
+  {{- end }}
+  {{- end }}

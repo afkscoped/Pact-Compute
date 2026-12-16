@@ -1,0 +1,46 @@
+# Brings the database to the version this image needs, once per install and upgrade, before anything else changes.
+# On a first install nothing of the chart exists yet, so this uses only the existing Secret. One attempt: PostgreSQL
+# undoes a failed migration completely. A failed Job stays a day for its log; the next install or upgrade replaces it.
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: {{ include "pact.name" . }}-migrate
+  labels: {{- include "pact.labels" . | nindent 4 }}
+  annotations:
+    helm.sh/hook: pre-install,pre-upgrade
+    helm.sh/hook-delete-policy: before-hook-creation,hook-succeeded
+spec:
+  backoffLimit: 0
+  activeDeadlineSeconds: {{ .Values.migration.timeoutSeconds }}
+  ttlSecondsAfterFinished: 86400
+  template:
+    metadata:
+      labels: {app.kubernetes.io/name: pact-migrate, app.kubernetes.io/instance: {{ .Release.Name }}}
+    spec:
+      restartPolicy: Never
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      {{- with .Values.imagePullSecrets }}
+      imagePullSecrets: {{- toYaml . | nindent 8 }}
+      {{- end }}
+      securityContext: {{- include "pact.podSecurity" . | nindent 8 }}
+      containers:
+        - name: migrate
+          image: {{ include "pact.image" . | quote }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          command: [python, -m, alembic, upgrade, head]
+          env: {{- include "pact.databaseEnv" . | nindent 12 }}
+          securityContext: {{- include "pact.containerSecurity" . | nindent 12 }}
+          resources:
+            requests: {cpu: 50m, memory: 128Mi}
+            limits: {memory: 512Mi}
+          volumeMounts:
+            - {name: tmp, mountPath: /tmp}
+      volumes:
+        - {name: tmp, emptyDir: {sizeLimit: 64Mi}}
+      {{- with .Values.nodeSelector }}
+      nodeSelector: {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.tolerations }}
+      tolerations: {{- toYaml . | nindent 8 }}
+      {{- end }}
