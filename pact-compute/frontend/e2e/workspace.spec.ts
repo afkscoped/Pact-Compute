@@ -15,6 +15,8 @@ test('approves an agreement, executes a real GPU job, and runs the trace benchma
   await page.getByLabel('Username', { exact: true }).fill('admin');
   await page.getByLabel('Password', { exact: true }).fill(credentials.admin_password);
   await page.getByRole('button', { name: 'Sign in', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Control room', level: 1 })).toBeVisible();
+  await page.goto('/#/overview');  // the classic exchange pages are in the Lab workspace
   await expect(page.getByRole('heading', { name: 'Operations overview' })).toBeVisible();
   await expect(page.getByText('GPU connected', { exact: true })).toBeVisible({ timeout: 75_000 });
   await page.getByRole('link', { name: 'Agreements', exact: true }).click();

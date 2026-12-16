@@ -17,6 +17,8 @@ test('producer and consumers share a live booking and inspect its protocol', asy
     await page.getByLabel('Username', { exact: true }).fill(username);
     await page.getByLabel('Password', { exact: true }).fill(passwords[username]);
     await page.getByRole('button', { name: 'Sign in', exact: true }).click();
+    await expect(page.getByRole('heading', { name: role === 'producer' ? 'My GPUs' : 'My compute', level: 1, exact: true })).toBeVisible();
+    await page.goto(role === 'producer' ? '/#/market' : '/#/overview');  // the classic exchange pages are in the Lab workspace
     await expect(page.getByRole('heading', { name: role === 'producer' ? 'Producer exchange' : 'Welcome, ' + username, exact: true })).toBeVisible();
     if (role === 'consumer') await page.goto('/#/market');
   }
