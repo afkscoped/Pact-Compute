@@ -1,0 +1,15 @@
+# Scrape configuration for the `monitoring` profile of docker-compose.yml. The same job as prometheus.yml (which is for
+# a Prometheus outside Compose); only the target (the API is the host `api` on the compose network)
+# and the path of the token file differ.
+global:
+  scrape_interval: 15s
+
+scrape_configs:
+  - job_name: pact-gpus
+    metrics_path: /api/v2/metrics
+    scheme: http
+    authorization:
+      type: Bearer
+      credentials_file: /etc/prometheus/secrets/pact-token   # pact-compute/deploy/monitoring/secrets/pact-token (gitignored)
+    static_configs:
+      - targets: ['api:8765']

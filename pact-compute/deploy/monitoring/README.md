@@ -6,12 +6,25 @@ metric names of NVIDIA's dcgm-exporter (`DCGM_FI_DEV_GPU_UTIL`, `DCGM_FI_DEV_POW
 
 | File | What it is |
 |---|---|
-| `prometheus.yml` | A scrape job for the PACT API, authenticated with a bearer token read from a file |
+| `prometheus.yml` | A scrape job for the PACT API, authenticated with a bearer token read from a file. For a Prometheus **outside** Compose |
+| `prometheus.compose.yml` | The same job for the `monitoring` profile of the root `docker-compose.yml` (target `api:8765`); a test keeps the two in step |
+| `grafana/provisioning/` | The data source and dashboard set-up used by the Compose profile |
 | `grafana-pact-gpus.json` | A Grafana dashboard: GPUs reporting, total power, utilisation, power, temperature, memory, clocks, XID errors |
 
 **Status:** checked by `tests/test_monitoring_assets.py` (every metric the dashboard queries is one the API emits, the
 scrape path and auth match the route, and a read-only auditor token can scrape it). It has **not** been run against a
 live Prometheus or Grafana: that needs Docker (the dev cluster's `-Monitoring` option) or a separate install.
+
+**With Docker Compose** you do not need the steps below: follow the *Monitoring* section of
+[deploy/COMPOSE.md](../../../deploy/COMPOSE.md#monitoring-prometheus-and-grafana-optional).
+
+## Panels that can stay empty
+
+* **XID errors (max)** shows *No data* for every GPU today: the node agent reports XID events as a health check
+  (*Alerts and health*), not in its metric samples, and simulated GPUs have no XID. *No data* does **not** mean "no errors".
+* **Memory copy utilisation** comes from real NVIDIA GPUs only; simulated GPUs do not model it.
+* A GPU appears once it has run its first workload. The API repeats a GPU's last sample after its work ends, so a flat
+  line can mean "idle since then".
 
 ## 1. A read-only account and token for the scraper
 

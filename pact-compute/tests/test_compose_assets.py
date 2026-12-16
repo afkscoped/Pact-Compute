@@ -1,4 +1,4 @@
-"""Docker Compose deployment (task H3): start order, loopback ports, no secret values in git, every setting documented.
+"""Docker Compose deployment (tasks H3 and H6): start order, loopback ports, no secret values in git, every setting documented.
 (Static checks; the live run is recorded in HANDOFF.md.)"""
 import os
 import re
@@ -16,6 +16,7 @@ SERVICES = COMPOSE['services']
 EXAMPLE = (REPO / 'deploy' / 'compose.env.example').read_text(encoding='utf-8')
 SECRET = re.compile(r'PASSWORD|SECRET|TOKEN|KEY|DATABASE_URL')
 ENV_FILE = 'deploy/compose.env'
+MONITORING = 'pact-compute/deploy/monitoring'
 
 
 def settings(text):
@@ -53,7 +54,8 @@ def test_no_secret_values_and_no_substitution_in_the_compose_file():
 def test_containers_do_not_receive_secrets_they_do_not_use():
     needs = {'db': {'POSTGRES_PASSWORD'},
              'api': {'PACT_DATABASE_URL', 'PACT_ADMIN_PASSWORD', 'PACT_SIGNING_SECRET', 'PACT_RUNNER_TOKEN',
-                     'PACT_K8S_WEBHOOK_KEY', 'GROQ_API_KEY'}}
+                     'PACT_K8S_WEBHOOK_KEY', 'GROQ_API_KEY'},
+             'grafana': {'GF_SECURITY_ADMIN_PASSWORD'}}
     secrets = {k for k in settings(EXAMPLE) if SECRET.search(k)}
     for name, service in SERVICES.items():
         if 'env_file' in service:
@@ -65,19 +67,53 @@ def test_containers_do_not_receive_secrets_they_do_not_use():
 def test_example_documents_every_setting_with_placeholders_only():
     values = settings(EXAMPLE)
     assert {'POSTGRES_USER', 'POSTGRES_PASSWORD', 'PACT_DATABASE_URL', 'PACT_URL', 'PACT_SECURE_COOKIE', 'PACT_ADMIN_PASSWORD',
-            'PACT_SIGNING_SECRET', 'PACT_RUNNER_TOKEN', 'PACT_K8S_WEBHOOK_KEY'} <= set(values)
+            'PACT_SIGNING_SECRET', 'PACT_RUNNER_TOKEN', 'PACT_K8S_WEBHOOK_KEY', 'GF_SECURITY_ADMIN_PASSWORD'} <= set(values)
     for key, value in values.items():
         if SECRET.search(key):
             assert value == '' or re.search(r'<[a-z0-9-]+>', value), key
     assert values['PACT_DATABASE_URL'] == f'postgresql+pg8000://{values["POSTGRES_USER"]}:{values["POSTGRES_PASSWORD"]}@db:5432/pact'
 
 
-def test_the_real_env_file_is_gitignored():
+def test_the_real_env_file_and_the_metrics_token_are_gitignored():
     def ignored(path):
         return subprocess.run(['git', 'check-ignore', '-q', path], cwd=REPO).returncode == 0
     if not (REPO / '.git').exists():
         pytest.skip('not a git checkout')
+    assert ignored(MONITORING + '/secrets/pact-token')
     assert ignored('deploy/compose.env') and not ignored('deploy/compose.env.example')
+
+
+def test_monitoring_is_optional_and_grafana_has_no_default_password():
+    assert all(SERVICES[s]['profiles'] == ['monitoring'] for s in ('prometheus', 'grafana'))
+    assert not any('profiles' in SERVICES[s] for s in ('db', 'api'))
+    assert '[ -n "$$GF_SECURITY_ADMIN_PASSWORD" ] ||' in SERVICES['grafana']['entrypoint'][-1]
+
+
+def test_monitoring_mounts_exist_and_a_missing_token_stops_the_start():
+    binds = [v for s in ('prometheus', 'grafana') for v in SERVICES[s]['volumes'] if isinstance(v, str) and v.startswith('./')]
+    secrets = f'./{MONITORING}/secrets:/etc/prometheus/secrets:ro'  # the folder: Docker turns a missing FILE into a folder
+    assert secrets in binds and all(b.endswith(':ro') for b in binds)
+    assert len(binds) == 5 and all((REPO / b.split(':')[0]).exists() for b in binds if b != secrets)
+    assert '[ -s /etc/prometheus/secrets/pact-token ] ||' in SERVICES['prometheus']['entrypoint'][-1]
+
+
+def test_both_prometheus_files_are_the_same_job_with_a_different_target():
+    def load(name):
+        config = yaml.safe_load((REPO / MONITORING / name).read_text(encoding='utf-8'))
+        job, = config['scrape_configs']
+        return job.pop('static_configs'), job['authorization'].pop('credentials_file'), config
+    (target, token, rest), (compose_target, compose_token, compose_rest) = load('prometheus.yml'), load('prometheus.compose.yml')
+    assert rest == compose_rest
+    assert target == [{'targets': ['127.0.0.1:8765']}] and token == '/etc/prometheus/pact-metrics-token'  # a Prometheus outside Compose
+    assert compose_target == [{'targets': ['api:8765']}] and compose_token == '/etc/prometheus/secrets/pact-token'
+
+
+def test_grafana_is_provisioned_with_the_compose_prometheus_and_the_dashboard_folder():
+    provisioning = REPO / MONITORING / 'grafana' / 'provisioning'
+    source, = yaml.safe_load((provisioning / 'datasources' / 'prometheus.yml').read_text(encoding='utf-8'))['datasources']
+    assert source['type'] == 'prometheus' and source['url'] == 'http://prometheus:9090' and source['isDefault']
+    provider, = yaml.safe_load((provisioning / 'dashboards' / 'pact.yml').read_text(encoding='utf-8'))['providers']
+    assert f'{provider["options"]["path"]}/grafana-pact-gpus.json:ro' in ' '.join(v for v in SERVICES['grafana']['volumes'] if isinstance(v, str))
 
 
 @pytest.mark.skipif(os.name != 'nt', reason='Windows PowerShell script')
