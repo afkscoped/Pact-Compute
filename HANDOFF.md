@@ -32,7 +32,7 @@ Everything below is on `sasha/batch-1`, which is not merged yet. A single pull r
 **Blocked (reason, and what unblocks it):**
 * H1 fresh PostgreSQL: needs a new Neon project or branch. The repo owner shares its URL privately.
 * H2 hosting: needs a host and a Tailscale tailnet. The repo owner decides the host and creates the tailnet.
-* H3 compose, H7 Helm, S1, S2: need Docker or a cluster. Install Docker Desktop and use `deploy/k8s/dev-cluster.ps1`.
+* H7 Helm, S1, S2: need Docker or a cluster. Install Docker Desktop and use `deploy/k8s/dev-cluster.ps1`.
 * H5 OIDC: needs an OAuth app. The repo owner creates a Google or GitHub OAuth app.
 * R1, R2, G1, G2 PCIe check, G3: need a real NVIDIA GPU. A teammate with one runs the agent.
 * R3 spot re-execution: needs a new agent-protocol command. The team agrees the protocol change.
@@ -261,10 +261,10 @@ Legend:
   - [ ] T: set `PACT_ADMIN_PASSWORD`, `PACT_RUNNER_TOKEN`, `PACT_SIGNING_SECRET` and `PACT_K8S_WEBHOOK_KEY` in the server's `.env` (random values, never committed).
   - [ ] T: set `PACT_SECURE_COOKIE=1` behind HTTPS.
   - Done when a teammate's browser on another network logs in.
-- [ ] **H3 (P2, T)** Deployment as code.
-  - [ ] `docker-compose.yml` with API + PostgreSQL + optional MinIO for checkpoints.
-  - [ ] Health checks.
-  - [ ] A one-command start.
+- [x] **H3 (P2, T)** Deployment as code. (16 Dec 2026, `sasha/batch-3-deploy-ui-sim`; `deploy/COMPOSE.md`)
+  - [x] `docker-compose.yml` with API + PostgreSQL. **MinIO skipped:** its official images are no longer available; artifacts stay in the `pact-data` volume. No replacement was added.
+  - [x] Health checks.
+  - [x] A one-command start (after creating `deploy/compose.env` once with `deploy/new-compose-env.ps1`).
   - Done when a fresh machine runs it with `docker compose up`.
 - [ ] **H4 (P2, T)** Backups.
   - [ ] Nightly `pg_dump` with rotation.
@@ -382,6 +382,9 @@ Legend:
 * `/api/v2/stream` limits each person to 3 open streams **per API process**; with several API replicas the limit is per replica.
 
 ### 6. Progress log
+- 2026-12-16 (Teammate B, branch `sasha/batch-3-deploy-ui-sim`): H3 done. `docker-compose.yml` (API + PostgreSQL 16), `deploy/compose.env.example`, `deploy/new-compose-env.ps1` (creates the gitignored `deploy/compose.env` with generated secrets), `deploy/COMPOSE.md`, `tests/test_compose_assets.py` (8 tests). Verified on Docker Desktop from empty volumes: both services healthy about 15 s after the containers start, migrations 0001-0009 applied on PostgreSQL 16 (`migrations: current`), console and CLI sign-in, demo seeded (12 simulated GPUs), Control room opened in Edge, data identical after `down`/`up` and after a database restart, dump/restore into a scratch database, full recovery into an emptied copy (`artifacts-verify`: 1 checked, 0 missing), and the same start from a fresh clone. Without `deploy/compose.env`, startup fails with "env file ... not found". Backend 700 -> 708 passed, 10 skipped; frontend 57. Not done: MinIO and the artifact-to-bucket check (skipped, images gone).
+- DECISION (needs review): the compose file uses `env_file` only and no `${VAR}` substitution. Alternative: `${VAR}` with `--env-file`. Why: plain `docker compose up` works, and neither a root `.env` nor a shell `PACT_DATABASE_URL` can point the stack at another database. Cost: the database password appears twice in `compose.env` (the script fills both), and secrets a container does not need are blanked explicitly (tested).
+- DECISION (needs review): the database health check uses TCP (`-h 127.0.0.1`), unlike the handoff's command. Why: while PostgreSQL initialises an empty volume, a temporary socket-only server already answers the socket check and the API could start too early.
 
 - 2026-12-16 (owner): Teammate A is unavailable for now, so Teammate B goes first. New file `TEAMMATE_B_START.md` (new order, files to read, agent prompt). B starts from `main` (A's batch 2 + review fixes + R5 already merged). Notes added to `HANDOFF_TEAMMATE_B.md`, `TEAMMATE_A_FINISH.md` and `TEAM_HANDOFF.md` §5.
 - 2026-12-16 DECISION: B's two-node L6 check (task 1, §2.4) moves to the end of B's batch and does not block B's PR; B doesn't change A's open areas (agent, verification, re-execution, metering, catalogue templates, measure/eval scripts and reports) to avoid conflicts when A returns. Alternative: B waits for A (rejected: A's return date is unknown and B's tasks don't depend on A's remaining work).

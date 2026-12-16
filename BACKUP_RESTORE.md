@@ -43,6 +43,25 @@ Install the client with `pip install -r requirements-s3.txt` (the Docker image a
 6. **Verify**: `PYTHONPATH=backend python -m pact.cli artifacts-verify` prints `Artifacts checked: N, missing: M, corrupt: C` and exits non-zero if anything is missing or fails its hash check.
 7. Start the app, then reconcile in-flight work: open any booking in `execution_unknown` and follow the Explainable AI reconcile guide. Runners reconnect with their existing tokens.
 
+## Docker Compose
+The stack from [deploy/COMPOSE.md](deploy/COMPOSE.md) keeps the database in the volume `pact-pg` and everything else in `pact-data`. From the repo root (PowerShell), with the API stopped so that both match:
+```powershell
+docker compose stop api
+docker compose exec db sh -c 'pg_dump -U $POSTGRES_USER -d pact --format=custom --file=/tmp/pact.dump'
+docker compose cp db:/tmp/pact.dump ./pact-YYYYMMDD.dump
+docker compose cp api:/data ./pact-data-YYYYMMDD
+docker compose start api
+```
+Both contain private data (`pact-data` holds the signing secret): store them outside the repository, with a copy of `deploy/compose.env`.
+
+Check that a dump restores, without touching the live database (it uses a scratch database and drops it):
+```powershell
+docker compose cp ./pact-YYYYMMDD.dump db:/tmp/pact.dump
+docker compose exec db sh -c 'createdb -U $POSTGRES_USER pact_restore_check && pg_restore -U $POSTGRES_USER --no-owner --exit-on-error -d pact_restore_check /tmp/pact.dump && echo restore ok'
+docker compose exec db sh -c 'dropdb -U $POSTGRES_USER pact_restore_check; rm /tmp/pact.dump'
+```
+To recover on a **new, empty** installation: put the saved `deploy/compose.env` back, run `docker compose up -d db`, copy the dump in as above, `docker compose exec db sh -c 'pg_restore -U $POSTGRES_USER --no-owner --exit-on-error -d pact /tmp/pact.dump'`, then `docker compose create api`, `docker compose cp ./pact-data-YYYYMMDD/. api:/data` and `docker compose up -d`. Finish with `docker compose exec api python -m pact.cli artifacts-verify`.
+
 ## Restore drill (do this before relying on backups)
 Use a scratch database, never production: restore the latest backup into it, point a local instance at it with a separate `PACT_STATE_DIR` holding the restored artifacts, run `artifacts-verify`, sign in, open a recent booking and download its receipt and output. Record the date and result in HANDOFF.md.
 
