@@ -7,12 +7,12 @@ import { OriginBadge, Term } from './help/kit';
 import { DATA_SOURCES, GLOSSARY, ROLE_GUIDES } from './help/content';
 import { demandSteps, type DemandProfile } from './help/takeaways';
 
-const ROLE_TO_GUIDE: Record<string, string> = { admin: 'admin', operator: 'admin', producer: 'producer', consumer: 'consumer', submitter: 'consumer', reviewer: 'reviewer', researcher: 'research' };
+const ROLE_TO_GUIDE: Record<string, string> = { admin: 'admin', operator: 'operator', auditor: 'auditor', producer: 'producer', consumer: 'consumer', submitter: 'consumer', reviewer: 'reviewer', researcher: 'researcher' };
 
 const STORY = [
   { icon: Cpu, title: 'The problem', text: 'Campus GPUs sit idle in one lab while students elsewhere wait for them. Sharing needs clear rules, fair prices and proof that the rules were kept.' },
-  { icon: Coins, title: 'The market', text: 'GPU owners (producers) publish time on their GPUs. Students (consumers) book it with weekly credits, not real money, and pay only for the time used.' },
-  { icon: ShieldCheck, title: 'The rules', text: 'Agreements written in plain English become checkable rules. A reviewer approves them, and every booking is checked against them with recorded evidence.' },
+  { icon: Coins, title: 'The platform', text: 'Owners connect their GPUs. Projects get quotas and credits (not real money), people request a whole GPU or a share of one, and only verified GPU time is charged.' },
+  { icon: ShieldCheck, title: 'The rules', text: 'Rules written in plain English become checks a computer can follow. In the classic exchange, a reviewer approves each agreement and every booking is checked against it.' },
   { icon: FlaskConical, title: 'The research', text: 'Automatic pricing bots could quietly keep prices high. PACT turns rules and bots into state machines and checks one against the other, before students pay.' },
 ];
 
