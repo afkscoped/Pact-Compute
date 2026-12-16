@@ -179,6 +179,10 @@ nvidia-smi
 7. Each person: `pact login` for a CLI token; submit a small `gemm-burn` request through *Request a GPU* and watch it run, meter and verify.
 
 ## 5. Task split and order (one teammate at a time)
+> **Update 16 December 2026: order swapped.** Teammate A is unavailable for now, so **Teammate B goes next**
+> ([TEAMMATE_B_START.md](TEAMMATE_B_START.md)). A's batch 2 code is already in `main`; A finishes the rest later
+> ([TEAMMATE_A_FINISH.md](TEAMMATE_A_FINISH.md)). The two-node L6 check waits until both are available.
+
 Each teammate has a full, self-contained handoff with GPU-linking steps, per-task designs, test plans and a master prompt for their coding agent:
 * **Teammate A goes first — [HANDOFF_TEAMMATE_A.md](HANDOFF_TEAMMATE_A.md):** R1 (link GPU, real runs), TS (team Tailscale tailnet + interim shared server on their PC), G1 per-process accounting, G2 health checks, R3 L6 spot re-execution, R2 real measurements, G3 real fractions. Branch `<name>/batch-2-real-gpu` → PR → owner merges.
 * **Teammate B goes second, after A's PR is merged — [HANDOFF_TEAMMATE_B.md](HANDOFF_TEAMMATE_B.md):** link their GPU + the two-node R3 check, H3 compose, H6 live monitoring, U4 cluster builder, U6 Playwright + axe + help, H7 Helm, S1, S2. Branch `<name>/batch-3-deploy-ui-sim` from the updated `main` → PR → owner merges.

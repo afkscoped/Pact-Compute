@@ -1,5 +1,7 @@
 # HANDOFF — Teammate B (goes SECOND): your GPU, deployment as code, cluster builder, browser tests, scale simulation
 
+> **Update 16 December 2026: you now go FIRST.** Teammate A is unavailable for now. Start with [`TEAMMATE_B_START.md`](TEAMMATE_B_START.md): the new order, what still waits for A (only the two-node L6 check, moved to the end), the files to read and a ready prompt for your coding agent. A's batch 2 is already in `main`, so you can start coding now. This file is still your full task spec.
+
 Written 12 December 2026 by the repo owner. Your name: `<fill in>`. Your GitHub user: `<fill in>`.
 
 **Do not start coding until Teammate A's pull request ("Batch 2: real GPUs, G1–G3, R2, R3") is merged into `main`.** Their batch changes the agent, verification and workload templates; starting before that means painful merge conflicts. While you wait you *can* do section 1 (setup) and section 2.1–2.3 (link your GPU on a local server) — those don't change code.

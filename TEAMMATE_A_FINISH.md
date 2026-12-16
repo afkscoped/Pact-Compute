@@ -3,6 +3,12 @@
 Written by the repo owner after reviewing commit `de2202e` (branch `TEAMMATE-A`). Read this first, then
 `HANDOFF_TEAMMATE_A.md` (your full task spec). Section 2 lists the files to read; section 3 is the prompt for your coding agent.
 
+> **Update 16 December 2026:** you were unavailable, so Teammate B now goes first (`TEAMMATE_B_START.md`). When you
+> come back: `git fetch origin` and fast-forward/merge `origin/main` again (it may contain B's batch 3), re-run the
+> baseline, then continue below. B leaves your areas (agent, verification, re-execution, metering, catalogue
+> templates, measure/eval scripts and their reports) alone. The two-node L6 check (R3) is now done together with B:
+> agree a time when both GPUs are on your tailnet server.
+
 ## 1. Message from the owner
 
 Good work: G1, G2 and L6 are solid, and the real GTX 1650 runs are exactly what we needed.
