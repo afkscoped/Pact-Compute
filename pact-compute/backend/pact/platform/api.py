@@ -19,7 +19,7 @@ from sqlalchemy import desc, func, select
 from ..config import COOKIE_SECURE, SESSION_SECONDS
 from ..db import LedgerEntry, Member, session
 from ..security import COOKIE
-from . import (allocation, audit_chain, catalog, feed, identity, inventory, logs, metering, monitoring, orgtree, settings, shield,
+from . import (allocation, audit_chain, builder, catalog, feed, identity, inventory, logs, metering, monitoring, orgtree, settings, shield,
                verification)
 from .identity import AuthError, Principal
 from .models import (Budget, Challenge, Department, Dispute, Gpu, Grant, MeterInterval, Node, PlatformRule, Project, Receipt,
@@ -27,7 +27,7 @@ from .models import (Budget, Challenge, Department, Dispute, Gpu, Grant, MeterIn
 from .workloads import catalogue as template_catalogue
 
 router = APIRouter(prefix='/api/v2', tags=['platform'])
-ERRORS = (AuthError, orgtree.OrgError, allocation.AllocationError, inventory.InventoryError, metering.BudgetError)
+ERRORS = (AuthError, orgtree.OrgError, allocation.AllocationError, inventory.InventoryError, metering.BudgetError, builder.BuildError)
 READ_ALL = ('admin', 'operator', 'auditor')
 
 
@@ -1281,19 +1281,11 @@ def k8s_manifests(p: P, server_url: str | None = None):
     policies, quotas, the KAI queue tree, KWOK nodes for simulated pools, fake-gpu-operator values and the webhook."""
     need(p, 'admin', 'operator')
     from fastapi.responses import PlainTextResponse
+    from .k8s import backend as kube_backend
     from .k8s import manifests as m
     with session() as db:
         cfg = settings.get(db, p.org_id, 'cluster')
-        prefix = cfg.get('namespace_prefix') or 'pact-'
-        from .models import Queue as QueueRow
-        queues = list(db.scalars(select(QueueRow).where(QueueRow.org_id == p.org_id)))
-        by_id = {q.id: q for q in queues}
-        docs = m.priority_classes()
-        depts = {d.id: d for d in db.scalars(select(Department).where(Department.org_id == p.org_id))}
-        for pr in db.scalars(select(Project).where(Project.org_id == p.org_id)):
-            docs += [m.namespace(pr.slug, depts[pr.department_id].slug, prefix), m.network_policy(pr.slug, prefix)]
-        for kind in ('department', 'project', 'grant'):
-            docs += [m.queue(q, by_id[q.parent_id].name if q.parent_id in by_id else None) for q in queues if q.kind == kind and q.active]
+        docs = kube_backend.queue_docs(db, p.org_id, cfg.get('namespace_prefix') or 'pact-', active_only=True)
         pools = {}
         for n in db.scalars(select(Node).where(Node.org_id == p.org_id, Node.kind == 'simulated')):
             gpus = list(db.scalars(select(Gpu).where(Gpu.node_id == n.id).order_by(Gpu.index)))
@@ -1327,6 +1319,44 @@ def k8s_fake_gpu_values(p: P):
     return PlainTextResponse(yaml.safe_dump(m.fake_gpu_operator_values(shapes), sort_keys=False), media_type='application/yaml')
 
 
+class LayoutItem(BaseModel):
+    gpu_id: str = Field(min_length=1, max_length=80)
+    mode: Literal['whole', 'fraction', 'mig']
+    mig_layout: list[str] | None = Field(default=None, max_length=7)
+
+
+class QuotaItem(BaseModel):
+    project_id: str
+    quota: float = Field(ge=-1, le=100_000, allow_inf_nan=False)
+    limit: float = Field(ge=-1, le=100_000, allow_inf_nan=False)
+    weight: float = Field(ge=0, le=100, allow_inf_nan=False)
+
+
+class BuildBody(BaseModel):
+    node_ids: list[str] = Field(min_length=1, max_length=500)
+    pool: str = Field(min_length=1, max_length=40)
+    kubernetes: bool | None = None  # None leaves it as it is
+    gpus: list[LayoutItem] = Field(default_factory=list, max_length=4000)
+    quotas: list[QuotaItem] = Field(default_factory=list, max_length=500)
+    dry_run: bool = True
+    preview: str | None = Field(default=None, max_length=64)
+
+
+@router.post('/cluster/build')
+def cluster_build(body: BuildBody, p: P):
+    """Cluster builder: nodes -> pool -> GPU layout -> project quotas, all or nothing. `dry_run` returns the changes,
+    warnings and Kubernetes YAML and saves nothing; applying needs the `preview` value of that answer."""
+    need(p, 'admin', 'operator', scope='admin')
+    if not body.dry_run and not body.preview:
+        raise HTTPException(400, 'Preview the changes first: applying needs the preview value.')
+    plan = body.model_dump(exclude={'dry_run', 'preview'})
+    with session(write=True) as db:
+        result = builder.build(db, p, plan, None if body.dry_run else body.preview)
+        if body.dry_run:
+            db.rollback()
+        return {**result, 'applied': not body.dry_run}
+
+
 @router.get('/k8s/status')
 def k8s_status(p: P):
     need(p, *READ_ALL)
@@ -1335,8 +1365,9 @@ def k8s_status(p: P):
     with session() as db:
         cfg = settings.get(db, p.org_id, 'cluster')
         client = kube_backend.client_for(db, p.org_id)
+        synced = kube_backend.sync_view(db, p.org_id)
     mode = 'kubernetes' if cfg['backend'] == 'kubernetes' else 'hybrid' if cfg.get('kubernetes_pools') else 'embedded'
-    out = {**kube_backend.STATUS, 'backend': cfg['backend'], 'mode': mode, 'kubernetes_pools': cfg.get('kubernetes_pools') or [],
+    out = {**kube_backend.STATUS, **synced, 'backend': cfg['backend'], 'mode': mode, 'kubernetes_pools': cfg.get('kubernetes_pools') or [],
            'kubectl': client.available()}
     if client.available():
         try:

@@ -104,6 +104,9 @@ class FakeKube:
     def available(self):
         return True
 
+    def version(self):
+        return {'serverVersion': {'gitVersion': 'fake'}}
+
     def apply(self, docs):
         for d in docs:
             key = (d['kind'], d['metadata'].get('namespace'), d['metadata']['name'])

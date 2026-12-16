@@ -109,6 +109,7 @@ V2_POLICY = {
     ('GET', '/api/v2/stream'): (AUTHED, None),  # live notices, scoped per role inside (platform/feed.py)
     ('GET', '/api/v2/carbon'): (AUTHED, None),  # public NESO grid data, same for every tenant
     # cluster and twin
+    ('POST', '/api/v2/cluster/build'): (AUTHED, OPS),  # quotas and the Kubernetes switch: admin only (inside)
     ('GET', '/api/v2/k8s/manifests'): (AUTHED, OPS),
     ('GET', '/api/v2/k8s/fake-gpu-values'): (AUTHED, OPS),
     ('GET', '/api/v2/k8s/status'): (AUTHED, READ_ALL),
@@ -152,5 +153,6 @@ BODIES = {
     '/api/v2/rules/{rule_id}/status': {'status': 'disabled'},
     '/api/v2/rules/check': {'action': {}},
     '/api/v2/settings/{key}': {},
+    '/api/v2/cluster/build': {'node_ids': ['nope'], 'pool': 'probe'},
     '/api/v2/twin/runs': {'base': {'trace': 'synthetic', 'nodes': 1, 'hours': 0.5}},
 }

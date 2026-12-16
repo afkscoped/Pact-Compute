@@ -129,6 +129,37 @@ def queue_docs(db, org_id, prefix, active_only=False):
     return docs
 
 
+def render(db, org_id):
+    """What the controller keeps on the cluster for this organisation, as YAML (jobs excluded); empty without Kubernetes pools."""
+    cfg = settings.get(db, org_id, 'cluster')
+    pools = cfg.get('kubernetes_pools') or []
+    if cfg['backend'] != 'kubernetes' and not pools:
+        return ''
+    docs = queue_docs(db, org_id, cfg.get('namespace_prefix') or 'pact-', active_only=True)
+    for node in db.scalars(select(Node).where(Node.org_id == org_id, Node.kind == 'simulated', Node.pool.in_(pools), Node.lifecycle != 'retired')
+                           .order_by(Node.id)):
+        docs.append(manifests.kwok_node(node, list(db.scalars(select(Gpu).where(Gpu.node_id == node.id).order_by(Gpu.index)))))
+    return manifests.to_yaml(docs)
+
+
+def sync_view(db, org_id):
+    """For this organisation's nodes and queues: present, missing, conflict (somebody else's object has the name) or
+    unknown (the cluster has not answered this server)."""
+    objects = OBSERVED.get(org_id)
+    cfg = settings.get(db, org_id, 'cluster')
+
+    def state(kind, name, current=lambda seen: True):
+        if objects is None:
+            return 'unknown'
+        seen = objects.get((kind, name))
+        return 'missing' if not seen else 'conflict' if not seen.ours else 'present' if current(seen) else 'missing'
+    nodes = db.scalars(select(Node).where(Node.org_id == org_id, Node.kind == 'simulated', Node.pool.in_(cfg.get('kubernetes_pools') or []),
+                                          Node.lifecycle != 'retired'))
+    queues = db.scalars(select(Queue).where(Queue.org_id == org_id, Queue.kind != 'grant'))
+    return {'nodes': {n.id: state('Node', n.id, lambda seen, n=n: seen.pool == n.pool) for n in nodes},
+            'queues': {q.name: state('Queue', q.name, lambda seen, q=q: q.synced_at is not None) for q in queues}}
+
+
 def sync_queues(db, org_id, kube, prefix, objects):
     """Returns (documents applied, names in use by somebody else's objects)."""
     docs, conflicts = _split(queue_docs(db, org_id, prefix), objects)
