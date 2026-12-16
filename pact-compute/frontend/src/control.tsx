@@ -75,10 +75,10 @@ export function FleetMap({ fleet }: { fleet: Fleet | null }) {
   if (!fleet.nodes.length) return <Card className="p-6"><Empty title="No GPUs yet">Enroll a machine or add simulated capacity under GPU fleet.</Empty></Card>;
   const pools = [...new Set(fleet.nodes.map(n => n.pool))];
   return <div className="grid gap-3">{pools.map(pool => <Card key={pool} className="p-3.5">
-    <div className="mb-2.5 flex items-center justify-between text-[12px]"><strong className="uppercase tracking-[.07em] text-text-2">pool {pool}</strong>
-      <span className="flex items-center gap-3 text-muted"><Legend tone="bg-primary" label="allocated" /><Legend tone="bg-raised" label="free" /><Legend tone="bg-[repeating-linear-gradient(135deg,var(--raised)_0_4px,transparent_4px_8px)]" label="not schedulable" /></span></div>
+    <div className="mb-2.5 flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-[12px]"><strong className="uppercase tracking-[.07em] text-text-2">pool {pool}</strong>
+      <span className="flex flex-wrap items-center gap-x-3 text-muted"><Legend tone="bg-primary" label="allocated" /><Legend tone="bg-raised" label="free" /><Legend tone="bg-[repeating-linear-gradient(135deg,var(--raised)_0_4px,transparent_4px_8px)]" label="not schedulable" /></span></div>
     <div className="grid gap-2.5 lg:grid-cols-2 2xl:grid-cols-3">{fleet.nodes.filter(n => n.pool === pool).map(n =>
-      <div key={n.id} className="rounded-xl border border-border bg-panel-2 p-2.5">
+      <div key={n.id} className="min-w-0 rounded-xl border border-border bg-panel-2 p-2.5">
         <div className="mb-2 flex items-center justify-between gap-2 text-[12px]"><span className="flex min-w-0 items-center gap-1.5"><StatusDot tone={nodeTone(n.state)} label={n.state} /><strong className="truncate font-mono">{n.id}</strong></span>
           <span className="shrink-0 text-muted">{n.provenance === 'real' ? 'real' : 'sim'} · {n.state}</span></div>
         <div className="grid grid-cols-4 gap-1.5 sm:grid-cols-8">{n.gpus.map(g => <GpuTile key={g.id} gpu={g} ready={n.state === 'ready'} />)}</div>
@@ -94,15 +94,14 @@ const SHADES = ['bg-primary', 'bg-primary/70', 'bg-primary/45', 'bg-primary/30']
 
 function GpuTile({ gpu, ready }: { gpu: Gpu; ready: boolean }) {
   const work = gpu.workloads ?? [];
-  const used = Math.min(1, work.reduce((s, w) => s + w.units, 0));
   const util = gpu.metrics?.util;
   const label = `GPU ${gpu.index} ${gpu.model}: ${work.length ? work.map(w => `${w.name} (${num(w.units, 2)})`).join(', ') : 'free'}${util != null ? `, ${num(util, 0)}% busy` : ''}${gpu.health !== 'healthy' ? `, ${gpu.health}` : ''}`;
   const href = work.length === 1 ? '#/platform/workloads/' + work[0].id : undefined;
   const body = <>
     <span className="absolute inset-x-0 bottom-0 flex h-full flex-col-reverse">{work.map((w, i) => <span key={w.id} className={SHADES[i % SHADES.length]} style={{ height: Math.min(1, w.units) * 100 + '%' }} />)}</span>
     {!ready && <span className="absolute inset-0 bg-[repeating-linear-gradient(135deg,var(--raised)_0_4px,transparent_4px_8px)]" />}
-    <span className={cn('relative text-[10.5px] font-semibold tabular-nums', used >= 0.5 ? 'text-primary-ink' : 'text-text-2')}>{gpu.index}</span>
-    {util != null && <span className={cn('relative text-[9.5px] tabular-nums', used >= 0.5 ? 'text-primary-ink/80' : 'text-muted')}>{num(util, 0)}%</span>}
+    <span className="relative rounded bg-panel px-1 leading-tight text-text"><span className="block text-[10.5px] font-semibold tabular-nums">{gpu.index}</span>
+      {util != null && <span className="block text-[9.5px] tabular-nums text-text-2">{num(util, 0)}%</span>}</span>
   </>;
   const cls = cn('relative grid h-12 place-content-center overflow-hidden rounded-lg border bg-raised text-center',
     gpu.health === 'failed' || gpu.sybil ? 'border-danger' : gpu.health !== 'healthy' ? 'border-warning' : 'border-border');
@@ -142,9 +141,9 @@ export function AllocationTimeline() {
             <NowLine left={x(now)} />
             {rows.map(g => <div key={g.id} className="relative h-7 rounded-md bg-panel-2">
               <span title={`${g.project}${g.member ? ' / ' + g.member : ''}: ${g.count} × ${g.profile}, ${date(g.starts_at)} → ${date(g.ends_at)} (${g.status})`}
-                className={cn('absolute inset-y-0.5 flex items-center overflow-hidden rounded px-2 text-[11.5px] font-semibold text-primary-ink', grantTone[g.status] ?? 'bg-muted/40')}
+                className={cn('absolute inset-y-0.5 flex items-center overflow-hidden rounded px-1 text-[11.5px] font-semibold', grantTone[g.status] ?? 'bg-muted/40')}
                 style={{ left: x(g.starts_at) + '%', width: Math.max(0.8, x(g.ends_at) - x(g.starts_at)) + '%' }}>
-                <span className="truncate">{g.project}{g.member ? ` · ${g.member}` : ''} · {g.count}×{g.profile}</span></span></div>)}
+                <span className="truncate rounded bg-panel px-1 text-text">{g.project}{g.member ? ` · ${g.member}` : ''} · {g.count}×{g.profile}</span></span></div>)}
           </div>}</div>;
       })}</div>}
     </Panel>
@@ -156,8 +155,8 @@ export function AllocationTimeline() {
           <div className="relative h-6 rounded-md bg-panel-2"><NowLine left={x(now)} />{running.filter(w => w.placement.some(p => p.gpu_id === gpu)).map(w => {
             const end = w.deadline_at ?? now;
             return <a key={w.id} href={'#/platform/workloads/' + w.id} title={`${w.name} (${w.project}), started ${date(w.started_at)}, limit ${date(end)}`}
-              className="absolute inset-y-0.5 flex items-center overflow-hidden rounded bg-primary/80 px-1.5 text-[11px] font-semibold text-primary-ink hover:bg-primary"
-              style={{ left: x(w.started_at!) + '%', width: Math.max(0.8, x(end) - x(w.started_at!)) + '%' }}><span className="truncate">{w.name}</span></a>;
+              className="absolute inset-y-0.5 flex items-center overflow-hidden rounded bg-primary/80 px-1 text-[11px] font-semibold hover:bg-primary"
+              style={{ left: x(w.started_at!) + '%', width: Math.max(0.8, x(end) - x(w.started_at!)) + '%' }}><span className="truncate rounded bg-panel px-1 text-text">{w.name}</span></a>;
           })}</div></div>)}
       </div>}
       {active && running.length > 0 && <p className="mt-2 text-[12px] text-muted">{running.length} running · longest {hoursText(Math.max(...running.map(w => w.runtime_s ?? 0)))}</p>}
