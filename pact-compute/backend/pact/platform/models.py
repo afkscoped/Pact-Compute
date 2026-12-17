@@ -1,4 +1,4 @@
-"""Database tables of the allocation platform (migration 0009).
+"""Database tables of the allocation platform (migration 0009; agreements and offers 0010).
 
 All tables share pact.db.Base, so SQLite test databases get them from create_all and Alembic sees them.
 Timestamps are Unix seconds (float), as in the rest of the project. Credit amounts are integer cents of a credit.
@@ -485,3 +485,46 @@ class PlatformRule(Base):
     created_by: Mapped[str] = mapped_column(String(64))
     created_at: Mapped[float] = mapped_column(Float, default=time.time)
     blocked_count: Mapped[int] = mapped_column(Integer, default=0)
+
+
+# ---------------------------------------------------------------- contract-grounded agreements (migration 0010)
+
+class Offer(Base):
+    """A producer's (GPU owner's) standing offer: GPUs of one pool, a price per GPU-hour and an availability window.
+    `prices` keeps every price the producer has set, so the integrity lab can learn the producer's pricing automaton."""
+    __tablename__ = 'p_offers'
+    id: Mapped[str] = mapped_column(String(32), primary_key=True, default=uid)
+    org_id: Mapped[str] = mapped_column(String(32), index=True)
+    producer_member_id: Mapped[str] = mapped_column(String(32), index=True)
+    pool: Mapped[str] = mapped_column(String(40))
+    profile: Mapped[str] = mapped_column(String(24), default='whole')
+    max_count: Mapped[int] = mapped_column(Integer, default=1)
+    rate_cents_hour: Mapped[int] = mapped_column(Integer)  # per GPU unit-hour
+    available_from: Mapped[float] = mapped_column(Float)
+    available_until: Mapped[float] = mapped_column(Float)
+    terms: Mapped[str] = mapped_column(String(400), default='')
+    status: Mapped[str] = mapped_column(String(10), default='open')  # open withdrawn
+    prices: Mapped[list] = mapped_column(JSON, default=list)  # [{at, rate_cents_hour}]
+    created_at: Mapped[float] = mapped_column(Float, default=time.time)
+
+
+class Agreement(Base):
+    """A consumer project's plain-English service agreement against an offer, compiled clause by clause. The state
+    follows the agreement protocol automaton (pact.platform.agreements.TRANSITIONS); `trace` is its event log."""
+    __tablename__ = 'p_agreements'
+    __table_args__ = (Index('ix_p_agreements_org_state', 'org_id', 'state'),)
+    id: Mapped[str] = mapped_column(String(32), primary_key=True, default=uid)
+    org_id: Mapped[str] = mapped_column(String(32))
+    offer_id: Mapped[str] = mapped_column(String(32), index=True)
+    project_id: Mapped[str] = mapped_column(String(32), index=True)
+    consumer_member_id: Mapped[str] = mapped_column(String(32))
+    producer_member_id: Mapped[str] = mapped_column(String(32), index=True)
+    source: Mapped[str] = mapped_column(Text)
+    clauses: Mapped[list] = mapped_column(JSON)
+    terms: Mapped[dict] = mapped_column(JSON)
+    terms_digest: Mapped[str] = mapped_column(String(64))
+    state: Mapped[str] = mapped_column(String(12), default='compiled')
+    grant_id: Mapped[str | None] = mapped_column(String(32), index=True)
+    trace: Mapped[list] = mapped_column(JSON, default=list)
+    findings: Mapped[dict | None] = mapped_column(JSON)
+    created_at: Mapped[float] = mapped_column(Float, default=time.time)

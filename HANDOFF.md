@@ -4,7 +4,7 @@
 
 ## ⚠️ Before deploying (read first)
 
-**This batch needs migration 0009. The Neon database is at 0008 and needs `alembic upgrade head` before deploying, or console sign-in fails.** Console sign-in and every `/api/v1` request now read the v2 tables `p_user_profiles` and `p_session_meta` (migration 0009).
+**Since 17 Dec 2026 the head is migration 0010 (additive: `p_offers`, `p_agreements`); `alembic upgrade head` applies 0009 and 0010.** **This batch needs migration 0009. The Neon database is at 0008 and needs `alembic upgrade head` before deploying, or console sign-in fails.** Console sign-in and every `/api/v1` request now read the v2 tables `p_user_profiles` and `p_session_meta` (migration 0009).
 
 1. Back up the database first (`BACKUP_RESTORE.md`). It is the team's database: upgrade only, never downgrade, drop or reset.
 2. From `pact-compute/`, with `PACT_DATABASE_URL` pointing at it: `alembic upgrade head`.
@@ -363,6 +363,18 @@ Legend:
   - [x] Show that the limit holds. (GTX 1650: a 50 % share refused 3 GiB with 3.22 GiB free, 13 Dec 2026; the end-to-end scheduled fraction job is still open)
 - [ ] **G4 (P3, T)** Admission check: driver ↔ CUDA ↔ compute capability compatibility, with a clear refusal reason.
 
+#### P: Phase-1 governance loop on the platform
+- [x] **P1 (P1, S)** Contract-grounded agreements between producers and consumers. (17 Dec 2026, `sasha/contract-agreements`)
+  - [x] Offers from GPU owners (pool, share, count, price per GPU-hour, window, price history); a producer may offer only a pool whose machines are all theirs.
+  - [x] Plain-English agreement compiled by the Phase-1 contract compiler (`pact.policy`) and the shield grammar; every clause keeps its source span; unmatched or organisation-wide sentences are rejected with a reason, never guessed.
+  - [x] Agreement protocol automaton (drafted, compiled, accepted, active, completed/breached, declined, cancelled) with an independent trace checker and a SHA-256 terms digest.
+  - [x] Enforcement: acceptance creates the grant; shield clauses apply only to work on that grant (admission and placement); the total-charge clause caps admission; metering charges the pinned price.
+  - [x] Clause-level compliance audit with an explanation that quotes each clause; Completed or Breached at the end of the window.
+  - [x] CLI: `pact offers [list|publish|price|withdraw|audit]` and `pact agreements [list|check|propose|show|audit|accept|decline|cancel]` (`tests/test_platform_cli_agreements.py`).
+  - [x] Producers' pricing automata (`pact.audit.analyze_offers`) as `/offers/pricing-audit` and the `price_signalling` integrity detector.
+  - [ ] Carbon clauses (`prefer lower-carbon execution`, carbon limit, grid zone) are recorded but not enforced yet; wire them to the carbon-aware deferral of S3.
+  - [ ] Temperature and reputation clauses are enforced at placement but cannot be audited afterwards (placement-time readings are not stored).
+
 #### Workloads
 - [ ] **W1 (P3, T)** Add Stable Diffusion inference and a small real dataset (CIFAR-10 or Imagenette) download with a checksum.
 
@@ -383,6 +395,10 @@ Legend:
 
 ### 6. Progress log
 
+- 2026-12-17 (owner's agent, branch `sasha/contract-agreements` from `main` 8cce586): P1 done. The Phase-1 ideas (contract compiler, producer/consumer market, protocol automaton, behaviour auditor) were only in the legacy v1 modules, which the platform never imported. New `pact/platform/agreements.py`, models `Offer`/`Agreement`, migration 0010 (additive), 12 `/api/v2` routes (all in `tests/v2_policy.py`), hooks in `allocation.submit` / scheduler veto / `tick`, `metering` (pinned price) and `integrity` (`price_signalling`); console page `#/platform/agreements` (offers, clause composer with source highlighting, protocol trace, clause compliance, pricing automata). Tests: baseline 701 passed / 9 skipped (Python 3.14 with torch); after **741 passed / 9 skipped** (8 new in `tests/test_platform_agreements.py`, the rest are the authz matrix over the new routes); 3 head tests moved from 0009 to 0010; `alembic upgrade head`, `alembic check` (clean) and downgrade 0009 / upgrade on SQLite; frontend build clean and 57 tests pass. Checked over HTTP on a loopback server: two of eight sentences rejected with reasons, acceptance created an active grant, a 3-hour job was refused by the agreement's 2-hour clause, metering on the simulated A100 was 100 % verified and the audit showed the clauses kept. Not run: PostgreSQL for 0010.
+- 2026-12-17 (owner's agent, same branch): full-stack check on a scratch SQLite server: all 32 parameterless `/api/v2` GET routes 200; all 34 console pages load with no console errors; the `pact` CLI (login, fleet, jobs, verify, monitor, integrity, rules, twin on Alibaba openb, audit --verify) works. Added the missing `pact offers` / `pact agreements` CLI commands (2 tests). **Real GPU mixed with simulated ones:** the owner's RTX 4050 Laptop (driver 610.91, torch 2.11+cu128) enrolled as a bridge node next to 12 simulated A100/H100 GPUs in one fleet (13 GPUs, 1 real); passport 7.06 TFLOPS FP32, 167.8 GB/s. ResNet-50 training (batch 64, 160 px, synthetic labelled images: no dataset downloaded) ran on it at about 96 images/s, 99 % utilisation; L2 challenge passed, receipts intact, physics ok, GPU process ok, but **L4 fingerprint marked 2 of 21 intervals suspect ("looks like inference; declared train")**: the centroids are fitted on modelled telemetry (R2 open). Only verified intervals were charged. A second real job queued with an explained NO_CAPACITY reason. Not changed: `verification.py`, `catalog.py`, the workloads (Teammate A's areas).
+- DECISION (needs review): agreement clauses from the shield grammar are limited to the five patterns that can be scoped to one grant (runtime, GPUs per workload, quiet hours, temperature, reputation); per-role caps, pool pinning and borrowing stay organisation-wide rules for administrators. Alternative: let agreements add org-wide `p_rules`. Why not: one project's agreement would then constrain everyone.
+- DECISION (needs review): work on an agreement's grant is charged the agreement's pinned price per GPU unit-hour, without the rate card's performance factor or class multiplier. Alternative: rate card times a negotiated multiplier. Why: the consumer agreed to a number; the audit checks the metered price against that number.
 - 2026-12-16 (owner): Teammate A is unavailable for now, so Teammate B goes first. New file `TEAMMATE_B_START.md` (new order, files to read, agent prompt). B starts from `main` (A's batch 2 + review fixes + R5 already merged). Notes added to `HANDOFF_TEAMMATE_B.md`, `TEAMMATE_A_FINISH.md` and `TEAM_HANDOFF.md` §5.
 - 2026-12-16 DECISION: B's two-node L6 check (task 1, §2.4) moves to the end of B's batch and does not block B's PR; B doesn't change A's open areas (agent, verification, re-execution, metering, catalogue templates, measure/eval scripts and reports) to avoid conflicts when A returns. Alternative: B waits for A (rejected: A's return date is unknown and B's tasks don't depend on A's remaining work).
 - 2026-12-15 (owner): everything (TEAMMATE-A, batch-2 review fixes, A finish instructions, R5) pushed to `main` at the owner's request. CI on `sasha/batch-2-review` showed a flaky G1 test (`test_agent_sync_process_evidence_controls_interval_status`, ~30 % of runs): it started at an arbitrary second, but the server persists telemetry in whole 10 s buckets, so a late start left < 3 samples after the simulated restart. The test now starts on a 10 s boundary (reproduced by forcing a late start; 3 clean runs after the fix).

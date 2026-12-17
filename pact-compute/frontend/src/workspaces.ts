@@ -19,6 +19,7 @@ export const WORKSPACES: WorkspaceDef[] = [
       { path: '/compute/request', title: 'Request a GPU', icon: 'plus', group: 'My compute' },
       { path: '/platform/workloads', title: 'Workloads', icon: 'boxes', group: 'My compute' },
       { path: '/platform/allocations', title: 'Grants and quotas', icon: 'calendar', group: 'My compute' },
+      { path: '/platform/agreements', title: 'Contract agreements', icon: 'file', group: 'My compute' },
     ],
   },
   {
@@ -27,6 +28,7 @@ export const WORKSPACES: WorkspaceDef[] = [
     items: [
       { path: '/machines', title: 'My GPUs', icon: 'server', group: 'My machines' },
       { path: '/platform/fleet', title: 'Whole fleet', icon: 'grid', group: 'My machines' },
+      { path: '/platform/agreements', title: 'Offers and agreements', icon: 'file', group: 'My machines' },
     ],
   },
   {
@@ -41,6 +43,7 @@ export const WORKSPACES: WorkspaceDef[] = [
       { path: '/incidents', title: 'Incidents', icon: 'lifebuoy', group: 'Operate', roles: ['admin', 'operator'] },
       { path: '/platform/allocations', title: 'Quotas and grants', icon: 'calendar', group: 'Govern' },
       { path: '/platform/usage', title: 'Usage and budgets', icon: 'coins', group: 'Govern' },
+      { path: '/platform/agreements', title: 'Contract agreements', icon: 'file', group: 'Govern' },
       { path: '/platform/people', title: 'People and access', icon: 'users', group: 'Govern' },
       { path: '/team', title: 'Team and invitations', icon: 'users', group: 'Govern', roles: ['admin', 'operator'] },
     ],
