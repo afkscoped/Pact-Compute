@@ -115,23 +115,26 @@ def seed_platform(env):
 
 
 def join_real_gpu(env, python):
-    """Once: enroll this machine's GPU on the GPU platform as a node owned by demo-producer (pool `campus`), measure its
-    passport, and publish demo-producer's offer for it, so real and simulated GPUs are scheduled side by side."""
-    if (AGENT_HOME / 'config.json').exists():
-        return True
+    """Enroll this machine's GPU on the GPU platform as a node owned by demo-producer (pool `campus`), measure its passport,
+    and publish demo-producer's offer for it, so real and simulated GPUs are scheduled side by side. Each step runs once."""
     agent_env = {**env, 'PACT_AGENT_HOME': str(AGENT_HOME)}
-    admin = platform_client('admin', env['PACT_ADMIN_PASSWORD'])
-    r = admin.post('/nodes/enrollments', json={'node_id': 'lab-rtx', 'name': 'Lab RTX (real GPU)', 'pool': 'campus',
-                                               'owner': 'demo-producer', 'site': 'campus'})
-    r.raise_for_status()
-    subprocess.run([python, '-m', 'pact.platform.agent', 'enroll', '--server', URL, '--token', r.json()['enrollment_token']],
-                   cwd=ROOT, env=agent_env, check=True, capture_output=True)
-    subprocess.run([python, '-m', 'pact.platform.agent', 'benchmark'], cwd=ROOT, env=agent_env, check=True, capture_output=True)
-    market = json.loads((STATE / 'market-credentials.json').read_text())
-    producer = platform_client('demo-producer', market['demo-producer'])
-    producer.post('/offers', json={'pool': 'campus', 'profile': 'whole', 'max_count': 1, 'rate_credits_hour': 1.2, 'hours': 24 * 60,
-                                   'terms': 'Lab RTX for student projects'}).raise_for_status()
-    return True
+    if not (AGENT_HOME / 'config.json').exists():
+        admin = platform_client('admin', env['PACT_ADMIN_PASSWORD'])
+        r = admin.post('/nodes/enrollments', json={'node_id': 'lab-rtx', 'name': 'Lab RTX (real GPU)', 'pool': 'campus',
+                                                   'owner': 'demo-producer', 'site': 'campus'})
+        r.raise_for_status()
+        subprocess.run([python, '-m', 'pact.platform.agent', 'enroll', '--server', URL, '--token', r.json()['enrollment_token']],
+                       cwd=ROOT, env=agent_env, check=True, capture_output=True)
+        # Optional passport (FP32 TFLOPS, bandwidth); the agent exits non-zero after printing it, so the status is not checked.
+        subprocess.run([python, '-m', 'pact.platform.agent', 'benchmark'], cwd=ROOT, env=agent_env, capture_output=True)
+    offer = STATE / 'platform-offer.json'
+    if not offer.exists():
+        market = json.loads((STATE / 'market-credentials.json').read_text())
+        producer = platform_client('demo-producer', market['demo-producer'])
+        r = producer.post('/offers', json={'pool': 'campus', 'profile': 'whole', 'max_count': 1, 'rate_credits_hour': 1.2,
+                                           'hours': 24 * 60, 'terms': 'Lab RTX for student projects'})
+        r.raise_for_status()
+        offer.write_text(json.dumps({'offer_id': r.json()['id']}))
 
 
 def main():
