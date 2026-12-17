@@ -1,4 +1,5 @@
 """Digital twin: trace replay, determinism, and the effects the twin exists to show (reclaim and verification)."""
+import json
 import os
 import tempfile
 from pathlib import Path
@@ -69,3 +70,19 @@ def test_service_runs_variants_and_validates():
     fleet = [traces.TraceNode('lab-1', 'rtx-4090', 2, 'bridge'), traces.TraceNode('lab-2', 'tesla-t4', 4, 'native')]
     r = engine.run(engine.TwinConfig(hours=6, nodes=1), fleet=fleet)
     assert r['capacity_gpus'] == 6 and r['trace']['fleet_nodes'] == 2
+
+
+def test_runs_keep_a_replayable_timeline_per_result():
+    from pact.platform.twin import validation
+    doc = service.start('org-t', 'tester', {'trace': 'synthetic', 'nodes': 2, 'hours': 4, 'tenants': 2},
+                        [{'name': 'no reclaim', 'overrides': {'reclaim': False}}], wait=True)
+    assert doc['status'] == 'succeeded' and all(r['timeline']['events'] > 0 for r in doc['results'])
+    for index in (0, 1):
+        tl = service.timeline('org-t', doc['id'], index)
+        assert tl['name'] == doc['results'][index]['name'] and tl['provenance'] == 'simulated'
+        check = validation.check_timeline({'timeline': tl})
+        assert check['ok'] and check['final'] == {k: tl['summary'][k] for k in check['final']}
+    assert service.timeline('org-other', doc['id'], 0) is None  # another organisation's run
+    assert service.timeline('org-t', doc['id'], 2) is None      # no such result
+    stored = json.loads(service._path(doc['id']).read_text(encoding='utf-8'))['results'][0]['timeline']
+    assert set(stored) == {'events', 'jobs'}  # the run file keeps only the size; the events live in their own file

@@ -48,3 +48,19 @@ def test_openb_proxy_evidence():
         metric = 'seconds' if key == 'duration' else 'power_w'
         errors = [abs(r['predicted_' + metric] / r[metric] - 1) for r in data['runs']]
         assert len(errors) == 20 and round(sum(errors) * 100 / 20, 3) == item['value']
+
+
+def test_twin_validation_numbers_come_from_the_validation_report():
+    by_id = {e['id']: e for e in evidence.registry()['entries']}
+    d = json.loads(evidence.SOURCES['twin_validation'].read_text(encoding='utf-8'))
+    rc = d['known_answers']['quota reclaim and inference p95 wait (paper setup)']
+    rows = rc['per_seed']
+    ratio = sum(r['reclaim']['p95_started_s'] for r in rows) / sum(r['no_reclaim']['p95_started_s'] for r in rows) - 1
+    assert abs(by_id['twinval-reclaim-inference-p95-pooled']['value'] - ratio) < 1e-4 and by_id['twinval-reclaim-inference-p95-pooled']['n'] == len(rows) == 10
+    censored = by_id['twinval-reclaim-inference-p95-censored']
+    assert censored['ci95'][1] < 0 and censored['provenance'] == 'simulated'  # reclaim helps once unstarted jobs are counted
+    kai = {c['s1_file']: c for c in d['against_real_kai'] if not c['twin_overrides']}
+    run = kai['2026-12-17-20n-s1-a.json']
+    assert by_id['twinval-2026-12-17-20n-s1-a-allocation-error']['value'] == round(run['twin']['gpu_allocation'] - run['kai']['gpu_allocation'], 4)
+    assert abs(by_id['twinval-2026-12-17-100n-s1-allocation-error']['value']) < 0.02
+    assert not any(e['id'].startswith('twinval-') and 'cycle' in e['claim'] for e in by_id.values())  # sensitivity rows are not headline numbers

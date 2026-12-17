@@ -20,6 +20,7 @@ SOURCES = {
     'openb_gpu': ROOT / 'reports' / 'real-gpu' / 'gtx1650-openb-paced' / 'summary.json',
     'real_gpu': ROOT / 'reports' / 'real-gpu' / 'gtx-1650-2026-12-13.json',
     'twin': ROOT / 'paper' / 'data' / 'twin_results.json',
+    'twin_validation': ROOT / 'reports' / 'twin-validation' / 'twin_validation.json',
     'campus': ROOT / 'reports' / 'campus' / 'PACT_CAMPUS_RESULTS.md',
 }
 OBJECTIVES = {
@@ -146,6 +147,45 @@ def twin_entries():
     return out
 
 
+def twin_validation_entries():
+    """The twin's own validation (reports/twin-validation): the reclaim claim re-measured over 10 seeds, and the twin against
+    the real KAI Scheduler on the S1 slices."""
+    path = SOURCES['twin_validation']
+    d = json.loads(path.read_text(encoding='utf-8'))
+    cmd = 'PYTHONPATH=backend python scripts/twin_validation.py --seeds 10'
+    rc = d['known_answers']['quota reclaim and inference p95 wait (paper setup)']
+    n = len(rc['per_seed'])
+    note = f'Digital twin, Alibaba openb, 8 nodes, 24 h, seeds 1-{n}, after the borrowed-flag fix. See reports/twin-validation/README.md.'
+    started = rc["p95 over inference jobs that started (the paper's measure)"]
+    censored = rc['p95 counting jobs that never started at the window end (a lower bound for them)']
+    out = []
+    for key, block, claim, extra in (
+            ('pooled', started, 'ratio of the seed means, jobs that started', ' The paper quotes -71 % from seeds 1-5; with 10 seeds the interval includes zero.'),
+            ('censored', censored, 'ratio of the seed means, unstarted jobs counted as waiting to the window end', ' The measure to quote: it does not drop the longest waits.')):
+        b = block['ratio_of_means_bootstrap_95']
+        out.append(entry(f'twinval-reclaim-inference-p95-{key}', 'fair', f'Change in inference p95 wait when quota reclaim is on ({claim}, {n} seeds)',
+                         round(block['ratio_of_means'], 4), 'relative change', 'simulated', path, cmd, ci95=[round(b['low'], 4), round(b['high'], 4)], n=n,
+                         note=note + extra))
+    t = censored['paired_change_per_seed']
+    out.append(entry('twinval-reclaim-inference-p95-censored-per-seed', 'fair',
+                     f'Change in inference p95 wait when quota reclaim is on (mean of per-seed changes, unstarted jobs counted, {n} seeds)',
+                     round(t['mean'], 4), 'relative change', 'simulated', path, cmd, ci95=[round(t['low'], 4), round(t['high'], 4)], n=n,
+                     note=note + ' t interval over seeds.'))
+    for c in d['against_real_kai']:
+        if c['twin_overrides']:
+            continue  # sensitivity rows stay in the report
+        stem, err = c['s1_file'].removesuffix('.json'), c['error_twin_minus_kai']
+        tag = f'{c["settings"]["nodes"]} nodes ({c["settings"]["gpus"]} GPUs), {stem}'
+        kai_note = 'Twin (simulated) against the real KAI Scheduler on simulated KWOK nodes, same openb slice, seed, projects and quotas. One KAI run per row, no interval.'
+        out += [entry(f'twinval-{stem}-allocation-error', 'scale', f'Twin minus real KAI: GPU allocation, {tag}', err['gpu_allocation']['abs'], 'share (points / 100)',
+                      'simulated', path, cmd, n=c['per_job']['jobs'], note=kai_note),
+                entry(f'twinval-{stem}-wait-p95-error', 'scale', f'Twin against real KAI: relative error of the p95 wait, {tag}', err['wait_p95_all']['rel'], 'relative error',
+                      'simulated', path, cmd, n=c['per_job']['both_started'], note=kai_note),
+                entry(f'twinval-{stem}-same-outcome', 'scale', f'Jobs with the same end state in the twin and under real KAI, {tag}', c['per_job']['same_outcome_share'],
+                      'share', 'simulated', path, cmd, n=c['per_job']['jobs'], note=kai_note)]
+    return out
+
+
 ROW = re.compile(r'^\|\s*(markup_threshold|impulse_response|automaton_motif_active)\s*\|\s*([\d.]+)\s*\|\s*([\d.]+)\s*\|\s*([\d.]+)\s*\|\s*([\d.]+)\s*\|')
 
 
@@ -168,7 +208,8 @@ def campus_entries():
 def _build(stamp):
     entries, missing = [], []
     for name, fn in (('s1', s1_entries), ('verifier', verifier_entries), ('real_gpu', real_gpu_entries),
-                     ('openb_gpu', openb_gpu_entries), ('twin', twin_entries), ('campus', campus_entries)):
+                     ('openb_gpu', openb_gpu_entries), ('twin', twin_entries), ('twin_validation', twin_validation_entries),
+                     ('campus', campus_entries)):
         try:
             entries += fn()
         except (OSError, KeyError, ValueError, IndexError) as error:

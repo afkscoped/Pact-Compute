@@ -362,12 +362,12 @@ Legend:
 
 #### S: Simulation at scale (plan phase F)
 - [x] **S1 (P2, T)** Replay the openb trace in real time into the KWOK cluster with 100–500 fake nodes, through KAI. (17 Dec 2026, `sasha/batch-3-round-2`: 20 nodes twice, 100 nodes once; larger sizes do not fit on a 16 GB laptop. SIMULATED nodes and GPUs, REAL KAI. Results: `reports/s1/README.md`)
-- [ ] **S2 (P2, T)** Compare the embedded twin's decisions with the real KAI's on the same trace.
-  - [ ] Utilisation.
-  - [ ] Wait time.
-  - [ ] Reclaim count.
-  - [ ] Fixed seeds.
-  - [ ] A results table.
+- [x] **S2 (P2, T)** Compare the embedded twin's decisions with the real KAI's on the same trace. (17 Dec 2026, `sasha/twin-validation-3d`: twin replayed on the exact S1 slices and compared with the recorded KAI runs, not a new live run. Results: `reports/twin-validation/README.md` section 5)
+  - [x] Utilisation.
+  - [x] Wait time.
+  - [x] Reclaim count.
+  - [x] Fixed seeds.
+  - [x] A results table.
 - [x] **S3 (P3, T)** Carbon-aware policy on the live NESO series vs. the baseline. (12 Dec 2026, `sasha/batch-1`; in the embedded twin: `carbon_aware`, `carbon_defer_hours`)
 
 #### G: GPU driver and CUDA depth (plan phase G)
@@ -480,6 +480,7 @@ Legend:
 - 2026-12-12 (branch `sasha/fix-v1-login-bypass`): the console sign-in `/api/v1/session` skipped the account lock, suspension and MFA that `/api/v2/auth/login` enforces, and `/api/v2` accepted its cookie (an MFA account reached `/api/v2` with only a password; a suspended account could sign back in to the console). It now uses `identity.login`; v1 requests also refuse sessions v2 refuses; the sign-in form asks for the code when MFA is enrolled. Tests: `tests/test_login_parity.py` (3 of 5 fail before the fix). Also verified this day on a fresh clone: Python 3.12 lock install, migrations and `tests/postgres` on a local PostgreSQL 16 (via `pgserver`).
 - 2026-12-12: Merged into `main` (PR #7). CI found a flaky reclaim tie-break (in-quota job reclaimed before borrowed work when start times tied) and a stale migration-head test; both fixed. CI applied migration 0009 cleanly on PostgreSQL 18.
 - 2026-12-11: Platform implemented; live Kubernetes verified on Docker Desktop; audit and plan written (`PACT-Compute_Plan_v3.md`); this handoff written. Next: H1, H2, R1, C1, U1.
+- 2026-12-17 (agent, branch `sasha/twin-validation-3d`): **digital twin validated, 3D twin view added.** Report `reports/twin-validation/README.md` + JSON (`scripts/twin_validation.py --seeds 10`, 14.5 min). Two twin bugs fixed with failing tests first: the summary lost requeued, truncated and oversize jobs (new `jobs_in_trace` … `jobs_requeued_at_end` add up), and running work never reached the scheduler marked borrowed (`over_quota`), unlike the live platform. Conservation (17,242 events replayed independently), determinism and known answers pass. **Reclaim claim:** −71 % reproduces only on seeds 1-5; over 10 seeds −31 % (CI −65 % to +13 %), −47 % (CI −66 % to −29 %) when unstarted jobs are counted: quote about −45 %. Trace mix within 2.4 points; arrivals compressed 45-71×; durations fail a strict KS test (median +10 %). **Twin vs real KAI (S2/RQ5):** allocation within 1 point at 20 and 100 nodes, p95 wait −20 % to +10 %, median wait 2× (30 s cycle), less than half of KAI's evictions at 20 nodes (no consolidation), 83-87 % same per-job outcome. New page `#/platform/twin3d` (three.js via @react-three/fiber, lazy chunk 932 KB / 247 KB gzip; main bundle has no three.js): live fleet or replay of a twin run via new `GET /api/v2/twin/runs/{id}/timeline`; twin reads now include researchers. Registry entries `twinval-*`. Tests: touched files + authz 540 passed / 4 skipped; frontend 79 pass; build clean. Not run: full suite, a browser check of the 3D page.
 
 ## PACT-Campus — 5 December 2026 (branch `campus-automata`, local commits only, nothing pushed)
 
