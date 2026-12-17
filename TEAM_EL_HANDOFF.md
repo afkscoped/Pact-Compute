@@ -1,5 +1,7 @@
 # Team handoff: the teachers' changes, 17–18 Dec 2026 (owner, Teammate A Nithesh, Teammate B Sashank)
 
+**17 Dec EL update** — Read [the implementation audit](EL_IMPLEMENTATION_AUDIT.md) before the earlier instructions below. The GPU implementation at f2b4ba7 adds targeted placement, replay tooling, agent measurements and a paced single-card OpenB proxy. Physical replay agreement, simultaneous five-device load and L4 recalibration remain unproven. Owner should reconcile the results registry with the slides. B should supply matched KAI traces and configuration. A should validate telemetry before fitting L4.
+
 Written by the owner's agent on 17 Dec 2026 (night) so that anyone on the team can carry on if the owner's credits run
 out. Section 3 is for Teammate A (has a GPU), section 3b for Teammate B (no NVIDIA GPU). Everyone reads sections 1, 2, 4
 and 5.
