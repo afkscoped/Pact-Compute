@@ -8,6 +8,7 @@ ADMIN = ('admin',)
 OPS = ('admin', 'operator')
 READ_ALL = ('admin', 'operator', 'auditor')
 AUDIT = ('admin', 'auditor')
+NOT_AUDITOR = ('admin', 'operator', 'researcher', 'consumer', 'submitter', 'producer', 'reviewer')  # then project membership decides
 
 V2_POLICY = {
     ('POST', '/api/v2/auth/login'): (PUBLIC, None),
@@ -19,6 +20,7 @@ V2_POLICY = {
     ('POST', '/api/v2/k8s/admission/{key}'): (WEBHOOK, None),
     # self service
     ('GET', '/api/v2/me'): (AUTHED, None),
+    ('GET', '/api/v2/why'): (AUTHED, None),  # explanations; scoped inside (own projects unless READ_ALL, people page READ_ALL)
     ('POST', '/api/v2/me/password'): (AUTHED, None),
     ('POST', '/api/v2/me/mfa/begin'): (AUTHED, None),
     ('POST', '/api/v2/me/mfa/confirm'): (AUTHED, None),
@@ -45,12 +47,12 @@ V2_POLICY = {
     ('GET', '/api/v2/projects'): (AUTHED, None),
     ('POST', '/api/v2/projects'): (AUTHED, ADMIN),
     ('PATCH', '/api/v2/projects/{project_id}/quota'): (AUTHED, ADMIN),
-    ('POST', '/api/v2/projects/{project_id}/members'): (AUTHED, None),  # project leads and admins (object-level)
-    ('DELETE', '/api/v2/projects/{project_id}/members/{member_id}'): (AUTHED, None),
+    ('POST', '/api/v2/projects/{project_id}/members'): (AUTHED, NOT_AUDITOR),  # project leads and admins (object-level)
+    ('DELETE', '/api/v2/projects/{project_id}/members/{member_id}'): (AUTHED, NOT_AUDITOR),
     # grants
     ('GET', '/api/v2/grants'): (AUTHED, None),
     ('POST', '/api/v2/grants'): (AUTHED, ADMIN),
-    ('POST', '/api/v2/grants/request'): (AUTHED, None),  # project members ask; an admin approves
+    ('POST', '/api/v2/grants/request'): (AUTHED, NOT_AUDITOR),  # project members ask; an admin approves
     ('POST', '/api/v2/grants/{grant_id}/approve'): (AUTHED, ADMIN),
     ('POST', '/api/v2/grants/{grant_id}/extend'): (AUTHED, ADMIN),
     ('POST', '/api/v2/grants/{grant_id}/revoke'): (AUTHED, ADMIN),
@@ -70,12 +72,12 @@ V2_POLICY = {
     ('POST', '/api/v2/agreements/{agreement_id}/cancel'): (AUTHED, None),  # the parties or an administrator
     # workloads (project membership decides)
     ('GET', '/api/v2/templates'): (AUTHED, None),
-    ('POST', '/api/v2/workloads'): (AUTHED, None),
+    ('POST', '/api/v2/workloads'): (AUTHED, NOT_AUDITOR),
     ('POST', '/api/v2/workloads/estimate'): (AUTHED, None),  # read-only quote; project membership decides
     ('GET', '/api/v2/workloads'): (AUTHED, None),
     ('GET', '/api/v2/workloads/{workload_id}'): (AUTHED, None),
-    ('POST', '/api/v2/workloads/{workload_id}/cancel'): (AUTHED, None),
-    ('POST', '/api/v2/workloads/{workload_id}/resume'): (AUTHED, None),
+    ('POST', '/api/v2/workloads/{workload_id}/cancel'): (AUTHED, NOT_AUDITOR),
+    ('POST', '/api/v2/workloads/{workload_id}/resume'): (AUTHED, NOT_AUDITOR),
     ('GET', '/api/v2/workloads/{workload_id}/logs'): (AUTHED, None),
     ('GET', '/api/v2/workloads/{workload_id}/metrics'): (AUTHED, None),
     ('GET', '/api/v2/workloads/{workload_id}/verify'): (AUTHED, None),
@@ -123,6 +125,7 @@ V2_POLICY = {
     ('GET', '/api/v2/stream'): (AUTHED, None),  # live notices, scoped per role inside (platform/feed.py)
     ('GET', '/api/v2/carbon'): (AUTHED, None),  # public NESO grid data, same for every tenant
     # cluster and twin
+    ('POST', '/api/v2/cluster/build'): (AUTHED, OPS),  # quotas and the Kubernetes switch: admin only (inside)
     ('GET', '/api/v2/k8s/manifests'): (AUTHED, OPS),
     ('GET', '/api/v2/k8s/fake-gpu-values'): (AUTHED, OPS),
     ('GET', '/api/v2/k8s/status'): (AUTHED, READ_ALL),
@@ -172,5 +175,6 @@ BODIES = {
     '/api/v2/rules/{rule_id}/status': {'status': 'disabled'},
     '/api/v2/rules/check': {'action': {}},
     '/api/v2/settings/{key}': {},
+    '/api/v2/cluster/build': {'node_ids': ['nope'], 'pool': 'probe'},
     '/api/v2/twin/runs': {'base': {'trace': 'synthetic', 'nodes': 1, 'hours': 0.5}},
 }

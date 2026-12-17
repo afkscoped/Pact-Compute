@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { DATA_SOURCES, GLOSSARY, PAGE_HELP, PANEL_HELP, ROLE_GUIDES } from '../src/help/content.ts';
+import { navFor, workspacesFor } from '../src/workspaces.ts';
 
 const SRC = new URL('../src/', import.meta.url);
 const files = readdirSync(SRC).filter(name => name.endsWith('.tsx')).map(name => ({ name, text: readFileSync(new URL(name, SRC), 'utf8') }));
@@ -73,11 +74,21 @@ test('every page explanation has steps and every glossary word used is defined',
 
 test('role guides cover every login and link to real pages', () => {
   const routes = new Set(['/', '/market', '/bookings', '/jobs', '/jobs/new', '/agreements', '/capacity', '/credits', '/team', '/incidents',
-    '/explain', '/research', '/data', '/learn', '/campus', '/campus/policies', '/campus/audit', '/campus/simulate', '/campus/results']);
-  assert.deepEqual(ROLE_GUIDES.map(guide => guide.id).sort(), ['admin', 'consumer', 'producer', 'research', 'reviewer']);
+    '/explain', '/research', '/data', '/learn', '/campus', '/campus/policies', '/campus/audit', '/campus/simulate', '/campus/results',
+    '/compute', '/compute/request', '/machines', '/control', '/control/builder', '/platform/fleet', '/platform/workloads', '/platform/health', '/platform/allocations',
+    '/platform/usage', '/platform/people', '/platform/integrity']);
+  assert.deepEqual(ROLE_GUIDES.map(guide => guide.id).sort(), ['admin', 'auditor', 'consumer', 'operator', 'producer', 'research', 'researcher', 'reviewer']);
   for (const guide of ROLE_GUIDES) for (const step of guide.steps) assert.ok(routes.has(step.to), step.to);
   const main = readFileSync(new URL('main.tsx', SRC), 'utf8');
-  for (const route of routes) if (route !== '/jobs/new') assert.ok(main.includes(`'${route}'`), 'main.tsx routes ' + route);
+  for (const route of routes) if (route !== '/jobs/new' && !route.startsWith('/platform/')) assert.ok(main.includes(`'${route}'`), 'main.tsx routes ' + route);
+});
+
+test('a guide only sends a role to pages in that role\'s own menu', () => {
+  for (const guide of ROLE_GUIDES.filter(g => g.id !== 'research')) {
+    const menu = workspacesFor(guide.id).flatMap(w => navFor(w, guide.id)).map(item => item.path);
+    assert.ok(menu.length, guide.id + ' is a role');
+    for (const step of guide.steps) assert.ok(menu.includes(step.to), `${guide.id}: ${step.title} → ${step.to}`);
+  }
 });
 
 test('every data source says what is real and how it was used', () => {

@@ -243,6 +243,18 @@ def transition(db, actor, node_id, target, reason=''):
     return node
 
 
+def move_node(db, actor, node_id, pool):
+    """Put a node in another pool. Its running work was admitted for the old pool, so the node must be idle."""
+    node = db.get(Node, node_id)
+    if not node or node.org_id != actor.org_id:
+        raise InventoryError(404, 'Node not found.')
+    if running_on(db, node.id):
+        raise InventoryError(409, f'Node {node.id} has running work. Drain it first, or wait until its work has finished.')
+    before, node.pool = node.pool, pool
+    audit_chain.append(db, node.org_id, actor, 'node.pool', 'node', node.id, previous=before, pool=pool)
+    return node
+
+
 def running_on(db, node_id):
     rows = db.scalars(select(Workload).where(Workload.status.in_(ACTIVE)))
     return [w for w in rows if any(p.get('node_id') == node_id for p in (w.placement or []))]
@@ -258,7 +270,7 @@ def set_sharing(db, actor, gpu_id, mode, mig_layout=None):
     if mode not in SHARING:
         raise InventoryError(400, f'Sharing mode must be one of {", ".join(SHARING)}.')
     if any(p.get('gpu_id') == gpu_id for w in running_on(db, node.id) for p in w.placement):
-        raise InventoryError(409, 'Repartitioning needs an idle GPU. Drain the node or wait for its workloads.')
+        raise InventoryError(409, f'GPU {gpu_id} has running work. Changing its layout needs an idle GPU: drain the node first, or wait for its workloads.')
     if mode == 'mig':
         if gpu.catalog_id not in catalog.MIG:
             raise InventoryError(400, f'{gpu.model} does not support MIG. MIG needs an A100 or H100 class GPU.')
@@ -373,15 +385,21 @@ def workload_samples(db, workload_id, since=0.0, until=None):
 
 # ---------------------------------------------------------------- views
 
-def gpu_view(gpu, live=True, claims=None):
+STALE_S = 30  # a reading older than this is not shown as the GPU's current state
+
+
+def gpu_view(gpu, live=True, claims=None, now=None):
     latest = HUB.latest(gpu.id) if live else None
     metrics = latest[1] if latest else (gpu.last_metrics or {})
+    at = latest[0] if latest else (gpu.last_metrics or {}).get('at')
+    if live and metrics and (at is None or (now or time.time()) - at > STALE_S):
+        metrics = {}  # e.g. an agent that stopped reporting: an old busy reading must not look current
     return {'id': gpu.id, 'index': gpu.index, 'model': gpu.model, 'catalog_id': gpu.catalog_id, 'uuid': gpu.uuid,
             'vram_mib': gpu.vram_mib, 'compute_capability': gpu.compute_capability, 'sharing': gpu.sharing,
             'mig_layout': gpu.mig_layout, 'health': gpu.health, 'perf_factor': gpu.perf_factor,
             'perf_source': 'measured' if gpu.passport.get('measured') else 'estimated',
             'reputation': round(gpu.rep_alpha / (gpu.rep_alpha + gpu.rep_beta), 3), 'passport': gpu.passport,
-            'metrics': metrics, 'metrics_at': latest[0] if latest else gpu.last_metrics.get('at'),
+            'metrics': metrics, 'metrics_at': at,
             'sybil': sybil_reason((claims or {}).get(gpu.id))}
 
 

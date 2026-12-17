@@ -171,8 +171,8 @@ nvidia-smi
 
 ## 4. Bring-up checklist (in order)
 1. Teammate A: create the Tailscale tailnet and invite the owner and Teammate B (`HANDOFF_TEAMMATE_A.md` 2.4). Owner: invite both to GitHub, generate the hub secrets (section 3b) into the password manager.
-2. Hub: install Docker Desktop (or Docker Engine on Linux), clone to a short path, copy `deploy/compose.env.example` to `deploy/compose.env` and fill it from section 3b.
-3. `docker compose up -d --build` (after H3 is merged; until then: venv + uvicorn as in `HANDOFF.md` §3.3 with a local PostgreSQL or SQLite). The entrypoint migrates; `GET /api/health` → `migrations: current`.
+2. Hub: install Docker Desktop (or Docker Engine on Linux), clone to a short path, run `powershell -ExecutionPolicy Bypass -File deploy\new-compose-env.ps1` (or copy `deploy/compose.env.example` and fill it from section 3b), then store the values in the password manager. See `deploy/COMPOSE.md`.
+3. `docker compose up -d --build` (H3, on branch `sasha/batch-3-deploy-ui-sim` until merged; without it: venv + uvicorn as in `HANDOFF.md` §3.3 with a local PostgreSQL or SQLite). The entrypoint migrates; `GET /api/health` → `migrations: current`.
 4. Expose over the tailnet with HTTPS (`tailscale serve`), set `PACT_URL` to that address.
 5. Owner signs in, changes the admin password, enrols MFA, creates the two accounts and the pools/projects/quotas, turns on `admin_mfa_required`.
 6. For each GPU node: create an enrolment token, send it privately, node owner runs the agent steps (section 3d). Node shows *ready* in the Control room fleet map.
@@ -197,4 +197,4 @@ Why this order: A changes the agent, verification and templates; B's work (deplo
 * The `events` table grows by one row per 10 s per running workload.
 * R4 sybil detection does not cover Kubernetes pools; usage report carbon uses the fixed grid factor.
 * The v1/v2 workspace-switch mismatch (HANDOFF.md known issues).
-* H6 never run against a live Prometheus/Grafana.
+* H6 ran live on 16 Dec 2026 with simulated GPUs only; not yet with a real GPU.

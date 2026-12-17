@@ -1,0 +1,7 @@
+apiVersion: 1
+providers:
+  - name: PACT-Compute
+    type: file
+    allowUiUpdates: false   # change grafana-pact-gpus.json in git instead
+    options:
+      path: /var/lib/grafana-dashboards

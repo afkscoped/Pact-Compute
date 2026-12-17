@@ -1,6 +1,10 @@
 # PACT-Compute deployment
 
-Current RC status, 13 November 2026: local regression, clean source packaging and Linux startup checks passed. **The actual Docker image and current hosted deployment remain unverified.** No push, production migration, cloud-resource creation or deployment change was performed.
+**One machine (the team hub or your PC): use Docker Compose, [deploy/COMPOSE.md](deploy/COMPOSE.md).** It runs the API and its own PostgreSQL with one command. Verified on 16 December 2026 on Docker Desktop: image build, migrations on an empty PostgreSQL 16, sign-in, restart and backup/restore. The rest of this file describes the older hosted (Render/Neon) deployment.
+
+**Kubernetes: use the Helm chart, [deploy/HELM.md](deploy/HELM.md).** It runs PACT as one pod with your own PostgreSQL. Verified on 16 December 2026 on the local dev cluster with simulated GPUs; not yet on a hosted cluster.
+
+Current RC status, 13 November 2026: local regression, clean source packaging and Linux startup checks passed. **The current hosted deployment remains unverified** (the Docker image has been built and run since, on 16 December 2026, with Compose). No push, production migration, cloud-resource creation or deployment change was performed.
 
 Read the [RC assessment](reports/release-candidate/RELEASE_ASSESSMENT.md), [exact hosted staging procedure](reports/release-candidate/HOSTED_STAGING_VERIFICATION.md) and [external requirements](reports/release-candidate/EXTERNAL_REQUIREMENTS.md) before any release action. The completed local milestone is retained in [reports/final-validation](reports/final-validation/FINAL_RELEASE_ASSESSMENT.md).
 
@@ -14,7 +18,7 @@ Historical HANDOFF records Render Docker service `pact-compute-sasha` at `https:
 | --- | --- |
 | Frontend | Node 24 build stage; API serves bundled React/TypeScript files |
 | API + research worker | Python 3.12 image with pinned runtime/S3 dependencies. Entrypoint optionally migrates/imports, then `pact.service` supervises worker and uvicorn; unexpected child exit stops the service |
-| Database | PostgreSQL for hosting; SQLite for isolated local checks. Current schema head `0008` (credit wallets and ledger) |
+| Database | PostgreSQL for hosting; SQLite for isolated local checks. Current schema head `0009` (GPU platform v2 tables) |
 | GPU runner | Separate owner-controlled NVIDIA host with its own pinned GPU environment, scoped enrollment token and model digest; not part of the API image |
 | Artifacts | Local `$PACT_STATE_DIR/artifacts` or implemented S3-compatible backend. Hosting requires verified durable storage and matching backups |
 | Research/data state | Dataset snapshots and evaluation files under state directory; regenerable/importable separately from content-addressed artifacts |

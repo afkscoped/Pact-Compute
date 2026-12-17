@@ -7,13 +7,17 @@ test('consumer signup, reviewer invitation and inbox approval work across isolat
   const suffix = Date.now().toString(36);
   const password = 'local-browser-fixture-password';
   await page.goto('/');
+  const loginForm = page.getByRole('form', { name: 'Welcome back' });
+  await expect(loginForm).toBeVisible();
+  await expect.poll(() => loginForm.evaluate(form => form.getAnimations()
+    .filter(animation => animation.playState === 'running' && animation.effect?.getTiming().iterations !== Infinity).length)).toBe(0);
   const loginAudit = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa']).analyze();
   await page.getByRole('button', { name: 'Create account', exact: true }).click();
   await page.getByLabel('Organization name').fill('Browser validation ' + suffix);
   await page.getByLabel('Username', { exact: true }).fill('consumer-' + suffix);
   await page.getByLabel('Password', { exact: true }).fill(password);
   await page.getByRole('button', { name: 'Create account', exact: true }).click();
-  await expect(page.getByRole('heading', { name: 'Explainable AI', exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Learn', level: 1, exact: true })).toBeVisible();  // new accounts start with the guides
   await page.goto('/#/team');
   const invitation = page.waitForResponse(response => response.url().endsWith('/api/v1/invitations') && response.request().method() === 'POST');
   await page.getByRole('button', { name: 'Create invitation code' }).click();
@@ -38,7 +42,7 @@ test('consumer signup, reviewer invitation and inbox approval work across isolat
     await expect(card).toBeVisible();
     await card.getByRole('button', { name: 'Approve', exact: true }).click();
     await expect.poll(async () => (await (await page.request.get('/api/v1/policies/' + draft.id)).json()).status).toBe('approved');
-    await page.goto('/#/');
+    await page.goto('/#/overview');
     await page.reload();
     await expect(page.getByRole('heading', { name: 'Welcome, consumer-' + suffix })).toBeVisible();
     // Keyboard skip navigation and narrow-screen layout are actual browser checks.
@@ -66,9 +70,9 @@ test('consumer signup, reviewer invitation and inbox approval work across isolat
     await recovered;
     await expect(page.getByText('Live updates', { exact: true })).toBeVisible();
     await expect(page.getByRole('button', { name: 'Try again', exact: true })).toHaveCount(0);
-    await page.getByRole('button', { name: 'Open navigation' }).click();
-    await page.getByRole('button', { name: 'Sign out' }).click();
-    await expect(page.getByRole('heading', { name: 'Sign in to your workspace' })).toBeVisible();
+    await page.getByRole('button', { name: 'Account menu for consumer-' + suffix }).click();
+    await page.getByRole('menuitem', { name: 'Sign out' }).click();
+    await expect(page.getByRole('heading', { name: 'Welcome back' })).toBeVisible();
     expect((await page.request.get('/api/v1/session')).status()).toBe(401);
   } finally { await reviewerContext.close(); }
 });
@@ -81,7 +85,7 @@ test('operator explores a policy revision and resolves a stale-heartbeat fixture
   await page.getByLabel('Username', { exact: true }).fill('admin');
   await page.getByLabel('Password', { exact: true }).fill(credentials.admin_password);
   await page.getByRole('button', { name: 'Sign in', exact: true }).click();
-  await expect(page.getByRole('heading', { name: 'Operations overview' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Control room', level: 1 })).toBeVisible();
   const runner = await (await page.request.post('/api/v1/runners', { data: { name: 'Browser heartbeat fixture ' + Date.now() } })).json();
   expect((await page.request.post('/api/v1/runners/' + runner.id + '/heartbeat', {
     headers: { Authorization: 'Bearer ' + runner.token }, data: { device: 'Non-executing browser fixture', vram_mib: 0, ready: false },
@@ -94,6 +98,11 @@ test('operator explores a policy revision and resolves a stale-heartbeat fixture
   await page.reload();
   await page.getByLabel('Job name').fill('What-if browser fixture');
   await page.getByLabel('Approved agreement').selectOption(original.id);
+  // The what-if search needs a runner that reports enough memory. This one only reports; nothing is ever run on it.
+  const capable = await (await page.request.post('/api/v1/runners', { data: { name: 'Browser inventory fixture ' + Date.now() } })).json();
+  expect((await page.request.post('/api/v1/runners/' + capable.id + '/heartbeat', {
+    headers: { Authorization: 'Bearer ' + capable.token }, data: { device: 'Non-executing browser fixture', vram_mib: 6144, ready: true },
+  })).ok()).toBeTruthy();
   await page.getByRole('button', { name: 'Preview placement', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'What would make this feasible?' })).toBeVisible();
   const option = page.locator('article').filter({ hasText: 'Would use' }).first();

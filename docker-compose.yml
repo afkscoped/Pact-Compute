@@ -1,0 +1,119 @@
+# PACT-Compute on one machine: the API (console, controller, research worker) and its own PostgreSQL.
+# First start and daily use: deploy/COMPOSE.md. All settings come from deploy/compose.env (gitignored). There is no
+# ${...} substitution here on purpose: a root .env file or a shell variable must never redirect this stack to another
+# database. Every port is published on 127.0.0.1 only.
+name: pact-compute
+
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    env_file: deploy/compose.env
+    environment:
+      POSTGRES_DB: pact
+      # The shared env file also holds the API's secrets; the database does not need them.
+      PACT_DATABASE_URL: ""
+      PACT_ADMIN_PASSWORD: ""
+      PACT_SIGNING_SECRET: ""
+      PACT_RUNNER_TOKEN: ""
+      PACT_K8S_WEBHOOK_KEY: ""
+      GROQ_API_KEY: ""
+      GF_SECURITY_ADMIN_PASSWORD: ""
+    volumes:
+      - pact-pg:/var/lib/postgresql/data
+    healthcheck:
+      # -h: over TCP, because the temporary server that initialises an empty volume answers on the socket only.
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U $$POSTGRES_USER -d pact"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+      start_period: 30s
+
+  api:
+    build: .
+    image: pact-compute
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    env_file: deploy/compose.env
+    environment:
+      PACT_DB_TLS: "0"            # the database is only reachable inside this compose network
+      PACT_RUN_MIGRATIONS: "1"    # the entrypoint runs `alembic upgrade head` before the API starts
+      PACT_STATE_DIR: /data
+      PORT: "8765"
+      POSTGRES_PASSWORD: ""       # the API uses PACT_DATABASE_URL
+      GF_SECURITY_ADMIN_PASSWORD: ""
+    ports:
+      - "127.0.0.1:8765:8765"
+    volumes:
+      - pact-data:/data
+    healthcheck:                  # the image's own check, with time for migrations and the dataset import
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8765/api/health', timeout=4)"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 120s
+
+  # docker compose --profile monitoring up -d     (needs the scraper's token first: deploy/COMPOSE.md, Monitoring)
+  prometheus:
+    image: prom/prometheus:v3.17.0
+    profiles: [monitoring]
+    restart: unless-stopped
+    entrypoint: ["sh", "-c", "[ -s /etc/prometheus/secrets/pact-token ] || { echo 'Missing pact-compute/deploy/monitoring/secrets/pact-token: create it first (deploy/COMPOSE.md, Monitoring).' >&2; exit 1; }; exec /bin/prometheus --config.file=/etc/prometheus/prometheus.yml --storage.tsdb.path=/prometheus"]
+    depends_on:
+      api:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:9090:9090"
+    volumes:
+      - ./pact-compute/deploy/monitoring/prometheus.compose.yml:/etc/prometheus/prometheus.yml:ro
+      - ./pact-compute/deploy/monitoring/secrets:/etc/prometheus/secrets:ro   # gitignored; holds pact-token
+      - pact-prometheus:/prometheus
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:9090/-/healthy"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+
+  grafana:
+    image: grafana/grafana:13.3.3
+    profiles: [monitoring]
+    restart: unless-stopped
+    depends_on:
+      prometheus:
+        condition: service_healthy
+    env_file: deploy/compose.env
+    environment:
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+      GF_ANALYTICS_CHECK_FOR_UPDATES: "false"
+      GF_PLUGINS_PREINSTALL_DISABLED: "true"    # the Prometheus data source is in the image; download nothing at start
+      # Grafana only needs GF_SECURITY_ADMIN_PASSWORD from the shared env file.
+      POSTGRES_PASSWORD: ""
+      PACT_DATABASE_URL: ""
+      PACT_ADMIN_PASSWORD: ""
+      PACT_SIGNING_SECRET: ""
+      PACT_RUNNER_TOKEN: ""
+      PACT_K8S_WEBHOOK_KEY: ""
+      GROQ_API_KEY: ""
+    # Without a password Grafana would silently use admin/admin.
+    entrypoint: ["sh", "-c", "[ -n \"$$GF_SECURITY_ADMIN_PASSWORD\" ] || { echo 'Set GF_SECURITY_ADMIN_PASSWORD in deploy/compose.env (see compose.env.example).' >&2; exit 1; }; exec /run.sh"]
+    ports:
+      - "127.0.0.1:3000:3000"
+    volumes:
+      - ./pact-compute/deploy/monitoring/grafana/provisioning/datasources:/etc/grafana/provisioning/datasources:ro
+      - ./pact-compute/deploy/monitoring/grafana/provisioning/dashboards:/etc/grafana/provisioning/dashboards:ro
+      - ./pact-compute/deploy/monitoring/grafana-pact-gpus.json:/var/lib/grafana-dashboards/grafana-pact-gpus.json:ro
+      - pact-grafana:/var/lib/grafana
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:3000/api/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 60s
+
+volumes:
+  pact-pg:      # the database
+  pact-data:    # artifacts, workload logs, datasets and the first-start secrets; back up together with pact-pg
+  pact-prometheus:   # collected metrics (monitoring profile)
+  pact-grafana:

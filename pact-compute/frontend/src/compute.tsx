@@ -71,7 +71,7 @@ pact verify <job-id> # receipts, challenges, physics, fingerprint`}</pre>
 
 function JobCard({ w }: { w: Workload }) {
   const tone = statusTone(w.status);
-  return <a href={'#/platform/workloads/' + w.id} className="group block rounded-card border border-border bg-panel p-4 text-text shadow-card transition-colors hover:border-primary-line">
+  return <a href={'#/platform/workloads/' + w.id} className="group block min-w-0 rounded-card border border-border bg-panel p-4 text-text shadow-card transition-colors hover:border-primary-line">
     <div className="flex items-start gap-3">
       <Ring value={w.progress?.fraction} label={'Progress of ' + w.name} />
       <div className="min-w-0 flex-1">

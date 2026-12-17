@@ -53,6 +53,12 @@ def test_dashboard_uses_a_datasource_variable_and_the_emitted_labels():
     assert labels <= {'Hostname', 'provenance', 'gpu', 'UUID', 'modelName'}
 
 
+def test_memory_is_shown_in_the_unit_the_api_reports():
+    assert '(in MiB)' in inventory.DCGM_HELP['DCGM_FI_DEV_FB_USED'][1]
+    panel, = [p for p in DASHBOARD['panels'] if 'DCGM_FI_DEV_FB_USED' in p['targets'][0]['expr']]
+    assert panel['fieldConfig']['defaults']['unit'] == 'mbytes'  # Grafana's MiB; decmbytes is decimal MB
+
+
 def test_scrape_job_matches_the_route_and_keeps_the_token_out_of_the_file():
     path = re.search(r'metrics_path:\s*(\S+)', SCRAPE).group(1)
     assert path == '/api/v2/metrics'

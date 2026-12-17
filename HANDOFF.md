@@ -22,7 +22,7 @@ Everything below is on `sasha/batch-1`, which is not merged yet. A single pull r
 * C1 live event stream (`/api/v2/stream`): `738c6c2`
 * Review fixes: test webhook leak `6e97bd5`, live feed after sign-out `c713f54`, HANDOFF docs `c362ef2`
 * S3 carbon-aware twin policy: `fc3538b`
-* H6 Prometheus scrape job and Grafana dashboard: `fbb40e4` (not yet run against a live Prometheus or Grafana)
+* H6 Prometheus scrape job and Grafana dashboard: `fbb40e4` (run live on 16 Dec 2026, see the progress log)
 * U5 first item, connect-a-GPU status and copy buttons: `9b29f50`
 * U3 per-person page with sign-in timeline: `8d18c67`
 * U2 metering lines on the workload page: `ca540f3`
@@ -32,7 +32,7 @@ Everything below is on `sasha/batch-1`, which is not merged yet. A single pull r
 **Blocked (reason, and what unblocks it):**
 * H1 fresh PostgreSQL: needs a new Neon project or branch. The repo owner shares its URL privately.
 * H2 hosting: needs a host and a Tailscale tailnet. The repo owner decides the host and creates the tailnet.
-* H3 compose, H7 Helm, S1, S2: need Docker or a cluster. Install Docker Desktop and use `deploy/k8s/dev-cluster.ps1`.
+* S1, S2: need Docker or a cluster. Install Docker Desktop and use `deploy/k8s/dev-cluster.ps1`.
 * H5 OIDC: needs an OAuth app. The repo owner creates a Google or GitHub OAuth app.
 * R1, R2, G1, G2 PCIe check, G3: need a real NVIDIA GPU. A teammate with one runs the agent.
 * R3 spot re-execution: needs a new agent-protocol command. The team agrees the protocol change.
@@ -48,7 +48,7 @@ Everything below is on `sasha/batch-1`, which is not merged yet. A single pull r
 * R4 does not cover the Kubernetes backend (KAI schedules those pools).
 * The usage report's carbon total still uses the fixed `energy.grid_g_per_kwh`, not the live series.
 * The v1/v2 workspace-switch mismatch is still open (Known pitfalls, section 5).
-* H6 has not been run against a live Prometheus or Grafana.
+* H6 ran live on 16 Dec 2026 with simulated GPUs only; real GPUs on the dashboard are still unchecked.
 
 **Latest tests:** backend 642 passed / 10 skipped (isolated SQLite, outbound network blocked: 0 attempts), frontend build clean and 53 node tests.
 
@@ -169,6 +169,8 @@ $env:PYTEST_DISABLE_PLUGIN_AUTOLOAD='1'; $env:PACT_DATABASE_URL='sqlite:///C:/Us
 .\.venv\Scripts\python.exe -m pytest -q          # expect about 596 passed, 9-10 skipped (some skips depend on the machine)
 cd frontend; npm.cmd test; cd ..                  # expect 41 passed
 ```
+* Browser tests (about 3 minutes, installed Microsoft Edge, nothing to set up): `.\.venv\Scripts\python.exe scripts\e2e.py` from `pact-compute/` after `npm run build`. It starts a throwaway server on 127.0.0.1 with its own SQLite database, ignores `.env` and every `PACT_*` variable, and deletes its folder afterwards. Extra arguments go to Playwright, for example `accessibility.spec.ts`. `exchange.spec.ts` and `workspace.spec.ts` (Playwright project `gpu`) need a real NVIDIA GPU runner: `scripts/browser_validation.py`.
+* Run the backend suite without Docker's `kubectl` on PATH, or without a cluster configured it can time out.
 * If pytest cannot write to `%TEMP%`, add `--basetemp=C:/Users/<you>/pt`.
 * A `PermissionError` printed *after* the summary is Windows temp-file cleanup and is harmless.
 
@@ -261,10 +263,10 @@ Legend:
   - [ ] T: set `PACT_ADMIN_PASSWORD`, `PACT_RUNNER_TOKEN`, `PACT_SIGNING_SECRET` and `PACT_K8S_WEBHOOK_KEY` in the server's `.env` (random values, never committed).
   - [ ] T: set `PACT_SECURE_COOKIE=1` behind HTTPS.
   - Done when a teammate's browser on another network logs in.
-- [ ] **H3 (P2, T)** Deployment as code.
-  - [ ] `docker-compose.yml` with API + PostgreSQL + optional MinIO for checkpoints.
-  - [ ] Health checks.
-  - [ ] A one-command start.
+- [x] **H3 (P2, T)** Deployment as code. (16 Dec 2026, `sasha/batch-3-deploy-ui-sim`; `deploy/COMPOSE.md`)
+  - [x] `docker-compose.yml` with API + PostgreSQL. **MinIO skipped:** its official images are no longer available; artifacts stay in the `pact-data` volume. No replacement was added.
+  - [x] Health checks.
+  - [x] A one-command start (after creating `deploy/compose.env` once with `deploy/new-compose-env.ps1`).
   - Done when a fresh machine runs it with `docker compose up`.
 - [ ] **H4 (P2, T)** Backups.
   - [ ] Nightly `pg_dump` with rotation.
@@ -274,10 +276,11 @@ Legend:
   - [ ] T: login via OIDC that maps to existing members.
   - [ ] T: keep the password + MFA path.
   - [ ] T: tests.
-- [x] **H6 (P3, T)** Observability. (12 Dec 2026, `sasha/batch-1`; checked statically and by a test scrape, **not yet run against a live Prometheus/Grafana**, which needs Docker)
+- [x] **H6 (P3, T)** Observability. (12 Dec 2026, `sasha/batch-1`; run live on 16 Dec 2026 through the Compose `monitoring` profile with simulated GPUs. Open: the Provenance filter with a real GPU next to simulated ones)
   - [x] Scrape `/api/v2/metrics` (DCGM-compatible names) with Prometheus (`deploy/monitoring/prometheus.yml`, read-only auditor token from a file).
   - [x] Add a Grafana dashboard JSON to `deploy/` (`deploy/monitoring/grafana-pact-gpus.json`).
-- [ ] **H7 (P3, T)** Helm chart for the platform itself (API + controller) in `deploy/helm/`.
+- [x] **H7 (P3, T)** Helm chart for the platform itself (API + controller) in `deploy/helm/`. (16 Dec 2026, `sasha/batch-3-round-2`; `deploy/HELM.md`; live on the dev cluster with simulated GPUs)
+  - [ ] **OWNER REVIEW:** the chart runs ONE pod, not the separate API and controller Deployments of the plan (section 6, 16 Dec 2026).
 
 #### R: Real GPUs and the novelty evaluation (plan phase D)
 - [ ] **R1 (P1, every GPU owner)** Join a real GPU through the hosted server (3.5). *(Partial, 13 Dec 2026, Teammate A, branch `TEAMMATE-A`: GTX 1650 joined a local server; gemm-burn verified. Open: resnet50-train/embeddings acceptance, reclaim/resume, and the same on the shared tailnet server.)*
@@ -334,16 +337,16 @@ Legend:
   - [ ] KAI queue tree with quota/used/borrowed bars.
   - [x] Per-person page with an auth timeline. (12 Dec 2026, `sasha/batch-1`: `#/platform/people/<id>`, linked from People and access)
   - [ ] Alerts board.
-- [ ] **U4 (P2, T)** Cluster builder.
-  - [ ] Pick nodes → pool → slicing layout (MIG/fractions) → quotas.
-  - [ ] Preview the YAML from `/api/v2/k8s/manifests`, then apply.
+- [x] **U4 (P2, T)** Cluster builder. (16 Dec 2026, `sasha/batch-3-deploy-ui-sim`; `#/control/builder`; its Playwright step comes with U6)
+  - [x] Pick nodes → pool → slicing layout (MIG/fractions) → quotas.
+  - [x] Preview the YAML, then apply (through `POST /api/v2/cluster/build`, which shows the state *after* the change; `/k8s/manifests` only knows the current one).
 - [ ] **U5 (P2, T)** *My machines*.
   - [x] Connect-a-GPU flow with a copyable agent command and a live "waiting for your machine" status. (12 Dec 2026, `sasha/batch-1`, inside the existing *Enroll a real GPU* panel)
   - [ ] Per-GPU live cards, earnings, reputation, downtime.
-- [ ] **U6 (P2, T)** Tests and help.
-  - [ ] One Playwright flow per role.
-  - [ ] Axe accessibility checks.
-  - [ ] Rewrite `help/content.ts` per workspace.
+- [x] **U6 (P2, T)** Tests and help. (16 Dec 2026, `sasha/batch-3-deploy-ui-sim`)
+  - [x] One Playwright flow per role (`frontend/e2e/platform-roles.spec.ts`; how to run: section 3.2).
+  - [x] Axe accessibility checks (`frontend/e2e/accessibility.spec.ts`).
+  - [x] Rewrite `help/content.ts` per workspace.
 
 #### S: Simulation at scale (plan phase F)
 - [ ] **S1 (P2, T)** Replay the openb trace in real time into the KWOK cluster with 100–500 fake nodes, through KAI.
@@ -394,6 +397,26 @@ Legend:
 * `/api/v2/stream` limits each person to 3 open streams **per API process**; with several API replicas the limit is per replica.
 
 ### 6. Progress log
+- 2026-12-16 (Teammate B, branch `sasha/batch-3-round-2`): H7 done: chart `deploy/helm/pact`, guide `deploy/HELM.md`, image target `cluster` (the app plus kubectl v1.35.11; the Compose image is unchanged), tests `tests/test_helm_chart.py`. No backend, billing or schema change. Verified live on the dev cluster (k3s v1.35.11, KAI v0.19.2) with a throwaway PostgreSQL 16 and **SIMULATED** GPUs: install from an empty namespace, migrations at 0009, sign-in, one simulated job on the built-in scheduler and one placed by KAI through the pod's own kubectl. Also: a missing Secret or key stops the install with a message; a failed first or later migration changes nothing, the old pod keeps serving, and the same command works once the cause is fixed; a migration stopped halfway left no table behind; 3 minutes without the database gave 0 restarts; jobs, metering and `/data` survived pod loss, upgrade, rollback, uninstall and reinstall. After the test the cluster's objects and the `pact-*` priority classes were exactly as before. Backend 767 -> 770 passed, 11 -> 21 skipped (10 new tests need helm or Docker; they pass there); frontend 65; browser 22.
+- **DECISION (OWNER REVIEW NEEDED): the chart uses one pod instead of two.** Why: live GPU telemetry is kept in the memory of one process (`inventory.HUB`), and the controller judges each 10 seconds of GPU time once and charges only `verified` time. In a separate controller pod it would depend on summaries the API may not have written yet, so real GPU time could stay unverified; simulated charts, controller status and twin runs would be missing or wrong. From the code; a split was not tried. Cost: a short outage at each upgrade, no extra API replicas. **Before it can be split:** (1) telemetry where every process can read it, and an interval judged only when its telemetry has arrived or a deadline has passed (touches metering); (2) controller, Kubernetes and twin status in the database; (3) artifacts, logs and twin results in shared storage. Details: `deploy/HELM.md`.
+- FOUND, not fixed (H7): (1) PACT's cluster rights let it create Jobs in any namespace, so its administrators are in effect cluster administrators; the chart leaves cluster access off by default; (2) projects' namespaces, KAI queues and simulated nodes stay on the cluster after an uninstall.
+- 2026-12-16 (Teammate B, branch `sasha/batch-3-deploy-ui-sim`): handed the branch over to Teammate A (Nithesh). Start file: `TEAMMATE_A_FINISH.md` (setup, what is done, what is left in order, open bugs). Documentation only, no tests run for this change. Not started: H7, S1, S2. Blocked without an NVIDIA GPU: linking Teammate B's GPU and the two-node L6 check.
+- 2026-12-16 (Teammate B, branch `sasha/batch-3-deploy-ui-sim`): U6 done. `scripts/e2e.py` runs 22 browser tests on a throwaway server: journeys for administrator, operator, researcher, GPU owner and auditor with what the server must refuse, role guides against the real screens, and axe. Two full runs on new databases: 22 passed each; journeys also pass twice on one database. Axe (WCAG 2.2 A and AA): 23 screens and steps, dark and light, 78 scans, no violation of any level; no sideways scrolling at 320 px. Fixed on the way: pale blue text in the light theme, unreadable labels on fleet tiles and timeline bars, small job links, tables only a mouse could scroll, cards wider than a small phone, and the phone menu losing keyboard focus. Backend 755 -> 767 passed, 10 skipped; frontend 64 -> 65.
+- 2026-12-16 (same), old browser specs: `roles.spec.ts` and `session.spec.ts` updated to the new console (sign-in heading, home pages, account menu; the what-if test now registers the runner inventory it needs instead of relying on a GPU machine). No test was removed and no assertion weakened. **NOT RUN: `exchange.spec.ts` and `workspace.spec.ts`**, which need a real NVIDIA GPU; their sign-in steps are updated and `workspace.spec.ts` was checked up to the point where it waits for the GPU. `frontend/rc-e2e/` (release-candidate suite) was not touched and still expects the old console.
+- 2026-12-16 (same): auditors can sign in to the console (the form's workspace list left them out), and are read-only: membership in a project, even as lead, no longer lets them submit, cancel or resume jobs, request GPUs or change members. `GET /metrics` with the monitoring token still works.
+- FOUND, not fixed (outside U6): (1) **the console and the CLI have no way to change your own password or turn on MFA**; only the API does (`POST /api/v2/me/password`, `/me/mfa/begin`, `/me/mfa/confirm`), although section 3c of `TEAM_HANDOFF.md` expects everybody to do it; (2) every GPU tile in the Control room has the amber "degraded" border, because the page expects health `healthy` and the server says `ok`; (3) the Resume button appears for failed and cancelled jobs, but the server only resumes suspended ones; (4) projects and departments can only be created through the API; (5) `tests/test_authorization_matrix.py` only works when it is the first test file to import the app.
+- 2026-12-16 (Teammate B, branch `sasha/batch-3-deploy-ui-sim`): U4 done: page `frontend/src/builder.tsx` + `builder-plan.ts`, route `POST /api/v2/cluster/build` (`platform/builder.py`), help text, tests (`tests/test_platform_builder.py`, `frontend/test/builder-plan.test.ts`). All changes are saved together or not at all; the preview is rolled back; Apply checks everything again and is refused if nodes, GPUs, quotas or Kubernetes settings changed since. Operators cannot change quotas or the Kubernetes switch (403 from the server). Verified in Edge on the dev cluster (k3s v1.35.11, KAI v0.19.2): built pool `shared-a100` (8 simulated A100, fractions, quota 4) by keyboard only; `kubectl` and `pact k8s` show the node and queues; two 0.5-GPU jobs ran on one GPU. No serious or critical axe findings on any step in both themes; no sideways scrolling at 360 px. Backend 713 -> 755 passed, 10 skipped; frontend 57 -> 64.
+- 2026-12-16 (same): fixed the Kubernetes sync. A simulated node was marked synced before `kubectl apply`, so a failed apply was never retried and a recreated cluster stayed empty. The controller now compares with the cluster itself (details: `deploy/k8s/README.md`). Live: after stopping the cluster, the node appeared 14 s after it started again; after recreating it (new cluster id), nodes and queues came back by themselves. The check takes about 0.2 s per cycle, outside the write lock; with the cluster stopped there were 37 cycles in 75 s (normal is one per 2 s), one log line, no audit entries. Timeouts of `kubectl` no longer abort the whole cycle.
+- **TEAM DECISION NEEDED:** jobs on a recreated cluster are not requeued (decided for now: it would change scheduling and charging). Seen live: such jobs stay "running" in PACT with nothing on the cluster and **keep being charged** until they finish; a job that had not started would wait until someone cancels it. Options: requeue them, stop and refund them, or only alert.
+- FOUND, not fixed (outside U4): (1) a job without a pool, in a project without a default pool, can be placed by the built-in scheduler on a GPU of a Kubernetes pool, which KAI does not know about (from the code; not reproduced); (2) draining or retiring a simulated node is not passed on to Kubernetes, so KAI can still place work there (from the code); (3) auditors cannot sign in through the console form (known).
+- DECISION (needs review): one all-or-nothing route instead of several small ones. Alternative: a "move node" route plus the existing sharing, quota and settings routes. Why: a failure halfway would leave a half-built pool, and a preview of the result would not be possible.
+- DECISION (needs review): a pool changes its scheduler only when it has no unfinished jobs, and agent (real) nodes are refused in Kubernetes pools, because KAI cannot see them. GPU layouts are not enforced by KAI; the page says so.
+- 2026-12-16 (Teammate B, branch `sasha/batch-3-deploy-ui-sim`): H6 run live. Compose profile `monitoring` (Prometheus 3.17.0, Grafana 13.3.3, both on loopback, data source and dashboard provisioned, Grafana password from `compose.env`, scraper token of a read-only auditor in the gitignored `pact-compute/deploy/monitoring/secrets/pact-token`; the token gets 403 on a write). Target `pact-gpus` UP (no failed scrape in an 8-minute window). 8 of 10 panels show data for 11 **simulated** GPUs and match `/api/v2/metrics`; values of busy GPUs changed on nearly every 15 s scrape. Two panels are empty: *XID errors* (no code path puts XID into the metric samples, for real GPUs either) and *Memory copy utilisation* (real GPUs only). Node filter: dgx-a 8 series, dgx-b 3; Provenance: simulated 11, real 0. History survives `down`/`up`. Fixed: *Memory used* showed MiB as decimal MB (test added). Screenshot: `reports/monitoring/grafana-simulated-2026-12-16.png`. Backend 708 -> 713 passed, 10 skipped; frontend 57. Open: a real GPU on the dashboard (no NVIDIA GPU here).
+- FOUND, not fixed (outside H3/H6): (1) after a workload ends, `/api/v2/metrics` and the fleet map keep showing that GPU's last busy sample, so *Mean utilisation* and *Total GPU power* count idle GPUs as busy; (2) XID never reaches the metrics (agent, Teammate A); (3) with `kubectl` on PATH but no cluster configured, `kubectl` hangs, its `TimeoutExpired` is not caught (`GET /api/v2/k8s/status` fails) and 5 tests time out; run the suite without Docker's `kubectl` on PATH; (4) changing `PACT_SIGNING_SECRET` in the environment after the first start has no effect, because `local-credentials.json` in the state directory wins, unlike what `TEAM_HANDOFF.md` §3b says.
+- DECISION (needs review): Compose uses its own `prometheus.compose.yml`; `prometheus.yml` stays as it was for a Prometheus outside Compose. Alternative: one file with the target changed. Why: changing it would break the documented use without Compose. A test keeps the two in step.
+- 2026-12-16 (Teammate B, branch `sasha/batch-3-deploy-ui-sim`): H3 done. `docker-compose.yml` (API + PostgreSQL 16), `deploy/compose.env.example`, `deploy/new-compose-env.ps1` (creates the gitignored `deploy/compose.env` with generated secrets), `deploy/COMPOSE.md`, `tests/test_compose_assets.py` (8 tests). Verified on Docker Desktop from empty volumes: both services healthy about 15 s after the containers start, migrations 0001-0009 applied on PostgreSQL 16 (`migrations: current`), console and CLI sign-in, demo seeded (12 simulated GPUs), Control room opened in Edge, data identical after `down`/`up` and after a database restart, dump/restore into a scratch database, full recovery into an emptied copy (`artifacts-verify`: 1 checked, 0 missing), and the same start from a fresh clone. Without `deploy/compose.env`, startup fails with "env file ... not found". Backend 700 -> 708 passed, 10 skipped; frontend 57. Not done: MinIO and the artifact-to-bucket check (skipped, images gone).
+- DECISION (needs review): the compose file uses `env_file` only and no `${VAR}` substitution. Alternative: `${VAR}` with `--env-file`. Why: plain `docker compose up` works, and neither a root `.env` nor a shell `PACT_DATABASE_URL` can point the stack at another database. Cost: the database password appears twice in `compose.env` (the script fills both), and secrets a container does not need are blanked explicitly (tested).
+- DECISION (needs review): the database health check uses TCP (`-h 127.0.0.1`), unlike the handoff's command. Why: while PostgreSQL initialises an empty volume, a temporary socket-only server already answers the socket check and the API could start too early.
 
 - 2026-12-17 (owner's agent, branch `sasha/contract-agreements` from `main` 8cce586): P1 done. The Phase-1 ideas (contract compiler, producer/consumer market, protocol automaton, behaviour auditor) were only in the legacy v1 modules, which the platform never imported. New `pact/platform/agreements.py`, models `Offer`/`Agreement`, migration 0010 (additive), 12 `/api/v2` routes (all in `tests/v2_policy.py`), hooks in `allocation.submit` / scheduler veto / `tick`, `metering` (pinned price) and `integrity` (`price_signalling`); console page `#/platform/agreements` (offers, clause composer with source highlighting, protocol trace, clause compliance, pricing automata). Tests: baseline 701 passed / 9 skipped (Python 3.14 with torch); after **741 passed / 9 skipped** (8 new in `tests/test_platform_agreements.py`, the rest are the authz matrix over the new routes); 3 head tests moved from 0009 to 0010; `alembic upgrade head`, `alembic check` (clean) and downgrade 0009 / upgrade on SQLite; frontend build clean and 57 tests pass. Checked over HTTP on a loopback server: two of eight sentences rejected with reasons, acceptance created an active grant, a 3-hour job was refused by the agreement's 2-hour clause, metering on the simulated A100 was 100 % verified and the audit showed the clauses kept. Not run: PostgreSQL for 0010.
 - 2026-12-17 (owner's agent, same branch): full-stack check on a scratch SQLite server: all 32 parameterless `/api/v2` GET routes 200; all 34 console pages load with no console errors; the `pact` CLI (login, fleet, jobs, verify, monitor, integrity, rules, twin on Alibaba openb, audit --verify) works. Added the missing `pact offers` / `pact agreements` CLI commands (2 tests). **Real GPU mixed with simulated ones:** the owner's RTX 4050 Laptop (driver 610.91, torch 2.11+cu128) enrolled as a bridge node next to 12 simulated A100/H100 GPUs in one fleet (13 GPUs, 1 real); passport 7.06 TFLOPS FP32, 167.8 GB/s. ResNet-50 training (batch 64, 160 px, synthetic labelled images: no dataset downloaded) ran on it at about 96 images/s, 99 % utilisation; L2 challenge passed, receipts intact, physics ok, GPU process ok, but **L4 fingerprint marked 2 of 21 intervals suspect ("looks like inference; declared train")**: the centroids are fitted on modelled telemetry (R2 open). Only verified intervals were charged. A second real job queued with an explained NO_CAPACITY reason. Not changed: `verification.py`, `catalog.py`, the workloads (Teammate A's areas).

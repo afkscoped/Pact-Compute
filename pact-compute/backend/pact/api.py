@@ -185,7 +185,7 @@ def register(body: Registration, request: Request, response: Response):
 def login(body: Credentials, request: Request, response: Response):
     limit_auth_attempts(request, login_attempts, 12, 'Too many sign-in attempts. Try again in a minute.')
     permitted = {'producer': ('producer',), 'consumer': ('consumer', 'submitter'),
-                 'operations': ('admin', 'operator', 'reviewer', 'researcher')}
+                 'operations': ('admin', 'operator', 'reviewer', 'researcher', 'auditor')}
     failure = None
     # The same checks as /api/v2/auth/login (failed-attempt lock, suspension, MFA): both issue the cookie /api/v2 accepts.
     with session(write=True) as db:

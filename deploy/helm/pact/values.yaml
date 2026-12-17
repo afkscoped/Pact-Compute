@@ -1,0 +1,52 @@
+# Settings of the PACT chart. Guide: deploy/HELM.md. No secret belongs in this file.
+
+image:
+  repository: pact-compute   # built with: docker build --target cluster (the target with kubectl)
+  tag: ""                    # empty = the chart's appVersion
+  pullPolicy: IfNotPresent
+imagePullSecrets: []         # for a private registry, for example [{name: my-registry}]
+
+# REQUIRED. Name of a Secret in the release's namespace, created by you, with these keys:
+#   PACT_DATABASE_URL  PACT_ADMIN_PASSWORD  PACT_SIGNING_SECRET  PACT_RUNNER_TOKEN
+# Used when present: PACT_K8S_WEBHOOK_KEY  GROQ_API_KEY  AWS_ACCESS_KEY_ID  AWS_SECRET_ACCESS_KEY
+existingSecret: ""
+
+# The exact address people type in the browser. The console refuses changes from any other address. With https://
+# the session cookie is sent over HTTPS only.
+url: http://127.0.0.1:8765
+
+database:
+  tls: true                  # verify the server's certificate. false only for a PostgreSQL inside the same cluster
+
+migration:
+  timeoutSeconds: 240        # must stay below helm's own --timeout (5 minutes unless you raise it)
+
+# Other PACT_* settings that are not secret, for example PACT_LIVE_CARBON: "1"
+env: {}
+
+persistence:                 # /data: stored files, workload logs, datasets and the first-start secrets
+  size: 5Gi
+  storageClass: ""           # empty = the cluster's default
+  existingClaim: ""          # use this volume claim instead of creating one
+
+kubernetes:
+  # Lets the platform run Kubernetes pools through KAI. It may then create Jobs in ANY namespace: read deploy/HELM.md.
+  enabled: false
+
+resources:
+  requests: {cpu: 100m, memory: 512Mi}
+  limits: {memory: 1536Mi}
+
+service:
+  port: 8765
+
+ingress:
+  enabled: false
+  className: ""
+  host: ""                   # must match `url`
+  tlsSecret: ""              # an existing TLS Secret
+  annotations: {}
+
+nodeSelector: {}
+tolerations: []
+affinity: {}

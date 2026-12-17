@@ -57,7 +57,7 @@ function GpuCard({ gpu }: { gpu: Gpu }) {
   const m = gpu.metrics ?? {};
   const util = (series ?? []).slice(-60).map(s => s.util ?? 0);
   const memTotal = (m.mem_used_mib ?? 0) + (m.mem_free_mib ?? 0);
-  return <div className={cn('rounded-xl border bg-panel-2 p-3', gpu.sybil ? 'border-[var(--danger-line)]' : 'border-border')}>
+  return <div className={cn('min-w-0 rounded-xl border bg-panel-2 p-3', gpu.sybil ? 'border-[var(--danger-line)]' : 'border-border')}>
     <div className="flex items-center justify-between gap-2"><strong className="truncate text-[13px]">GPU {gpu.index} · {gpu.model}</strong><Status value={gpu.health} /></div>
     <div className="mt-2"><Sparkline values={util} label={`Utilisation of GPU ${gpu.index} over the last minute`} /></div>
     <div className="mt-2 grid grid-cols-4 gap-1.5 text-[11.5px]">
@@ -85,7 +85,7 @@ function CopyLine({ text }: { text: string }) {
 function ConnectGuide({ ops, first = false }: { ops: boolean; first?: boolean }) {
   return <Panel title="Connect a GPU" subtitle="Your machine connects out to the platform over HTTPS; nothing on it is opened to the internet. You can reclaim it at any time.">
     {first && <Empty title="No machines yet" icon={<Plug size={22} />}>Follow the steps below on the computer with the NVIDIA GPU. It appears here as soon as the agent registers.</Empty>}
-    <ol className="grid gap-3 text-[13px]">
+    <ol className="grid grid-cols-[minmax(0,1fr)] gap-3 text-[13px]">
       <li><strong>1. Check the driver.</strong> <span className="text-muted">In PowerShell or WSL:</span><CopyLine text="nvidia-smi" /></li>
       <li><strong>2. Install the agent</strong> <span className="text-muted">(from the project folder; CUDA PyTorch is about 3 GB):</span>
         <CopyLine text="python -m venv .venv-agent; .\.venv-agent\Scripts\pip install -r deploy\agent\requirements-agent.txt" />
