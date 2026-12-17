@@ -98,6 +98,57 @@ def distribute(db, actor, project, body, commit=False):
                               pool=body.pool, profile=body.profile, max_seconds=60, params=params, node_id=shard['node'])
         if w.hold_cents != shard['hold']:
             raise allocation.AllocationError(409, 'Hold changed. Preview again.')
-        w.spec = {**w.spec, 'group_id': body.request_id, 'group_digest': token, 'group_mode': body.mode}
+        w.spec = {**w.spec, 'group_id': body.request_id, 'group_digest': token, 'group_mode': body.mode,
+                  'group_workers': body.workers, 'group_rows': body.rows}
         shard['job'] = w.id
     return result
+
+
+def summary(db, original):
+    """Read one admission cohort. Exclude verifier replicas and never infer output from time."""
+    spec = original.spec
+    jobs = list(db.scalars(select(Workload).where(
+        Workload.org_id == original.org_id, Workload.project_id == original.project_id,
+        Workload.member_id == original.member_id, Workload.kind != 'verification',
+        Workload.spec['group_digest'].as_string() == spec['group_digest'])))
+    return aggregate(spec, jobs)
+
+
+def aggregate(spec, jobs):
+    import re
+    mode = spec['group_mode']
+    rows = spec.get('group_rows')
+    valid = len(jobs) == spec.get('group_workers')
+    end = 0
+    parts = []
+    models = set()
+    for w in sorted(jobs, key=lambda j: j.spec['params']['row_start']):
+        params = w.spec['params']
+        start, count = params['row_start'], params['images']
+        valid &= start == end and count > 0 and w.spec['group_mode'] == mode
+        end = start + count
+        done = w.status == 'succeeded' and w.provenance == mode
+        sha = None
+        if done and mode == 'real':
+            r = w.verification.get('result') or {}
+            m = r.get('manifest')
+            if (w.verification.get('receipts_ok') is True and isinstance(m, dict)
+                    and m.get('version') == 1 and m.get('template') == 'embeddings'
+                    and m.get('precision') == 'fp16' and m.get('batch') == params['batch_size']
+                    and m.get('preprocessing') == 'synthetic-f32-chw-224-v1'
+                    and m.get('row_start') == start and r.get('rows') == count
+                    and r.get('seed') == params['seed']
+                    and all(re.fullmatch('[0-9a-f]{64}', str(h)) for h in
+                            (m.get('model'), m.get('inputs'), r.get('output_sha256')))):
+                sha = r['output_sha256']
+                models.add(m['model'])
+            done = bool(sha)
+        parts.append(dict(job=w.id, start=start, end=end, status=w.status, complete=done, sha256=sha))
+    valid &= end == rows and len(models) <= 1
+    complete = valid and all(p['complete'] for p in parts)
+    digest = None
+    if complete and mode == 'real':
+        digest = hashlib.sha256(json.dumps([spec['group_digest'], parts], sort_keys=True).encode()).hexdigest()
+    return dict(mode=mode, rows=rows, complete=complete, coverage_valid=valid, parts=parts,
+                charged=sum(w.charged_cents for w in jobs), disputed=sum(w.disputed_cents for w in jobs),
+                manifest_sha256=digest)

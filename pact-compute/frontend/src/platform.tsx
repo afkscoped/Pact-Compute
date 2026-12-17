@@ -312,6 +312,14 @@ export function WorkloadDetail({ id, role }: { id: string; role: string }) {
       {['failed', 'cancelled', 'preempted'].includes(w.status) && <Button onClick={() => void act('Resubmitted from the last checkpoint', () => send('POST', `/workloads/${id}/resume`), refresh)}>Resume</Button>}
     </div>}>
     <div className="content-grid">
+      {w.batch && <Panel title={'Batch · ' + w.batch.mode}>
+        <p role="status">{!w.batch.coverage_valid ? 'Coverage unknown or inconsistent' : w.batch.complete ? 'All shards complete' : 'Incomplete batch'} · {w.batch.rows ?? 'unknown'} rows</p>
+        <p>Charged {credits(w.batch.charged)} cr · disputed {credits(w.batch.disputed)} cr across original jobs</p>
+        {w.batch.parts.map(p => <p key={p.job}><a className="underline" href={'#/platform/workloads/' + p.job}>Rows {p.start}–{p.end-1}</a> · {p.status}
+          {p.sha256 && <code className="block break-all">{p.sha256}</code>}</p>)}
+        {w.batch.mode === 'simulated' ? <p>Simulation produces no embedding files.</p> : <p>Signed output references only. Check independent verification on each job.</p>}
+        {w.batch.manifest_sha256 && <p>Manifest SHA-256 <code className="break-all">{w.batch.manifest_sha256}</code></p>}
+      </Panel>}
       <Panel title="Placement and progress">
         <dl className="form-facts">
           <div><dt>Status</dt><dd><Status value={w.status} /> {w.message}</dd></div>

@@ -51,6 +51,10 @@ Work tariff replay uses integer millicents and a versioned quote, deduplicates r
 
 Results shows digest-checked admission snapshots and a disjoint chronological simulation with modelled memory. Run tests/test_slice_study.py. Physical slicing and throughput validation remain pending. Retest all three demo modes on each laptop.
 
+### 17 Dec 2026 - Batch coverage and cost rollup
+
+Open a shard for ordered ranges, original-job charges and disputed amounts. Complete physical manifests require signed result references. These do not transfer files or prove independent verification. Test with tests/test_platform_estimate.py. Validate all three modes per presenter.
+
 ## Handoff status (branch `sasha/batch-1`, updated 12 Dec 2026)
 
 Everything below is on `sasha/batch-1`, which is not merged yet. A single pull request to `main` is planned.

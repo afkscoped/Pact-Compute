@@ -552,6 +552,9 @@ def workload_view(db, w, now=None, detail=False):
            'attempts': w.attempts, 'fence': w.fence, 'message': w.message, 'verification': w.verification, 'last_checkpoint': w.last_checkpoint}
     if detail:
         out['spec'] = w.spec
+        if w.spec.get('group_digest') and w.kind != 'verification':
+            from .groups import summary
+            out['batch'] = summary(db, w)
         out['events'] = [{'at': e.at, 'kind': e.kind, 'message': e.message, 'details': e.details}
                          for e in db.scalars(select(WorkloadEvent).where(WorkloadEvent.workload_id == w.id).order_by(WorkloadEvent.at.desc()).limit(100))]
     return out

@@ -119,5 +119,36 @@ def test_group_preview_and_atomic_rollback(admin, monkeypatch):
     result = admin.post(submit, json=data)
     assert result.status_code == 200, result.text
     assert admin.post(submit, json=data).status_code == 409
+    detail = '/api/v2/workloads/' + result.json()['shards'][0]['job']
+    batch = admin.get(detail).json()['batch']
+    assert batch['coverage_valid'] and len(batch['parts']) == 2 and not batch['complete']
     for shard in result.json()['shards']:
         admin.post('/api/v2/workloads/' + shard['job'] + '/cancel').raise_for_status()
+
+    assert all(p['status'] == 'cancelled' for p in admin.get(detail).json()['batch']['parts'])
+
+
+def test_batch_manifest():
+    from types import SimpleNamespace
+    from pact.platform.groups import aggregate
+    spec = dict(group_digest='a'*64, group_workers=2, group_rows=4, group_mode='real')
+    def job(start):
+        params = dict(row_start=start, images=2, seed=1, batch_size=4)
+        manifest = dict(row_start=start, version=1, template='embeddings', preprocessing='synthetic-f32-chw-224-v1',
+                        precision='fp16', batch=4, inputs='b'*64, model='c'*64)
+        result = dict(manifest=manifest, output_sha256='d'*64, seed=1, rows=2)
+        return SimpleNamespace(status='succeeded', provenance='real', id=str(start), spec=dict(spec, params=params),
+                               verification=dict(receipts_ok=True, result=result), charged_cents=3, disputed_cents=1)
+    a, b = job(0), job(2)
+    report = aggregate(spec, [b,a])
+    assert report['manifest_sha256'] and report == aggregate(spec, [a,b])
+    assert (report['charged'],report['disputed']) == (6,2)
+    for jobs in ([a], [a,a], [a,job(3)]):
+        assert not aggregate(spec, jobs)['manifest_sha256']
+    b.verification['receipts_ok'] = False
+    assert not aggregate(spec, [a,b])['complete']
+    for j in (a,b):
+        j.provenance = j.spec['group_mode'] = 'simulated'
+    assert not aggregate(spec, [a,b])['complete']
+    simulated = aggregate(dict(spec, group_mode='simulated'), [a,b])
+    assert simulated['complete'] and not simulated['manifest_sha256']

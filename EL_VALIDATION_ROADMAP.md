@@ -32,6 +32,8 @@ A checked item means the named artifact or observation exists. An unchecked item
 
 - [x] Offline implementation - T21 OpenB placement comparison. Results shows digest-checked admission snapshots and a disjoint chronological simulation with modelled memory. Run tests/test_slice_study.py. Physical slicing and throughput validation remain pending. Retest all three demo modes on each laptop.
 
+- [x] Offline implementation - Batch coverage and cost rollup. Open a shard for ordered ranges, original-job charges and disputed amounts. Complete physical manifests require signed result references. These do not transfer files or prove independent verification. Test with tests/test_platform_estimate.py. Validate all three modes per presenter.
+
 ## 1. Test register first
 
 ### 1.1 Freeze the reference before changes
