@@ -8,7 +8,7 @@ export type User = { username: string; organization: string; role: string };
 export type Config = { llm_available: boolean; example_contract: string; database: string; model: string };
 export type WorkloadTemplate = 'image-embeddings-v1' | 'image-classification-v1';
 export const workloadOptions: [WorkloadTemplate, string][] = [
-  ['image-embeddings-v1', 'Image embeddings'],
+  ['image-embeddings-v1', 'Image embeddings and similarity search'],
   ['image-classification-v1', 'Image classification (top 5)'],
 ];
 export type Rule = { kind: string; value: string | number | boolean; start: number | null; end: number | null; rationale: string | null; strict: boolean };

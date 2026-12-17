@@ -5,9 +5,15 @@ downloaded automatically); otherwise labelled synthetic images whose class deter
 loss genuinely falls and progress is meaningful.
 """
 import os
+import sys
 import time
 
 from . import sdk
+
+
+def use_amp(platform, device_name):
+    # Conservative FP32 fallback for the Windows GTX 1650 non-finite loss regression.
+    return not (platform == 'win32' and device_name == 'NVIDIA GeForce GTX 1650')
 
 
 def synthetic_batch(torch, batch, size, classes, generator, device):
@@ -53,7 +59,8 @@ def main():
         size, batch = min(size, 64), min(batch, 8)
     loader, classes = real_loader(torch, p, size)
     model = getattr(torchvision.models, p.get('arch', 'resnet50'))(num_classes=classes).to(dev)
-    if dev.type == 'cuda':
+    amp = dev.type == 'cuda' and use_amp(sys.platform, torch.cuda.get_device_name(dev))
+    if amp:
         model = model.to(memory_format=torch.channels_last)
     if distributed:
         model = torch.nn.parallel.DistributedDataParallel(model)
@@ -61,7 +68,7 @@ def main():
     epochs, steps_per_epoch = int(p.get('epochs', 3)), int(p.get('steps_per_epoch', 400))
     total = epochs * steps_per_epoch
     sched = torch.optim.lr_scheduler.OneCycleLR(opt, max_lr=float(p.get('lr', 0.05)), total_steps=total)
-    scaler = torch.amp.GradScaler('cuda', enabled=dev.type == 'cuda')
+    scaler = torch.amp.GradScaler('cuda', enabled=amp)
     step = 0
     ckpt = os.path.join(sdk.workdir(), 'resnet.pt')
     resume = sdk.resume_from()
@@ -87,9 +94,9 @@ def main():
             x, y = x.to(dev, non_blocking=True), y.to(dev, non_blocking=True)
         else:
             x, y = synthetic_batch(torch, batch, size, classes, gen, dev)
-        if dev.type == 'cuda':
+        if amp:
             x = x.to(memory_format=torch.channels_last)
-        with torch.autocast(dev.type, dtype=torch.float16 if dev.type == 'cuda' else torch.bfloat16, enabled=dev.type == 'cuda'):
+        with torch.autocast(dev.type, dtype=torch.float16 if dev.type == 'cuda' else torch.bfloat16, enabled=amp):
             loss = torch.nn.functional.cross_entropy(model(x), y)
         opt.zero_grad(set_to_none=True)
         scaler.scale(loss).backward()

@@ -21,8 +21,13 @@ def _record(db, original, **data):
 def _create(db, original, excluded):
     from .allocation import event
     spec = copy.deepcopy(original.spec)
-    for key in ('stop_target', 'stop_requested_at'):
+    for key in ('stop_target', 'stop_requested_at', 'node_id'):
         spec.pop(key, None)
+    target = spec.pop('verify_on', None)
+    if target and target not in excluded:
+        spec['node_id'] = target
+    if original.provenance in ('real', 'simulated'):
+        spec['replay_source'] = original.provenance
     spec.update(reexecution_of=original.id, exclude_nodes=sorted(excluded))
     run = Workload(org_id=original.org_id, project_id=original.project_id, member_id=original.member_id,
                    queue_id=original.queue_id, grant_id=original.grant_id, name=f'verify-{original.id}',
@@ -136,6 +141,8 @@ def completed(db, w, base=None):
     base = settings.get(db, w.org_id, 'verification')['reexecution_base_rate'] if base is None else base
     gpus = [db.get(Gpu, p['gpu_id']) for p in w.placement]
     probability = 1.0 if base >= 1 else max((verification.sampling_rate(g.rep_alpha, g.rep_beta, base=base) for g in gpus if g), default=base)
+    if w.spec.get('verify_on'):
+        probability = 1.0
     if random.Random(w.id).random() >= probability:
         _record(db, w, status='not_sampled', probability=probability)
         return

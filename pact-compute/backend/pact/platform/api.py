@@ -545,6 +545,8 @@ def templates(_p: P):
 
 
 class WorkloadBody(BaseModel):
+    verify_on: str | None = Field(default=None, min_length=1, max_length=128)
+    node_id: str | None = Field(default=None, min_length=1, max_length=128)
     project_id: str
     template: str
     name: str | None = Field(default=None, max_length=63)
@@ -564,7 +566,7 @@ def submit_workload(body: WorkloadBody, p: P):
     with session(write=True) as db:
         project = project_or_404(db, p, body.project_id)
         w = allocation.submit(db, p, project.id, body.template, body.name, body.profile, body.count, body.pool, body.grant_id,
-                              body.max_hours * 3600 if body.max_hours else None, body.params, body.kind, body.preemptible)
+                              body.max_hours * 3600 if body.max_hours else None, body.params, body.kind, body.preemptible, node_id=body.node_id, verify_on=body.verify_on)
         return allocation.workload_view(db, w)
 
 
@@ -574,7 +576,7 @@ def estimate_workload(body: WorkloadBody, p: P):
     with session() as db:
         project = project_or_404(db, p, body.project_id)
         return allocation.estimate(db, p, project.id, body.template, body.profile, body.count, body.pool,
-                                   body.max_hours * 3600 if body.max_hours else None)
+                                   body.max_hours * 3600 if body.max_hours else None, node_id=body.node_id)
 
 
 @router.get('/workloads')
@@ -1656,6 +1658,16 @@ def grid_carbon(_p: P):
     No database session: a slow fetch must not hold one (the feed itself caps fetches and retries)."""
     from .. import carbon
     return carbon.gb_feed()
+
+
+# ---------------------------------------------------------------- Results registry
+
+@router.get('/results/registry')
+def results_registry(_p: P):
+    """Every headline result with its source file, SHA-256, command, provenance and interval (pact.platform.evidence).
+    Research results from committed files, the same for every tenant; no database session."""
+    from . import evidence
+    return evidence.registry()
 
 
 # ---------------------------------------------------------------- Integrity scan

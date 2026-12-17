@@ -1,0 +1,213 @@
+{
+  "gpu": "NVIDIA GeForce GTX 1650",
+  "driver": "592.00",
+  "source": "openb_pod_list_default.csv",
+  "seed": 17,
+  "template": "gemm-burn FP32 proxy",
+  "size": 2048,
+  "method": "Sample 20 whole single-GPU jobs of 120-240 s. Scale by 1/60. 20% fixed work from prior 1.55 TFLOPS passport, 80% scheduled idle. Twin power model at 20% duty. No original code or tenant data.",
+  "runs": [
+    {
+      "id": "proxy-00",
+      "trace_id": "openb-pod-6083",
+      "trace_seconds": 136.0,
+      "iterations": 41,
+      "predicted_seconds": 2.2666666666666666,
+      "seconds": 2.343,
+      "predicted_power_w": 20.88,
+      "power_w": 16.8765
+    },
+    {
+      "id": "proxy-01",
+      "trace_id": "openb-pod-3713",
+      "trace_seconds": 179.0,
+      "iterations": 54,
+      "predicted_seconds": 2.9833333333333334,
+      "seconds": 3.468,
+      "predicted_power_w": 20.88,
+      "power_w": 15.988666666666667
+    },
+    {
+      "id": "proxy-02",
+      "trace_id": "openb-pod-1733",
+      "trace_seconds": 136.0,
+      "iterations": 41,
+      "predicted_seconds": 2.2666666666666666,
+      "seconds": 2.453,
+      "predicted_power_w": 20.88,
+      "power_w": 17.008499999999998
+    },
+    {
+      "id": "proxy-03",
+      "trace_id": "openb-pod-2319",
+      "trace_seconds": 206.0,
+      "iterations": 62,
+      "predicted_seconds": 3.433333333333333,
+      "seconds": 3.828,
+      "predicted_power_w": 20.88,
+      "power_w": 15.951666666666666
+    },
+    {
+      "id": "proxy-04",
+      "trace_id": "openb-pod-1579",
+      "trace_seconds": 199.0,
+      "iterations": 60,
+      "predicted_seconds": 3.316666666666667,
+      "seconds": 3.703,
+      "predicted_power_w": 20.88,
+      "power_w": 15.945
+    },
+    {
+      "id": "proxy-05",
+      "trace_id": "openb-pod-0949",
+      "trace_seconds": 143.0,
+      "iterations": 43,
+      "predicted_seconds": 2.3833333333333333,
+      "seconds": 2.719,
+      "predicted_power_w": 20.88,
+      "power_w": 16.9355
+    },
+    {
+      "id": "proxy-06",
+      "trace_id": "openb-pod-6527",
+      "trace_seconds": 168.0,
+      "iterations": 51,
+      "predicted_seconds": 2.8,
+      "seconds": 3.156,
+      "predicted_power_w": 20.88,
+      "power_w": 15.983666666666666
+    },
+    {
+      "id": "proxy-07",
+      "trace_id": "openb-pod-7911",
+      "trace_seconds": 222.0,
+      "iterations": 67,
+      "predicted_seconds": 3.7,
+      "seconds": 4.328,
+      "predicted_power_w": 20.88,
+      "power_w": 15.5
+    },
+    {
+      "id": "proxy-08",
+      "trace_id": "openb-pod-1462",
+      "trace_seconds": 206.0,
+      "iterations": 62,
+      "predicted_seconds": 3.433333333333333,
+      "seconds": 3.828,
+      "predicted_power_w": 20.88,
+      "power_w": 16.005333333333333
+    },
+    {
+      "id": "proxy-09",
+      "trace_id": "openb-pod-0568",
+      "trace_seconds": 229.0,
+      "iterations": 69,
+      "predicted_seconds": 3.816666666666667,
+      "seconds": 4.328,
+      "predicted_power_w": 20.88,
+      "power_w": 15.39
+    },
+    {
+      "id": "proxy-10",
+      "trace_id": "openb-pod-0162",
+      "trace_seconds": 163.0,
+      "iterations": 49,
+      "predicted_seconds": 2.716666666666667,
+      "seconds": 3.062,
+      "predicted_power_w": 20.88,
+      "power_w": 15.830333333333334
+    },
+    {
+      "id": "proxy-11",
+      "trace_id": "openb-pod-1356",
+      "trace_seconds": 130.0,
+      "iterations": 39,
+      "predicted_seconds": 2.1666666666666665,
+      "seconds": 2.375,
+      "predicted_power_w": 20.88,
+      "power_w": 16.832500000000003
+    },
+    {
+      "id": "proxy-12",
+      "trace_id": "openb-pod-2729",
+      "trace_seconds": 139.0,
+      "iterations": 42,
+      "predicted_seconds": 2.316666666666667,
+      "seconds": 2.594,
+      "predicted_power_w": 20.88,
+      "power_w": 16.9135
+    },
+    {
+      "id": "proxy-13",
+      "trace_id": "openb-pod-3842",
+      "trace_seconds": 219.0,
+      "iterations": 66,
+      "predicted_seconds": 3.65,
+      "seconds": 4.266,
+      "predicted_power_w": 20.88,
+      "power_w": 15.346250000000001
+    },
+    {
+      "id": "proxy-14",
+      "trace_id": "openb-pod-1365",
+      "trace_seconds": 128.0,
+      "iterations": 38,
+      "predicted_seconds": 2.1333333333333333,
+      "seconds": 2.406,
+      "predicted_power_w": 20.88,
+      "power_w": 16.826500000000003
+    },
+    {
+      "id": "proxy-15",
+      "trace_id": "openb-pod-5609",
+      "trace_seconds": 140.0,
+      "iterations": 42,
+      "predicted_seconds": 2.3333333333333335,
+      "seconds": 2.64,
+      "predicted_power_w": 20.88,
+      "power_w": 16.8675
+    },
+    {
+      "id": "proxy-16",
+      "trace_id": "openb-pod-1808",
+      "trace_seconds": 216.0,
+      "iterations": 65,
+      "predicted_seconds": 3.6,
+      "seconds": 4.125,
+      "predicted_power_w": 20.88,
+      "power_w": 15.44075
+    },
+    {
+      "id": "proxy-17",
+      "trace_id": "openb-pod-7805",
+      "trace_seconds": 232.0,
+      "iterations": 70,
+      "predicted_seconds": 3.8666666666666667,
+      "seconds": 4.469,
+      "predicted_power_w": 20.88,
+      "power_w": 15.41875
+    },
+    {
+      "id": "proxy-18",
+      "trace_id": "openb-pod-3409",
+      "trace_seconds": 162.0,
+      "iterations": 49,
+      "predicted_seconds": 2.7,
+      "seconds": 3.0,
+      "predicted_power_w": 20.88,
+      "power_w": 15.893333333333333
+    },
+    {
+      "id": "proxy-19",
+      "trace_id": "openb-pod-0747",
+      "trace_seconds": 201.0,
+      "iterations": 60,
+      "predicted_seconds": 3.35,
+      "seconds": 3.703,
+      "predicted_power_w": 20.88,
+      "power_w": 15.848333333333334
+    }
+  ],
+  "duration_mape": 10.985,
+  "power_mape": 29.54
+}

@@ -217,6 +217,7 @@ export function Exchange({ user, runners, policies }: { user: User; runners: Run
           <label>Workload type<select value={template} onChange={event => { setTemplate(event.target.value as WorkloadTemplate); setQuote(null); }}>
             {workloadOptions.map(([value, name]) => <option key={value} value={value}>{name}</option>)}
           </select></label>
+          <small>{template === 'image-classification-v1' ? 'See the five highest-scoring ImageNet labels per image. Scores may be unreliable outside these classes.' : 'Choose at least two images for similarity search, or one to export its feature vector. Comparing results requires no second GPU booking.'}</small>
           <label>Agreement<select value={policyId || approved[0]?.id || ''} onChange={event => { setPolicyId(event.target.value); setQuote(null); }} required>
             {!approved.length && <option value="">Choose an approved policy</option>}{approved.map(item => <option key={item.id} value={item.id}>{item.title}</option>)}</select></label>
           <label>Image count<input type="number" min={1} max={16} value={remaining} disabled={!!files.length} onChange={event => { setCount(Number(event.target.value)); setQuote(null); }} /></label>

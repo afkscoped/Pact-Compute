@@ -1,0 +1,4 @@
+workload,fence,template,source,at,index,util,mem_util,mem_used_mib,mem_free_mib,sm_clock_mhz,mem_clock_mhz,power_w,energy_mj,energy_source,temp_c,fan_pct,pstate,throttle,pcie_tx_kbs,pcie_rx_kbs,xid,step,tflops,images_per_s,samples_per_s,tokens_per_s,fraction
+proxy-06,1,gemm-burn,nvml,1797512922.7509718,0,31,10,291.44140625,3804.55859375,1380,6000,16.92,567895,nvml,73,,P0,[],0,48,,20,0.2894670460657367,,,,
+proxy-06,1,gemm-burn,nvml,1797512923.611385,0,11,6,291.44140625,3804.55859375,780,5000,16.99,586094,nvml,74,,P3,[],0,0,,35,0.293744710034258,,,,
+proxy-06,1,gemm-burn,nvml,1797512924.5706747,0,20,7,291.44140625,3804.55859375,630,5000,14.041,601130,nvml,74,,P3,[],0,0,,50,0.2849066199668875,,,,
