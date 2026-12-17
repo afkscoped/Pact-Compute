@@ -160,9 +160,10 @@ Notes
 | Number | Comes from |
 |---|---|
 | Speed of an A100/H100 vs our RTX 3060 (3.6× and 11.8×) | NVIDIA spec sheets: FP32 speed and memory bandwidth, against our **measured** RTX 3060 |
-| Job length | The job's work in "RTX 3060 minutes" ÷ the GPU's speed (a 45-minute job takes about 4 minutes on an H100) |
+| Job length | If you give none: the length of a **real Alibaba `openb` job of the same kind** (training, inference, batch) within the template's range, picked the same way every time; the job page shows "length from: Alibaba openb trace …". Then ÷ the GPU's speed (an 18-minute inference job takes about 5 minutes on an A100). If you give a length, yours is used |
 | Load, power, clock, temperature every second | A model **fitted to our own measured runs** on the RTX 4050 and GTX 1650, checked on separate runs (**Why these simulated numbers** shows the errors) |
-| Price | Rate card: 1 credit per RTX 3060 hour × speed × share; or the offer's agreed price |
+| Credits | Verified run time × rate: 1 credit per RTX 3060 hour × the GPU's speed × share (A100 ≈ 3.56 credits/h, H100 ≈ 11.75 credits/h), or the offer's agreed price. So a simulated job's credits follow real Alibaba job lengths |
+| Energy and CO₂ of each job | Modelled power × time × **NESO** grid carbon for that half hour (**Energy and carbon**). Shown next to credits; it does not change the price |
 | Demand and waiting times in the digital twin | The real Alibaba GPU-cluster trace (`openb`) |
 | Carbon | Real NESO grid carbon history |
 
