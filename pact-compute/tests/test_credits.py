@@ -115,3 +115,16 @@ def test_entries_in_one_clock_tick_keep_posting_order(client, monkeypatch):
         for kind in ('hold', 'release', 'charge'):
             credits.post(db, account, kind, 0, f'tick-{kind}-{wallet_id}')
         assert [e.kind for e in credits.recent(db, account, 3)] == ['charge', 'release', 'hold']
+
+def test_workspace_treasury_is_not_a_v2_project_wallet(client):
+    """A v2 project wallet (owner key 'org:project:<id>', no member) sorts before 'org:treasury'; it must not be shown
+    as the workspace treasury."""
+    from pact.platform import metering
+    org = client.get('/api/v1/credits/wallet').json()['org_id']
+    with session(write=True) as db:
+        project = metering.project_wallet(db, org, 'credits-test-project')
+        credits.post(db, project, 'adjust', 777, f'adjust:{project.id}:treasury-test')
+    shown = client.get('/api/v1/credits/workspace').json()['treasury']
+    assert shown['id'] != project.id and shown['balance_cents'] != 777
+    with session() as db:
+        assert shown['id'] == credits.wallet(db, org).id

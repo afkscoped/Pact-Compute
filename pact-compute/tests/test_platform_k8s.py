@@ -424,7 +424,9 @@ def test_a_job_without_a_pool_never_gets_a_kubernetes_gpu(world):
         pools = sorted(set(db.scalars(select(Node.pool).where(Node.org_id == ORG))))  # other tests' nodes too
         settings.put(db, world['admin'], 'cluster', {'kubernetes_pools': pools})
         quote = allocation.estimate(db, world['user'], world['project'], 'gemm-burn')
-        assert quote['outlook'] == 'no_capacity' and 'Choose a pool' in quote['message'] and world['pool'] in quote['message']
+        assert quote['outlook'] == 'no_capacity' and 'Choose a pool' in quote['message']
+        listed = quote['message'].split('(')[-1].split(')')[0].split(', ')  # the hint names the first 5 pools, then '...'
+        assert set(listed) - {'...'} <= set(pools) and (world['pool'] in listed or listed[-1] == '...')
         allocation.tick(db, ORG, time.time())
         assert (w.status, w.placement) == ('pending', [])
         assert w.pending_reason['code'] == 'POOL_REQUIRED' and 'Choose a pool' in w.pending_reason['message']
