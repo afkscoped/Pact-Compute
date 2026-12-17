@@ -25,6 +25,12 @@ POOL_PATTERNS = [
     ('lab', r'\b(?:computer\s+|teaching\s+)?labs?\b'),
 ]
 COURSE = r'\b([A-Z]{2,3})[- ]?(\d{3})\b'
+# Sentences that lift, waive or deny a rule ("sessions are not limited", "there is no cap") look like a rule to the
+# pattern classifier but mean the opposite. No pattern expresses "no rule", so they go to a reviewer, never compiled.
+# Prohibitions ("must not", "cannot", "no owner may") are rules and are not matched here.
+NEGATED = re.compile(r"\b(?:not|never|no longer)\s+(?:be\s+)?(?:limited|reserved|capped|restricted|required|enforced|subject\s+to)\b"
+                     r"|\bno\s+(?:limit|cap|restriction|quota|maximum|time\s+limit)s?\b|\bunlimited\b|\bneed\s+not\b|\bexempt\b"
+                     r"|\b(?:is|are)\s+(?:lifted|waived|suspended|removed)\b", re.I)
 
 
 def sentences(source):
@@ -176,6 +182,12 @@ def extract(start, text):
 def compile_local(source):
     clauses, issues = [], []
     for start, end, text in sentences(source):
+        negation = NEGATED.search(text)
+        if negation:
+            issues.append({'code': 'negated', 'start': start, 'end': end,
+                           'message': f'"{negation.group(0)}" lifts or denies a rule instead of stating one. No pattern means "no rule", '
+                                      'so the sentence is not compiled; a reviewer must decide what it changes.'})
+            continue
         clause = extract(start, text)
         if clause is None:
             issues.append({'code': 'unsupported', 'start': start, 'end': end,
