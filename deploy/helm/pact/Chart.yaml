@@ -1,0 +1,7 @@
+apiVersion: v2
+name: pact
+description: PACT-Compute (API, console, controller and research worker) in one pod, using an existing PostgreSQL.
+type: application
+version: 0.1.0
+appVersion: "0.1.0"
+kubeVersion: ">=1.29.0-0"

@@ -15,6 +15,7 @@ from sqlalchemy import select
 
 from ..db import Organization, session
 from . import allocation, monitoring
+from .k8s import backend as kubernetes
 
 LOG = logging.getLogger('pact.platform.controller')
 INTERVAL = float(os.getenv('PACT_CONTROLLER_INTERVAL', '2'))
@@ -34,8 +35,9 @@ def run_once(org_id=None, now=None):
         with session() as db:
             orgs = [org_id] if org_id else [o.id for o in db.scalars(select(Organization))]
         for org in orgs:
+            cluster = kubernetes.observe(org, now)  # kubectl may take seconds: never while holding the write lock
             with session(write=True) as db:
-                summary[org] = allocation.tick(db, org, now)
+                summary[org] = allocation.tick(db, org, now, cluster)
             if now - _last_monitor >= MONITOR_EVERY or org_id:
                 with session(write=True) as db:
                     monitoring.tick(db, org, now)

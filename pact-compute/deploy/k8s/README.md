@@ -74,6 +74,23 @@ Run the API inside the same WSL distribution, or make sure Windows `kubectl` has
 Or set `backend=kubernetes` in the `cluster` settings group to send every pool to the cluster. Check what the
 controller sees with `GET /api/v2/k8s/status` (kubectl found, server version, last sync, errors).
 
+Or use the console: **Control room → Cluster builder** (`#/control/builder`, administrators and operators) puts nodes in
+a pool, sets how GPUs are shared and the project quotas, shows the YAML first, and can hand the pool to Kubernetes.
+
+Before each cycle the controller asks the cluster which nodes, namespaces and queues it has (one `kubectl get`, outside
+the database transaction). What is missing is created again, so a failed apply or a recreated cluster repairs itself.
+If the cluster does not answer, nothing is assumed or applied and the check is repeated after 5 to 60 seconds; pools
+that do not use Kubernetes keep scheduling. Objects that PACT did not create (another field manager than
+`pact-platform`) are never changed: a name clash is reported in `pact k8s` and on the page.
+
+A node that is drained, in maintenance or retired is cordoned on the cluster, so KAI places nothing new there. A retired node stays
+listed (`SchedulingDisabled`); PACT has no permission to delete nodes. PACT also undoes a manual `kubectl cordon` of its own nodes.
+
+**Do not cancel a job that is still waiting in KAI:** PACT shows it as cancelled, but its Job stays on the cluster and KAI can still start it.
+
+**Known limit:** jobs that were on a cluster that is recreated are *not* submitted again. PACT keeps showing them as
+they were, and simulated ones that were running keep being charged until they finish. Cancel and resubmit them.
+
 Each controller cycle then:
 
 1. syncs a Namespace, NetworkPolicy and ResourceQuota per project, and the KAI Queue tree:
@@ -110,6 +127,19 @@ kubectl describe pod -n pact-<project> <pod>          # KAI scheduling events (r
 curl -s -b <session> http://127.0.0.1:8765/api/v2/k8s/manifests   # everything the platform would apply, as YAML
 ```
 
+## Replay a real trace through KAI (S1)
+
+```powershell
+$env:PATH += ";C:\Program Files\Docker\Docker\resources\bin"     # if kubectl is not on PATH yet
+.\.venv\Scripts\python.exe scripts\replay_openb_k8s.py --nodes 20 --projects 8 --speed 4      # about 20 minutes
+.\.venv\Scripts\python.exe scripts\replay_openb_k8s.py --clean                                 # after an interrupted run
+```
+
+It samples the Alibaba openb trace, starts its own API with a throwaway database, and lets the real KAI scheduler place the jobs on simulated
+nodes. Everything it creates is named `s1-replay` and removed at the end. It only accepts the context `pact-dev` on 127.0.0.1:6550. 100 nodes
+(`--projects 16 --speed 1 --max-minutes 90`) need about 3 GB of free memory on top of the running cluster. Results, limits and credits:
+`reports/s1/README.md`.
+
 ## 4. Optional admission webhook
 
 The webhook keeps the cluster honest about what PACT decided. In `pact-*` namespaces it rejects:
@@ -140,6 +170,11 @@ k3d image import pact-workloads:latest -c pact-dev                            # 
 
 The image (`pytorch/pytorch:2.7.1-cuda12.8-cudnn9-runtime`, several GB) contains only the workloads package and
 runs as a non-root user. Set `cluster.image` if you push it to a registry under another name.
+
+## Run the platform itself in the cluster
+
+The Helm chart (`deploy/helm/pact`, guide `deploy/HELM.md`, both at the repository root) installs PACT in the cluster. Its
+permissions are a copy of `platform-rbac.yaml`; change both together (`tests/test_helm_chart.py` compares them).
 
 ## Tests
 

@@ -1,0 +1,16 @@
+{{- if not .Values.persistence.existingClaim }}
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: {{ include "pact.name" . }}-data
+  labels: {{- include "pact.labels" . | nindent 4 }}
+  annotations:
+    helm.sh/resource-policy: keep   # uninstalling never deletes the data; a new install with the same name uses it again
+spec:
+  accessModes: [ReadWriteOnce]
+  {{- with .Values.persistence.storageClass }}
+  storageClassName: {{ . }}
+  {{- end }}
+  resources:
+    requests: {storage: {{ .Values.persistence.size }}}
+{{- end }}

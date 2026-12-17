@@ -1,27 +1,104 @@
 """Kubernetes backend: the platform keeps ownership of identity, grants, credits, verification and audit; KAI
 Scheduler on the cluster does the placement, quota borrowing, reclaim and gang scheduling.
 
+Before each controller cycle `observe` asks the cluster which nodes, namespaces and queues it has, outside any database
+transaction. No answer means "unknown", never "empty": the cycle then leaves the cluster alone and the check is
+repeated after a growing pause (5 s to 60 s), so an unreachable cluster does not slow the other pools. Objects on the
+cluster that the platform did not create are never changed.
+
 Each controller cycle (`reconcile`):
   1. syncs Namespaces, NetworkPolicies, ResourceQuotas and the KAI Queue tree (department -> project / grant queues)
-     whenever a queue changed (synced_at is cleared on every quota change);
-  2. syncs KWOK nodes for simulated platform nodes in Kubernetes pools;
+     whenever a queue changed (synced_at is cleared on every quota change) or one is missing on the cluster;
+  2. syncs KWOK nodes for simulated platform nodes in Kubernetes pools that the cluster does not have (or has in another pool),
+     and cordons the ones that are not ready (draining, maintenance, retired);
   3. submits pending Kubernetes workloads as Jobs (gangs via kai.scheduler/batch-min-member), one per attempt (fence);
   4. reads pods back: Pending with KAI's reason becomes the workload's pending reason, Running gives placement and
      start time (metering starts), Succeeded/Failed finish the workload; a pod evicted by KAI reclaim is recreated by
      the Job (podFailurePolicy Ignore on DisruptionTarget) and shows up as Pending again;
   5. deletes Jobs of workloads being stopped (cancel, expiry, budget) and completes the stop once their pods are gone.
 """
+import logging
 import time
+from typing import Any, NamedTuple
 
 from sqlalchemy import func, select
 
+from ...db import session
 from .. import settings
 from ..models import Department, Gpu, Node, Project, Queue, Workload
 from . import manifests
-from .kube import KubeError, Kubectl
+from .kube import KubeError, Kubectl, KubeTimeout, Seen
 
 STATUS = {'last_sync': None, 'error': None, 'pods': 0}
 FINAL = ('succeeded', 'failed', 'cancelled', 'expired')
+LOG = logging.getLogger('pact.platform.k8s')
+OBSERVED = {}  # org id -> what its cluster has ({(kind, name): Seen}), or None while unknown; for /k8s/status
+_retries = {}  # (org id, what) -> (failures in a row, not before, error)
+_failing = set()  # org ids whose problem is already logged
+
+
+class Observation(NamedTuple):
+    kube: Any
+    objects: dict | None  # {(kind, name): Seen}; None: the cluster did not answer, so nothing is known
+    error: str | None = None
+
+
+def _due(key, now):
+    return key not in _retries or now >= _retries[key][1]
+
+
+def _failed(key, now, error):
+    count = _retries[key][0] + 1 if key in _retries else 1
+    _retries[key] = (count, now + min(60, 5 * 2 ** min(count - 1, 4)), str(error)[:300])
+    return _retries[key][2]
+
+
+def _log_once(org_id, error):
+    """One line when a cluster starts failing and one when it works again, however many cycles that takes."""
+    if error and org_id not in _failing:
+        _failing.add(org_id)
+        LOG.warning('Kubernetes sync problem (retrying quietly): %s', error)
+    elif not error and org_id in _failing:
+        _failing.discard(org_id)
+        LOG.info('Kubernetes sync works again.')
+
+
+def look(org_id, kube, now):
+    if not kube.available():
+        return Observation(kube, None, 'kubectl not found: Kubernetes pools are paused.')
+    if not _due((org_id, 'cluster'), now):
+        return Observation(kube, None, _retries[org_id, 'cluster'][2])
+    try:
+        return Observation(kube, kube.inventory())
+    except KubeError as error:
+        return Observation(kube, None, _failed((org_id, 'cluster'), now, error))
+
+
+def observe(org_id, now):
+    """Ask the cluster what it has. Call it BEFORE opening a write transaction: kubectl can take seconds.
+    Returns None for an organisation without Kubernetes pools."""
+    with session() as db:
+        cfg = settings.get(db, org_id, 'cluster')
+        if cfg['backend'] != 'kubernetes' and not cfg.get('kubernetes_pools'):
+            OBSERVED.pop(org_id, None)
+            return None
+        kube = client_for(db, org_id)
+    return look(org_id, kube, now)
+
+
+def _split(docs, objects):
+    """(documents that may be applied, names already used on the cluster by objects the platform did not create)."""
+    taken = {key for key, seen in objects.items() if not seen.ours}
+    spaces = {name for kind, name in taken if kind == 'Namespace'}
+    keep = [d for d in docs if (d['kind'], d['metadata']['name']) not in taken and d['metadata'].get('namespace') not in spaces]
+    return keep, sorted(f'{d["kind"]} {d["metadata"]["name"]}' for d in docs if (d['kind'], d['metadata']['name']) in taken)
+
+
+def _applied(objects, docs):
+    for d in docs:
+        if d['kind'] in ('Node', 'Namespace', 'PriorityClass', 'Queue'):
+            objects[d['kind'], d['metadata']['name']] = Seen(True, d['metadata'].get('labels', {}).get('pact.io/pool'),
+                                                              d.get('spec', {}).get('unschedulable', False))
 
 
 def kubernetes_pool(db, org_id, pool):
@@ -34,12 +111,10 @@ def client_for(db, org_id):
     return Kubectl(cfg.get('kube_context'))
 
 
-def sync_queues(db, org_id, kube, prefix, force=False):
+def queue_docs(db, org_id, prefix, active_only=False):
+    """Priority classes, the namespaces with their policies and quotas, and the KAI queue tree."""
     queues = list(db.scalars(select(Queue).where(Queue.org_id == org_id)))
     by_id = {q.id: q for q in queues}
-    stale = [q for q in queues if force or q.synced_at is None]
-    if not stale:
-        return 0
     docs = manifests.priority_classes()
     projects = {p.id: p for p in db.scalars(select(Project).where(Project.org_id == org_id))}
     depts = {d.id: d for d in db.scalars(select(Department).where(Department.org_id == org_id))}
@@ -51,56 +126,136 @@ def sync_queues(db, org_id, kube, prefix, force=False):
         docs.append(manifests.resource_quota(p.slug, pq.gpu_limit if pq else None, prefix))
     for kind in ('department', 'project', 'grant'):  # parents before children
         for q in queues:
-            if q.kind == kind:
+            if q.kind == kind and (q.active or not active_only):
                 docs.append(manifests.queue(q, by_id[q.parent_id].name if q.parent_id in by_id else None))
+    return docs
+
+
+def render(db, org_id):
+    """What the controller keeps on the cluster for this organisation, as YAML (jobs excluded); empty without Kubernetes pools."""
+    cfg = settings.get(db, org_id, 'cluster')
+    pools = cfg.get('kubernetes_pools') or []
+    if cfg['backend'] != 'kubernetes' and not pools:
+        return ''
+    docs = queue_docs(db, org_id, cfg.get('namespace_prefix') or 'pact-', active_only=True)
+    for node in db.scalars(select(Node).where(Node.org_id == org_id, Node.kind == 'simulated', Node.pool.in_(pools), Node.lifecycle != 'retired')
+                           .order_by(Node.id)):
+        docs.append(manifests.kwok_node(node, list(db.scalars(select(Gpu).where(Gpu.node_id == node.id).order_by(Gpu.index)))))
+    return manifests.to_yaml(docs)
+
+
+def sync_view(db, org_id):
+    """For this organisation's nodes and queues: present, missing, conflict (somebody else's object has the name) or
+    unknown (the cluster has not answered this server)."""
+    objects = OBSERVED.get(org_id)
+    cfg = settings.get(db, org_id, 'cluster')
+
+    def state(kind, name, current=lambda seen: True):
+        if objects is None:
+            return 'unknown'
+        seen = objects.get((kind, name))
+        return 'missing' if not seen else 'conflict' if not seen.ours else 'present' if current(seen) else 'missing'
+    nodes = db.scalars(select(Node).where(Node.org_id == org_id, Node.kind == 'simulated', Node.pool.in_(cfg.get('kubernetes_pools') or []),
+                                          Node.lifecycle != 'retired'))
+    queues = db.scalars(select(Queue).where(Queue.org_id == org_id, Queue.kind != 'grant'))
+    return {'nodes': {n.id: state('Node', n.id, lambda seen, n=n: seen.pool == n.pool and seen.cordoned == (n.lifecycle != 'ready')) for n in nodes},
+            'queues': {q.name: state('Queue', q.name, lambda seen, q=q: q.synced_at is not None) for q in queues}}
+
+
+def sync_queues(db, org_id, kube, prefix, objects):
+    """Returns (documents applied, names in use by somebody else's objects)."""
+    docs, conflicts = _split(queue_docs(db, org_id, prefix), objects)
+    queues = list(db.scalars(select(Queue).where(Queue.org_id == org_id)))
+    blocked = {q.id for q in queues if f'Queue {q.name}' in conflicts}
+    blocked |= {q.id for q in queues if q.parent_id in blocked}  # never hang our queues under somebody else's
+    for q in queues:
+        if q.id in blocked:
+            q.synced_at, q.sync_error = None, 'A queue with this name (or its parent) on the cluster was not created by PACT; it is left alone.'
+    names = {q.name for q in queues if q.id in blocked}
+    docs = [d for d in docs if d['kind'] != 'Queue' or d['metadata']['name'] not in names]
+    stale = [q for q in queues if q.synced_at is None and q.id not in blocked]
+    missing = [d for d in docs if 'namespace' not in d['metadata'] and (d['kind'], d['metadata']['name']) not in objects]
+    if not stale and not missing:
+        return 0, conflicts, names
     now = time.time()
     try:
         kube.apply(docs)
+        _applied(objects, docs)
         for q in queues:
-            q.synced_at, q.sync_error = now, None
+            if q.id not in blocked:
+                q.synced_at, q.sync_error = now, None
     except KubeError as error:
         for q in stale:
             q.sync_error = str(error)[:300]
         raise
-    return len(docs)
+    return len(docs), conflicts, names
 
 
-def sync_simulated_nodes(db, org_id, kube):
+def sync_simulated_nodes(db, org_id, kube, objects):
+    """Create the KWOK nodes the cluster lacks, correct the pool label of nodes that moved, and cordon nodes that are not
+    ready (draining, maintenance, retired). A retired node stays on the cluster, cordoned. Compares with the cluster
+    itself, so a failed apply or a recreated cluster is repaired on the next cycle. Returns like `_split`."""
     cfg = settings.get(db, org_id, 'cluster')
     pools = set(cfg.get('kubernetes_pools') or [])
     docs = []
     for node in db.scalars(select(Node).where(Node.org_id == org_id, Node.kind == 'simulated')):
-        if node.pool in pools and not (node.labels or {}).get('pact.io/kwok-synced'):
+        seen = objects.get(('Node', node.id))
+        wanted = node.pool in pools and node.lifecycle != 'retired'
+        changed = seen and (seen.pool != node.pool or seen.cordoned != (node.lifecycle != 'ready')) and (seen.ours or wanted)
+        if changed or (wanted and not seen):
             gpus = list(db.scalars(select(Gpu).where(Gpu.node_id == node.id).order_by(Gpu.index)))
             docs.append(manifests.kwok_node(node, gpus))
-            node.labels = {**(node.labels or {}), 'pact.io/kwok-synced': '1'}
+    docs, conflicts = _split(docs, objects)
     if docs:
         kube.apply(docs)
-    return len(docs)
+        _applied(objects, docs)
+    return len(docs), conflicts
 
 
-def reconcile(db, org_id, now=None, kube=None):
+def reconcile(db, org_id, now=None, kube=None, observed=None):
+    """`observed` comes from `observe`, made before this transaction; without it (tests) the cluster is asked here."""
     now = now or time.time()
     cfg = settings.get(db, org_id, 'cluster')
-    kube = kube or client_for(db, org_id)
-    if not kube.available():
-        STATUS['error'] = 'kubectl not found: Kubernetes pools are paused.'
-        return {'error': STATUS['error']}
+    observed = observed or look(org_id, kube or client_for(db, org_id), now)
+    kube, objects = observed.kube, observed.objects
+    OBSERVED[org_id] = objects
+    if objects is None:
+        STATUS['error'] = observed.error
+        _log_once(org_id, observed.error)
+        return {'error': observed.error}
     prefix = cfg.get('namespace_prefix') or 'pact-'
     out = {'applied': 0, 'started': 0, 'finished': 0, 'stopped': 0}
     from .. import allocation
+    problem = None
     try:
-        out['queues'] = sync_queues(db, org_id, kube, prefix)
-        out['nodes'] = sync_simulated_nodes(db, org_id, kube)
+        out['queues'], conflicts, blocked_queues = sync_queues(db, org_id, kube, prefix, objects)
+        if _due((org_id, 'nodes'), now):
+            try:
+                out['nodes'], more = sync_simulated_nodes(db, org_id, kube, objects)
+                conflicts += more
+                _retries.pop((org_id, 'nodes'), None)
+            except KubeTimeout:
+                raise
+            except KubeError as error:  # jobs and pods go on; the nodes are tried again after a pause
+                problem = _failed((org_id, 'nodes'), now, f'Simulated nodes were not created: {error}')
+        else:
+            problem = _retries[org_id, 'nodes'][2]
+        if conflicts:
+            problem = problem or f'Left alone, because PACT did not create them: {", ".join(conflicts)}. Rename the project or node.'[:300]
         projects = {p.id: p for p in db.scalars(select(Project).where(Project.org_id == org_id))}
         queues = {q.id: q for q in db.scalars(select(Queue).where(Queue.org_id == org_id))}
         sim_pools = {n.pool for n in db.scalars(select(Node).where(Node.org_id == org_id, Node.kind == 'simulated'))}
         rows = list(db.scalars(select(Workload).where(Workload.org_id == org_id, Workload.backend == 'kubernetes', Workload.status.notin_(FINAL))))
         for w in rows:
             if w.status == 'pending':
+                project = projects[w.project_id]
+                space = objects.get(('Namespace', manifests.namespace_of(project.slug, prefix)))
+                if queues[w.queue_id].name in blocked_queues or (space and not space.ours):
+                    w.pending_reason = {'code': 'KAI_NAME_CONFLICT', 'message': 'The project\'s queue or namespace on the cluster was not created by PACT, '
+                                        'so nothing is submitted there. Ask an administrator to rename one of them.'}
+                    continue
                 w.fence += 1
                 w.attempts += 1
-                project = projects[w.project_id]
                 pool = w.spec.get('pool')
                 docs = manifests.workload(w, project.slug, queues[w.queue_id].name, cfg.get('image') or 'pact-workloads:latest', pool,
                                           pool in sim_pools, prefix, cfg.get('server_url'))
@@ -157,11 +312,16 @@ def reconcile(db, org_id, now=None, kube=None):
                     allocation.event(db, w, 'Evicted', 'KAI reclaimed the GPU; the pod waits for capacity and resumes from its checkpoint.')
                 elif reason and reason != w.pending_reason:
                     w.pending_reason = reason
-        STATUS['error'] = None
+        _retries.pop((org_id, 'cluster'), None)
+        STATUS['last_sync'] = now
     except KubeError as error:
-        STATUS['error'] = str(error)[:300]
-        out['error'] = STATUS['error']
-    STATUS['last_sync'] = now
+        problem = _failed((org_id, 'cluster'), now, error)
+        if isinstance(error, KubeTimeout):
+            OBSERVED[org_id] = None
+    STATUS['error'] = problem
+    if problem:
+        out['error'] = problem
+    _log_once(org_id, problem)
     return out
 
 

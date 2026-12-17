@@ -1,0 +1,227 @@
+{
+ "label": "SIMULATED nodes and GPUs (KWOK, fake-gpu-operator); REAL KAI Scheduler. No NVIDIA GPU was used and no job computed anything.",
+ "settings": {
+  "nodes": 2,
+  "gpus": 10,
+  "hours": 0.1,
+  "seed": 1,
+  "load": 0.85,
+  "projects": 4,
+  "speed": 1.0,
+  "quota_per_project": 2.0
+ },
+ "run": {
+  "started": "2026-12-16T23:48:24+05:30",
+  "commit": "c36882e8bf9a924d29bf7d9a6cce417923925f53",
+  "uncommitted_changes": true,
+  "command": "python scripts/replay_openb_k8s.py --nodes 2 --hours 0.1 --projects 4 --speed 1 --max-minutes 15",
+  "machine": {
+   "os": "Windows-11-10.0.26300-SP0",
+   "cpu": "Intel64 Family 6 Model 170 Stepping 4, GenuineIntel",
+   "threads": 22
+  },
+  "stop_reason": "window ended",
+  "t0": 1797445148.467642,
+  "t_end": 1797445508.467642,
+  "problems": [],
+  "watch_restarts": 0,
+  "system": {
+   "min_free_gb": 3.78,
+   "max_cluster_mib": 1330,
+   "controller_cycles_seen": 72,
+   "cycle_s": {
+    "p50": 0.5,
+    "p95": 0.74,
+    "p99": 0.77,
+    "mean": 0.53
+   },
+   "errors": {}
+  }
+ },
+ "credit": {
+  "trace": "Alibaba cluster-trace-gpu-v2023 (\"openb\"), https://github.com/alibaba/clusterdata, published with Weng et al., \"Beware of Fragmentation: Scheduling GPU-Sharing Workloads with Fragmentation Gradient Descent\", USENIX ATC 2023",
+  "tools": [
+   "KAI Scheduler v0.19.2 (NVIDIA, formerly Run:ai)",
+   "KWOK v0.7.0 (Kubernetes SIGs)",
+   "fake-gpu-operator 0.2.1 (Run:ai)",
+   "k3s v1.35.11"
+  ]
+ },
+ "trace": {
+  "trace": "Alibaba openb (ATC 2023 GPU-sharing trace), replayed in creation order",
+  "pods_replayed": 35,
+  "first_pod": "openb-pod-0241",
+  "arrivals": "compressed linearly to offer 85% of sampled capacity over 0.1 h",
+  "kept_from_trace": [
+   "gpu count",
+   "fractional gpu request",
+   "qos class",
+   "duration"
+  ],
+  "model_mapping": {
+   "P100": "v100-16",
+   "V100M16": "v100-16",
+   "V100M32": "v100-32",
+   "T4": "tesla-t4",
+   "A10": "rtx-a6000",
+   "G2": "v100-32",
+   "G3": "v100-32"
+  },
+  "sampled_nodes": 2,
+  "sampled_gpus": 10
+ },
+ "summary": {
+  "gpu_allocation": 0.7883,
+  "gpu_allocation_to_jobs_already_ended_in_pact": 0.0,
+  "jobs_left_on_the_cluster_after_their_end": 0,
+  "jobs_planned": 35,
+  "jobs_submitted": 35,
+  "jobs_completed": 6,
+  "jobs_failed": 0,
+  "jobs_waiting_at_end": 14,
+  "jobs_running_at_end_then_cancelled": 15,
+  "jobs_cancelled_otherwise": 0,
+  "jobs_waiting_never_started": 9,
+  "jobs_failed_because_evicted_before_start": 0,
+  "totals_agree": true,
+  "evictions": 13,
+  "jobs_evicted": 12,
+  "jain_fairness": 0.99,
+  "mean_fragmentation": 0.4629,
+  "window_trace_s": 360.0
+ },
+ "wait_seconds": {
+  "all": {
+   "p50": 2.0,
+   "p95": 108.7,
+   "p99": 137.9,
+   "mean": 12.8,
+   "n": 26
+  },
+  "batch": {
+   "p50": 1.8,
+   "p95": 39.8,
+   "p99": 108.7,
+   "mean": 10.3,
+   "n": 17
+  },
+  "inference": {
+   "p50": 2.9,
+   "p95": 137.9,
+   "p99": 137.9,
+   "mean": 21.9,
+   "n": 7
+  },
+  "train": {
+   "p50": 2.1,
+   "p95": 2.1,
+   "p99": 2.1,
+   "mean": 1.7,
+   "n": 2
+  }
+ },
+ "platform_delay_wall_s": {
+  "submit": {
+   "p50": 0.0,
+   "p95": 0.2,
+   "p99": 0.3,
+   "mean": 0.0,
+   "n": 35
+  },
+  "pact": {
+   "p50": 0.6,
+   "p95": 1.5,
+   "p99": 1.5,
+   "mean": 0.8,
+   "n": 35
+  },
+  "kai": {
+   "p50": 0.9,
+   "p95": 108.1,
+   "p99": 136.8,
+   "mean": 11.9,
+   "n": 26
+  },
+  "overrun": {
+   "p50": 0.9,
+   "p95": 1.9,
+   "p99": 1.9,
+   "mean": 0.8,
+   "n": 6
+  }
+ },
+ "evictions_seen_by_pact": 10,
+ "projects": [
+  {
+   "project": 0,
+   "gpu_hours": 0.19,
+   "share_of_quota": 0.927
+  },
+  {
+   "project": 1,
+   "gpu_hours": 0.19,
+   "share_of_quota": 0.931
+  },
+  {
+   "project": 2,
+   "gpu_hours": 0.19,
+   "share_of_quota": 0.927
+  },
+  {
+   "project": 3,
+   "gpu_hours": 0.23,
+   "share_of_quota": 1.157
+  }
+ ],
+ "eviction_reasons_logged_by_kai": null,
+ "nodes": [
+  {"id": "s1-replay-openb-node-0320", "gpu": "v100-32", "gpus": 8, "source_model": "G3"},
+  {"id": "s1-replay-openb-node-0757", "gpu": "tesla-t4", "gpus": 2, "source_model": "T4"}
+ ],
+ "series": [
+  {"t": 0, "allocated_gpus": 0, "fragmentation": 0.0, "waiting_jobs": 0},
+  {"t": 60, "allocated_gpus": 3.75, "fragmentation": 0.04, "waiting_jobs": 0},
+  {"t": 120, "allocated_gpus": 8.75, "fragmentation": 0.2, "waiting_jobs": 0},
+  {"t": 180, "allocated_gpus": 8.0, "fragmentation": 0.0, "waiting_jobs": 10},
+  {"t": 240, "allocated_gpus": 9.95, "fragmentation": 1.0, "waiting_jobs": 12},
+  {"t": 300, "allocated_gpus": 9.65, "fragmentation": 1.0, "waiting_jobs": 12},
+  {"t": 360, "allocated_gpus": 9.65, "fragmentation": 1.0, "waiting_jobs": 14}
+ ],
+ "jobs": [
+  {"name": "0000-openb-pod-0241", "kind": "batch", "profile": "fraction-0.30", "count": 1, "project": 3, "arrival": 0.0, "duration": 10812.0, "submitted": 0.0, "admitted": 0.3, "started": 1.4, "finished": null, "evictions": 2, "outcome": "running_at_end", "failed_unplaced": false},
+  {"name": "0001-openb-pod-0242", "kind": "batch", "profile": "fraction-0.30", "count": 1, "project": 0, "arrival": 0.09, "duration": 10817.0, "submitted": 0.1, "admitted": 0.5, "started": 1.3, "finished": null, "evictions": 1, "outcome": "running_at_end", "failed_unplaced": false},
+  {"name": "0002-openb-pod-0243", "kind": "batch", "profile": "fraction-0.20", "count": 1, "project": 1, "arrival": 0.4, "duration": 21306.0, "submitted": 0.7, "admitted": 2.1, "started": 3.3, "finished": null, "evictions": 1, "outcome": "running_at_end", "failed_unplaced": false},
+  {"name": "0003-openb-pod-0244", "kind": "train", "profile": "whole", "count": 1, "project": 2, "arrival": 14.86, "duration": 277.0, "submitted": 14.9, "admitted": 15.3, "started": 16.2, "finished": null, "evictions": 1, "outcome": "running_at_end", "failed_unplaced": false},
+  {"name": "0004-openb-pod-0245", "kind": "batch", "profile": "fraction-0.25", "count": 1, "project": 3, "arrival": 17.91, "duration": 114.0, "submitted": 17.9, "admitted": 18.4, "started": 19.4, "finished": 133.4, "evictions": 0, "outcome": "completed", "failed_unplaced": false},
+  {"name": "0005-openb-pod-0246", "kind": "batch", "profile": "fraction-0.25", "count": 1, "project": 0, "arrival": 18.0, "duration": 339.0, "submitted": 18.0, "admitted": 18.5, "started": 19.3, "finished": 358.7, "evictions": 0, "outcome": "completed", "failed_unplaced": false},
+  {"name": "0006-openb-pod-0247", "kind": "batch", "profile": "fraction-0.45", "count": 1, "project": 1, "arrival": 23.28, "duration": 418.0, "submitted": 23.3, "admitted": 24.6, "started": 25.3, "finished": null, "evictions": 0, "outcome": "running_at_end", "failed_unplaced": false},
+  {"name": "0007-openb-pod-0249", "kind": "inference", "profile": "whole", "count": 1, "project": 3, "arrival": 56.55, "duration": 40524.0, "submitted": 56.6, "admitted": 56.9, "started": 57.3, "finished": null, "evictions": 0, "outcome": "running_at_end", "failed_unplaced": false},
+  {"name": "0008-openb-pod-0250", "kind": "inference", "profile": "fraction-0.45", "count": 1, "project": 3, "arrival": 61.46, "duration": 52.0, "submitted": 61.5, "admitted": 63.0, "started": 63.6, "finished": 117.5, "evictions": 0, "outcome": "completed", "failed_unplaced": false},
+  {"name": "0009-openb-pod-0251", "kind": "batch", "profile": "whole", "count": 1, "project": 0, "arrival": 77.79, "duration": 215.0, "submitted": 78.0, "admitted": 79.4, "started": 80.4, "finished": null, "evictions": 1, "outcome": "running_at_end", "failed_unplaced": false},
+  {"name": "0010-openb-pod-0252", "kind": "batch", "profile": "whole", "count": 1, "project": 1, "arrival": 92.53, "duration": 178.0, "submitted": 92.5, "admitted": 93.0, "started": 93.5, "finished": null, "evictions": 1, "outcome": "waiting", "failed_unplaced": false},
+  {"name": "0011-openb-pod-0253", "kind": "batch", "profile": "whole", "count": 1, "project": 2, "arrival": 96.04, "duration": 170.0, "submitted": 96.2, "admitted": 97.6, "started": 98.5, "finished": null, "evictions": 1, "outcome": "waiting", "failed_unplaced": false},
+  {"name": "0012-openb-pod-0254", "kind": "batch", "profile": "whole", "count": 1, "project": 3, "arrival": 101.83, "duration": 182.0, "submitted": 101.8, "admitted": 102.2, "started": 102.5, "finished": 285.5, "evictions": 0, "outcome": "completed", "failed_unplaced": false},
+  {"name": "0013-openb-pod-0256", "kind": "batch", "profile": "whole", "count": 1, "project": 1, "arrival": 112.55, "duration": 175.0, "submitted": 112.8, "admitted": 114.2, "started": 114.6, "finished": null, "evictions": 1, "outcome": "waiting", "failed_unplaced": false},
+  {"name": "0014-openb-pod-0257", "kind": "batch", "profile": "fraction-0.80", "count": 1, "project": 2, "arrival": 123.32, "duration": 248.0, "submitted": 123.3, "admitted": 123.6, "started": 123.7, "finished": null, "evictions": 1, "outcome": "waiting", "failed_unplaced": false},
+  {"name": "0015-openb-pod-0258", "kind": "batch", "profile": "whole", "count": 1, "project": 3, "arrival": 124.78, "duration": 207.0, "submitted": 124.8, "admitted": 125.3, "started": null, "finished": null, "evictions": 0, "outcome": "waiting", "failed_unplaced": true},
+  {"name": "0016-openb-pod-0259", "kind": "batch", "profile": "fraction-0.55", "count": 1, "project": 0, "arrival": 131.01, "duration": 116.0, "submitted": 131.0, "admitted": 131.5, "started": 135.1, "finished": null, "evictions": 1, "outcome": "running_at_end", "failed_unplaced": false},
+  {"name": "0017-openb-pod-0260", "kind": "batch", "profile": "whole", "count": 1, "project": 0, "arrival": 140.71, "duration": 165.0, "submitted": 140.7, "admitted": 141.0, "started": 180.5, "finished": null, "evictions": 1, "outcome": "waiting", "failed_unplaced": false},
+  {"name": "0018-openb-pod-0261", "kind": "batch", "profile": "fraction-0.15", "count": 1, "project": 1, "arrival": 141.38, "duration": 1257.0, "submitted": 141.4, "admitted": 142.6, "started": 143.2, "finished": null, "evictions": 1, "outcome": "running_at_end", "failed_unplaced": false},
+  {"name": "0019-openb-pod-0262", "kind": "inference", "profile": "whole", "count": 1, "project": 2, "arrival": 154.17, "duration": 5281.0, "submitted": 154.2, "admitted": 155.6, "started": 158.6, "finished": null, "evictions": 0, "outcome": "running_at_end", "failed_unplaced": false},
+  {"name": "0020-openb-pod-0263", "kind": "inference", "profile": "whole", "count": 1, "project": 3, "arrival": 156.49, "duration": 191.0, "submitted": 156.5, "admitted": 157.4, "started": 157.6, "finished": 349.2, "evictions": 0, "outcome": "completed", "failed_unplaced": false},
+  {"name": "0021-openb-pod-0264", "kind": "batch", "profile": "whole", "count": 1, "project": 0, "arrival": 158.53, "duration": 173.0, "submitted": 158.5, "admitted": 159.2, "started": null, "finished": null, "evictions": 0, "outcome": "waiting", "failed_unplaced": false},
+  {"name": "0022-openb-pod-0265", "kind": "batch", "profile": "fraction-0.45", "count": 1, "project": 1, "arrival": 177.88, "duration": 362.0, "submitted": 177.9, "admitted": 178.5, "started": 286.6, "finished": null, "evictions": 0, "outcome": "running_at_end", "failed_unplaced": false},
+  {"name": "0023-openb-pod-0267", "kind": "inference", "profile": "whole", "count": 1, "project": 3, "arrival": 211.79, "duration": 182.0, "submitted": 211.8, "admitted": 212.8, "started": 349.7, "finished": null, "evictions": 0, "outcome": "running_at_end", "failed_unplaced": false},
+  {"name": "0024-openb-pod-0268", "kind": "inference", "profile": "whole", "count": 1, "project": 0, "arrival": 212.85, "duration": 304.0, "submitted": 213.0, "admitted": 214.5, "started": 216.6, "finished": null, "evictions": 0, "outcome": "running_at_end", "failed_unplaced": false},
+  {"name": "0025-openb-pod-0269", "kind": "inference", "profile": "fraction-0.45", "count": 1, "project": 1, "arrival": 224.57, "duration": 46.0, "submitted": 224.6, "admitted": 225.0, "started": 227.5, "finished": 274.4, "evictions": 0, "outcome": "completed", "failed_unplaced": false},
+  {"name": "0026-openb-pod-0270", "kind": "train", "profile": "whole", "count": 1, "project": 1, "arrival": 227.29, "duration": 3660.0, "submitted": 227.3, "admitted": 228.2, "started": 229.4, "finished": null, "evictions": 0, "outcome": "running_at_end", "failed_unplaced": false},
+  {"name": "0027-openb-pod-0271", "kind": "batch", "profile": "fraction-0.80", "count": 1, "project": 2, "arrival": 238.67, "duration": 867.0, "submitted": 238.7, "admitted": 238.9, "started": null, "finished": null, "evictions": 0, "outcome": "waiting", "failed_unplaced": false},
+  {"name": "0028-openb-pod-0272", "kind": "inference", "profile": "whole", "count": 1, "project": 3, "arrival": 278.68, "duration": 1381.0, "submitted": 278.7, "admitted": 278.9, "started": null, "finished": null, "evictions": 0, "outcome": "waiting", "failed_unplaced": false},
+  {"name": "0029-openb-pod-0273", "kind": "batch", "profile": "whole", "count": 1, "project": 0, "arrival": 282.55, "duration": 248.0, "submitted": 282.6, "admitted": 283.6, "started": null, "finished": null, "evictions": 0, "outcome": "waiting", "failed_unplaced": false},
+  {"name": "0030-openb-pod-0274", "kind": "batch", "profile": "fraction-0.80", "count": 1, "project": 1, "arrival": 293.51, "duration": 101819.0, "submitted": 293.5, "admitted": 294.7, "started": null, "finished": null, "evictions": 0, "outcome": "waiting", "failed_unplaced": false},
+  {"name": "0031-openb-pod-0275", "kind": "batch", "profile": "fraction-0.80", "count": 1, "project": 2, "arrival": 303.0, "duration": 147.0, "submitted": 303.0, "admitted": 304.0, "started": null, "finished": null, "evictions": 0, "outcome": "waiting", "failed_unplaced": false},
+  {"name": "0032-openb-pod-0278", "kind": "batch", "profile": "fraction-0.80", "count": 1, "project": 1, "arrival": 320.58, "duration": 30.0, "submitted": 320.6, "admitted": 320.9, "started": null, "finished": null, "evictions": 0, "outcome": "waiting", "failed_unplaced": false},
+  {"name": "0033-openb-pod-0279", "kind": "batch", "profile": "fraction-0.25", "count": 1, "project": 2, "arrival": 339.53, "duration": 10191.0, "submitted": 339.6, "admitted": 341.0, "started": 341.4, "finished": null, "evictions": 0, "outcome": "running_at_end", "failed_unplaced": false},
+  {"name": "0034-openb-pod-0280", "kind": "batch", "profile": "whole", "count": 1, "project": 2, "arrival": 342.0, "duration": 278.0, "submitted": 342.0, "admitted": 342.7, "started": null, "finished": null, "evictions": 0, "outcome": "waiting", "failed_unplaced": false}
+ ]
+}

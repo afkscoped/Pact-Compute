@@ -1,0 +1,29 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "description": "Unknown settings are refused, so that replicaCount or a misspelt name is an error and not silently ignored.",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "global": {"type": "object"},
+    "image": {"type": "object", "additionalProperties": false, "required": ["repository"], "properties": {
+      "repository": {"type": "string", "minLength": 1}, "tag": {"type": "string"},
+      "pullPolicy": {"enum": ["IfNotPresent", "Always", "Never"]}}},
+    "imagePullSecrets": {"type": "array"},
+    "existingSecret": {"type": "string"},
+    "url": {"type": "string", "pattern": "^https?://[^/]+$"},
+    "database": {"type": "object", "additionalProperties": false, "properties": {"tls": {"type": "boolean"}}},
+    "migration": {"type": "object", "additionalProperties": false, "properties": {"timeoutSeconds": {"type": "integer", "minimum": 30}}},
+    "env": {"type": "object", "additionalProperties": {"type": "string"}},
+    "persistence": {"type": "object", "additionalProperties": false, "properties": {
+      "size": {"type": "string"}, "storageClass": {"type": "string"}, "existingClaim": {"type": "string"}}},
+    "kubernetes": {"type": "object", "additionalProperties": false, "properties": {"enabled": {"type": "boolean"}}},
+    "resources": {"type": "object"},
+    "service": {"type": "object", "additionalProperties": false, "properties": {"port": {"type": "integer"}}},
+    "ingress": {"type": "object", "additionalProperties": false, "properties": {
+      "enabled": {"type": "boolean"}, "className": {"type": "string"}, "host": {"type": "string"},
+      "tlsSecret": {"type": "string"}, "annotations": {"type": "object"}}},
+    "nodeSelector": {"type": "object"},
+    "tolerations": {"type": "array"},
+    "affinity": {"type": "object"}
+  }
+}

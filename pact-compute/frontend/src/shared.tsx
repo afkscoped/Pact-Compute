@@ -182,6 +182,23 @@ export function Empty({ icon, title, children, action }: { icon?: ReactNode; tit
 }
 
 // `help` picks the plain-English entry in help/content.ts; it defaults to the title. Pass it for dynamic titles.
+/** A table that may be wider than its place. While it scrolls it can be focused, so the arrow keys move it. */
+export function TableScroll({ label, className = '', children }: { label: string; className?: string; children: ReactNode }) {
+  const box = useRef<HTMLDivElement>(null);
+  const [scrolls, setScrolls] = useState(false);
+  useEffect(() => {
+    const element = box.current;
+    if (!element) return;
+    const measure = () => setScrolls(element.scrollWidth > element.clientWidth);
+    const observer = new ResizeObserver(measure);
+    observer.observe(element);
+    if (element.firstElementChild) observer.observe(element.firstElementChild);
+    measure();
+    return () => observer.disconnect();
+  }, []);
+  return <div ref={box} className={'table-wrap ' + className} {...(scrolls ? { tabIndex: 0, role: 'region', 'aria-label': label } : {})}>{children}</div>;
+}
+
 export function Panel({ title, subtitle, action, children, className = '', help }: { title: string; subtitle?: string; action?: ReactNode; children: ReactNode; className?: string; help?: string }) {
   return <section className={'panel ' + className}>
     <div className="panel-head"><div><h2>{title}</h2>{subtitle && <p>{subtitle}</p>}</div>{action}</div>

@@ -1,151 +1,275 @@
-# Teammate A — finish batch 2 (15 December 2026)
+# Teammate A (Nithesh): start here
 
-Written by the repo owner after reviewing commit `de2202e` (branch `TEAMMATE-A`). Read this first, then
-`HANDOFF_TEAMMATE_A.md` (your full task spec). Section 2 lists the files to read; section 3 is the prompt for your coding agent.
+## 0. DO THIS FIRST (17 December 2026): save your work and connect your GPU to the demo
 
-> **Update 16 December 2026:** you were unavailable, so Teammate B now goes first (`TEAMMATE_B_START.md`). When you
-> come back: `git fetch origin` and fast-forward/merge `origin/main` again (it may contain B's batch 3), re-run the
-> baseline, then continue below. B leaves your areas (agent, verification, re-execution, metering, catalogue
-> templates, measure/eval scripts and their reports) alone. The two-node L6 check (R3) is now done together with B:
-> agree a time when both GPUs are on your tailnet server.
+**This section replaces everything below for now.** The owner runs the team demo on their laptop (the "hub"): PACT in
+Docker Compose with PostgreSQL, Prometheus and Grafana, scheduling onto Kubernetes with the real KAI scheduler, and the
+owner's RTX 4050. The demo works without you; your GTX 1650 joining it makes it a real multi-GPU, multi-location setup and
+lets us run the two-GPU re-execution (L6) check live. Nothing here needs a coding agent; it is about 30 minutes.
 
-## 1. Message from the owner
-
-Good work: G1, G2 and L6 are solid, and the real GTX 1650 runs are exactly what we needed.
-
-1. **Review fixes.** Your commit and the owner's fixes are now in `main` (with the owner's R5 work). Fast-forward
-   your branch to `main` before you continue (commands in the prompt). The fixes:
-   - L6 disputes: waiving one now refunds the researcher and reverses the payouts (before, it refunded nothing).
-     It is also kept apart from the "unverified time" dispute.
-   - The third-node tie-break: if the third node agrees with you, the dispute closes and the flag moves to the
-     re-run node. It also works now for jobs with no pool.
-   - A CRITICAL XID or ECC result from your agent now drains the GPU at once.
-   - `health.py` reformatted, and the agent README sections reorganised.
-
-   - A flaky test of yours (`test_agent_sync_process_evidence_controls_interval_status`) now starts on a 10 s
-     boundary; it failed about 30 % of runs.
-
-   Tests on `main`: 700 passed, 10 skipped, 0 failed (CI, Python 3.12; 701 / 9 with torch installed).
-2. **What is left for you, in order:**
-   1. Tailscale Serve and invites.
-   2. R1: embeddings or resnet50-train, plus the reclaim test.
-   3. R3: the two-GPU check with the owner's RTX 4050.
-   4. R2: measurements.
-   5. G1/G2/G3 manual checks.
-   6. Then ONE pull request into `main`.
-3. **Two things to look into:**
-   - gemm-burn measured about 0.3 TFLOPS when your passport said 1.55. Find out why before those numbers go in
-     the report.
-   - The ResNet run hit a non-finite loss. Fix it or explain it.
-4. **From the owner, privately (never in git or the group chat):** the email addresses for the Tailscale
-   invites. Please make the owner a second admin on the tailnet.
-5. **Two-GPU check:** the owner joins your shared server with the RTX 4050. Agree a time window. Send the owner
-   the server address, their account and their join token privately, and say when your PC and
-   `tailscale serve` will be on.
-6. **If the owner can't join before you finish**, open the PR anyway and say in it that the two-GPU check is
-   still open. Teammate B does it first in batch 3. Don't wait on it.
-7. **Rules:** work on your branch only, no pushes to `main`, and don't merge the PR yourself. The owner reviews
-   and merges it. Then send Teammate B the hand-over message (`HANDOFF_TEAMMATE_A.md` section 9).
-
-## 2. Files to read properly
-
-Paths under `pact-compute/` unless they start at the repository root.
-
-**First, the instructions (repository root):**
-- `TEAMMATE_A_FINISH.md` (this file).
-- `HANDOFF_TEAMMATE_A.md` §2.4 (tailnet), §2.5 (R1 runs), §5.4 (two-GPU check), §6 (R2), §7 (G3), §8 (checklist),
-  §9 (hand-over).
-- `CLAUDE.md`.
-- `HANDOFF.md` §4 rows R1–R3 and G1–G3, and the owner's 2026-12-15 line in §6.
-- `reports/batch-2/PROGRESS.md`.
-
-**What the owner changed in your code (read before you build on it):**
-- `backend/pact/platform/metering.py`: `L6_DISPUTE`, `_refund_l6`, `resolve_dispute`, and the dispute lookup in
-  `settle_incremental`.
-- `backend/pact/platform/reexecution.py`: `_dispute`, `_open_dispute`, the third-node branch of `completed` and
-  the pool filter.
-- `backend/pact/platform/monitoring.py`: `GPU_FAULT` and `passive` (drain on a CRITICAL `gpu<i>_xid` or
-  `gpu<i>_ecc` result).
-- `backend/pact/platform/agent/health.py`: reformatted only, same behaviour.
-- `tests/test_platform_reexecution.py` and `tests/test_platform_gpu_health.py`: the new tests.
-- `deploy/agent/README.md`: the new "Verification and health on real GPUs" section. Keep it current.
-
-**For the remaining tasks:**
-
-| Task | Files |
-|---|---|
-| R1: resnet NaN, reclaim/resume | `backend/pact/platform/workloads/resnet_train.py`, `workloads/embeddings.py`, `workloads/sdk.py` (checkpoint/resume), `agent/__main__.py` (`cmd_reclaim`), `agent/executor.py` |
-| R2: measurements, low gemm-burn TFLOPS | `scripts/measure_templates.py`, `workloads/gemm_burn.py`, `agent/gpu.py` (`benchmark`), `backend/pact/campus/data/gpu_catalog.json` (the `gtx-1650` row), `verification.py` (`CENTROIDS`, `fit_centroids`, `fingerprint`) |
-| R3: two-GPU check, tolerances | `verification.py` (`compare_results`), `reexecution.py`, `settings.py` (`reexecution_base_rate`) |
-| G1: "shared" check | `agent/executor.py` (`annotate_processes`), `verification.py` (`process_check`) |
-| G2: PCIe under load | `agent/health.py` |
-| G3: scheduled fraction job | `agent/gpu.py` (`fraction_capabilities`), `inventory.py` (`update_inventory`), `workloads/sdk.py` (`try_allocation`), `frontend/src/machines.tsx` |
-| Console wording | `frontend/src/platform.tsx` (Verification panel), `frontend/src/help/content.ts` |
-
-## 3. Prompt for your coding agent
-
-Paste everything in the block below as the first message, from the repository root.
-
-```text
-You are a senior engineer on PACT-Compute (FastAPI + SQLAlchemy/Alembic backend in pact-compute/backend/pact/, v2 GPU platform in pact-compute/backend/pact/platform/, React + TypeScript console in pact-compute/frontend/, pytest in pact-compute/tests/). I am Teammate A. My GPU: NVIDIA GTX 1650, 4 GB, driver 592.00, native Windows, PyTorch 2.11.0+cu128. Continue and FINISH my batch 2. Do not restart it.
-
-## Read first
-1. TEAMMATE_A_FINISH.md (this task) and HANDOFF_TEAMMATE_A.md: my full task spec. Follow its agreed designs and its section 8 checklist.
-2. CLAUDE.md: project rules.
-3. HANDOFF.md section 4 (rows R1-R3, G1-G3) and the newest lines of section 6 (progress log), including the owner's 2026-12-15 review entry.
-4. reports/batch-2/PROGRESS.md and TASK_MATRIX.md: where I stopped.
-Then tell me in a few lines what is done, what is left, and the order you will do it in. Continue without waiting.
-
-## Git: get the owner's review fixes first
-My work (commit de2202e on origin/TEAMMATE-A) is now in origin/main together with the owner's review fixes and R5.
-  git fetch origin
-  git switch TEAMMATE-A        (or my local batch-2 branch that tracks it)
-  git merge --ff-only origin/main
-Then run the baseline. Expected: about 700 passed, 10 skipped, 0 failed (701 / 9 if torch is installed). Frontend: build clean, 57 tests pass. Write my exact numbers down.
-
-## What is left (in this order)
-1. TS: the team tailnet and the interim shared server (HANDOFF_TEAMMATE_A.md section 2.4).
-   - Finish turning on Tailscale Serve (HTTPS certificates and MagicDNS in the admin console).
-   - Publish the shared API (loopback port 8766, separate state dir, PACT_URL = the https://<my-pc>.<tailnet>.ts.net address, PACT_SECURE_COOKIE=1) with `tailscale serve --bg 8766`.
-   - Invite the owner and Teammate B, and make the owner a second admin.
-   - Enrol MFA for admin. Create accounts and single-use join tokens, sent privately.
-   - Acceptance: the owner, on a different network, signs in with MFA, and their RTX 4050 agent shows Ready next to my GPU. Record both GPUs, the RTT from `pact nodes show` and the date.
-   - The tailnet admin-console clicks are mine: give me the exact steps and checks.
-2. R1 acceptance on my GPU (local server first, then the shared server):
-   - embeddings or resnet50-train (pick what fits in 4 GB): progress, metering lines and credits appear.
-   - Reclaim test: `pact-agent reclaim on` makes the job checkpoint and wait; `reclaim off` resumes it from the checkpoint.
-   - The earlier ResNet run hit a non-finite loss. Find out whether it is a real training problem (learning rate or fp16 on the GTX 1650) and fix it in the template with a test, or record why it happens.
-3. R3 real check (section 5.4): with the owner's RTX 4050 on the shared server, set `verification reexecution_base_rate=1.0`, run gemm-burn, and confirm the re-execution ran on the OTHER node and came back equivalent. Record the measured max relative difference, and confirm or change the provisional tolerances (rel 1e-3, abs 1e-4) from that evidence. Set the rate back to 0.05.
-4. R2 (section 6): run scripts/measure_templates.py for every template that fits 4 GB (3 runs each, seed 42) and record skipped ones with the reason. Also:
-   - Find out why gemm-burn measured about 0.27-0.30 TFLOPS when the passport measured 1.55 FP32 TFLOPS (fp16 path, the per-window .item() sync, small size?). Fix the template or explain it.
-   - Update the gtx-1650 catalogue entry only where measured (with a measured_on note).
-   - Fit centroids with verification.fit_centroids. Replace the constants only if they classify held-out honest windows better and still separate the kinds, with a test that proves it.
-   - Commit reports/real-gpu/gtx-1650-<date>.json.
-5. G1, G2 and G3 manual checks:
-   - G1: run a second GPU program during a gemm-burn job and check the process check shows "shared".
-   - G2: record the PCIe width under load.
-   - G3: one fraction-0.5 job placed through the scheduler: it stays within its memory share, and the Machines page shows "Fractions: memory-limit + time-slicing". MPS is native Linux only; say so.
-6. Finish: the HANDOFF_TEAMMATE_A.md section 8 checklist, then push my branch and open ONE pull request into main titled "Batch 2: real GPUs, G1-G3, R2, R3 (L6 re-execution)". It must include:
-   - what each task does;
-   - test counts before and after;
-   - a table of real-GPU results;
-   - what is NOT done and why (e.g. the two-GPU check if the owner could not join);
-   - exact steps for the owner to reproduce.
-   Then give me the hand-over message for Teammate B (HANDOFF_TEAMMATE_A.md section 9).
-
-## Hard rules
-- Git: only my batch-2 branch. Never push to main, never force-push or rewrite history, no `git reset --hard` or `git clean`. Small commits with clear messages. Push only when I say so.
-- Secrets: never print, log, commit or paste values from .env, *.db, .local/, ~/.pact-agent* (node keys), join tokens, passwords, tailnet names of other people or email addresses. Use placeholders in docs.
-- Database: tests always on SQLite with the URL set in the command ($env:PACT_DATABASE_URL='sqlite:///C:/Users/<me>/pact_test.db', $env:PYTEST_DISABLE_PLUGIN_AUTOLOAD='1', --basetemp=<writable dir>). Never touch the Neon database.
-- Tailscale: never run `tailscale funnel`. The server listens on 127.0.0.1 only and is published inside the tailnet with `tailscale serve`.
-- Real GPU: when a step needs my GPU, give me the exact commands, wait for my output, and use only what I report. Never present simulated or guessed numbers as measured. Simulated stays labelled simulated.
-- Windows: edit files with your edit tools or Python, never PowerShell Get-Content/Set-Content (they corrupt UTF-8).
-- Every behaviour change gets a test; a bug fix gets a failing test first. Every new /api/v2 route goes in tests/v2_policy.py. Any model change needs Alembic migration 0010 (upgrade, downgrade and upgrade again on scratch SQLite, and `alembic check` clean).
-- After each task:
-  - Run the full backend suite and `cd frontend; npm.cmd run build; npm.cmd test`. The passed count must never go down.
-  - Restore reports/final-validation/contention-postgres.json if a test changed it.
-  - Tick HANDOFF.md section 4 only with real acceptance evidence, and add a dated section 6 line.
-  - Log each judgement call as "DECISION (needs review):" with the alternative and why.
-  - Then commit.
-- If blocked by something only a person can do (the owner joining, Serve activation, a design choice), stop and tell me exactly what is needed. Never work around it with fake data.
+### 0.1 Push everything you have (tonight)
+Your last commit (`4309c3d`) says "continuation handoff", but no handoff file reached GitHub, so some work is still only on
+your PC. In your clone (`C:\pf` or wherever it is), in PowerShell:
+```powershell
+cd C:\pf
+git status                                   # what is changed or new
+git switch -c nithesh/batch-2-finish         # a NEW branch of your own, from where you are now
+git add -A
+git status                                   # check the list BEFORE committing (next step)
 ```
+Before you commit, make sure the list has **none** of these: `.env`, `deploy/compose.env`, anything under `.local/`,
+`*.db`, `.pact-agent*` folders, `pact-compute/deploy/monitoring/secrets/`, kubeconfigs, files with passwords or join tokens.
+If one is there: `git restore --staged <path>` to take it out again. Then:
+```powershell
+git commit -m "Nithesh: work in progress before the demo"
+git push -u origin nithesh/batch-2-finish
+```
+Do **not** push to `main`, `sasha/batch-3-round-2` or `sasha/batch-3-deploy-ui-sim`; the owner merges your branch.
+Also put 3–5 lines in the commit message or a short `NITHESH_NOTES.md`: what you finished, what is half done, what is
+broken (for example: is the ResNet NaN on your GTX 1650 fixed?). Then message the owner "pushed".
+
+### 0.2 Get the demo version of the code (after the owner says "merged to main")
+Your agent must run the same code as the hub:
+```powershell
+cd C:\pf
+git switch main
+git pull --ff-only
+```
+Your existing `pact-compute\.venv-agent` (CUDA PyTorch) stays as it is; nothing to reinstall. Check:
+```powershell
+cd C:\pf\pact-compute
+.\scripts\pact-agent.ps1 doctor              # must show the GTX 1650 and "CUDA available: True"
+```
+
+### 0.3 Tailscale: you are the admin of the team network
+You already installed Tailscale and signed in; that created the team's tailnet with you as admin. Your progress file says
+"Serve still requires account activation": that is two switches in the admin console. Open
+`https://login.tailscale.com/admin` and:
+1. **DNS** → turn on **MagicDNS**, then turn on **HTTPS Certificates**. (This is the "activation" Serve was waiting for.)
+2. **Users** → **Invite users** → the owner's email (ask the owner privately; never put it in git). Invite Sashank too if
+   he wants to open the console from his laptop.
+3. When the owner has joined: **Users** → the owner → **Edit role** → **Admin**, so the team is not locked out if you are away.
+4. Leave **Funnel off**. Never run `tailscale funnel` (it would put the server on the public internet).
+5. Check: `tailscale status` lists your PC and the owner's laptop.
+
+### 0.4 Join your GPU to the hub
+The owner sends you **privately**: the hub address `https://<owner-laptop>.<tailnet>.ts.net`, your PACT account with a
+temporary password, and a single-use join token for your GPU (`enroll_...`).
+1. Open the hub address in your browser and sign in; change the temporary password when asked.
+2. Stop any other PACT agent on your PC (Ctrl+C in its window): one agent per GPU, or the hub blocks the second as a
+   duplicate GPU.
+3. Enroll with a separate agent home, so your old local setup is kept:
+   ```powershell
+   cd C:\pf\pact-compute
+   $env:PACT_AGENT_HOME="$HOME\.pact-agent-demo"
+   .\scripts\pact-agent.ps1 enroll --server https://<owner-laptop>.<tailnet>.ts.net --token <enroll_token>
+   .\scripts\pact-agent.ps1 benchmark
+   .\scripts\pact-agent.ps1 run              # leave this window open during the demo
+   ```
+4. Check in the console: **My GPUs** shows your GTX 1650 as *ready*; the owner sees it on the Control room fleet map.
+5. Run one check job yourself: **Request a GPU** → *GEMM burn-in* → pool `team` → Submit; it must reach *Succeeded* and
+   show L1–L5 verified. **Do not use resnet50-train on the GTX 1650** (the NaN bug), use `gemm-burn` or `embeddings`.
+
+Every new terminal needs `$env:PACT_AGENT_HOME="$HOME\.pact-agent-demo"` again before `pact-agent.ps1 run`.
+
+### 0.5 During the demo
+* PC plugged in, Windows power mode *Best performance*, sleep *Never*, agent window open, Tailscale connected, from the
+  agreed time until the owner says it's over. No games or other GPU programs during it.
+* The owner will run the two-GPU re-execution check: a job runs on one GPU and is re-run on the other. You don't need to do
+  anything except keep the agent running. If your agent window prints errors, screenshot it (without tokens) for the owner.
+* After the demo: `Ctrl+C` the agent. `.\scripts\pact-agent.ps1 reclaim on` also gives your GPU back at any time.
+
+### 0.6 If something doesn't work
+| Problem | Fix |
+|---|---|
+| `tailscale serve` / HTTPS error on the owner's side | MagicDNS and HTTPS Certificates must both be on (0.3 step 1) |
+| Browser can't open the hub address | `tailscale status`: both machines online? Same tailnet? Ask the owner if the hub is running |
+| `enroll` says the token is invalid | Tokens work once. Ask the owner for a new one |
+| Node stays *burn-in* | Run `benchmark`, then keep `run` going |
+| "duplicate GPU" on the fleet map | Another agent for the same GPU is enrolled on the hub; tell the owner which one to retire |
+| Job fails on your GPU | Use `gemm-burn`, not ResNet; send the owner the job id |
+
+### 0.7 After the demo
+Your remaining batch-2 items (section 5 below: ResNet NaN fix, reclaim test, R2 measurements, G1–G3 manual checks) continue
+on `nithesh/batch-2-finish`, started from the updated `main`. Push there; the owner merges.
+
+---
+
+# State of batch 3 after Task 8 (17 December 2026)
+
+Facts about the branch `sasha/batch-3-round-2`: what is done, what is not, and what to be careful with. Sashank stopped after Task 8.
+The branch contains `main`, all of `sasha/batch-3-deploy-ui-sim`, and commit `4309c3d` of `nithesh/batch-3-continuation-handoff`.
+Details and design decisions: [HANDOFF.md](HANDOFF.md), section 4 (task board) and section 6 (progress log).
+
+**Ground rules:** never push to `main`, and open no pull request until the team agrees. This replaces the older "open one pull request"
+texts in `HANDOFF_TEAMMATE_A.md` and `HANDOFF_TEAMMATE_B.md`. Never use `.env` or the Neon database. Never commit `deploy/compose.env`,
+kubeconfigs, tokens, passwords or database files.
+
+## 1. Get the branch and set up
+
+Needed: Git, Python 3.12, Node 22 or newer, Microsoft Edge, and Docker Desktop for Compose and the Kubernetes test cluster. A short path
+outside OneDrive avoids lost and locked files. PowerShell:
+
+```powershell
+git clone https://github.com/afkscoped/Pact-Compute.git C:\pf      # or use an existing clone with no uncommitted work
+cd C:\pf
+git fetch origin
+git switch sasha/batch-3-round-2
+git pull --ff-only
+cd pact-compute
+py -3.12 -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r requirements-win-py312.lock.txt
+cd frontend; npm.cmd ci; npm.cmd run build; cd ..\..
+```
+
+No `.env` file is needed. Docker Compose uses its own local PostgreSQL and **your own** `deploy/compose.env`, never somebody else's:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File deploy\new-compose-env.ps1     # creates random secrets, never overwrites a file
+docker compose up -d --build
+docker compose ps
+```
+
+Without that file you cannot get back into the database in your Docker volumes, so keep a private copy.
+Guides: [Compose](deploy/COMPOSE.md), [Helm](deploy/HELM.md), [Kubernetes test cluster](pact-compute/deploy/k8s/README.md).
+
+## 2. Done: Tasks 1 and 3 to 8
+
+| Task | Commits | Simulated, or not tested |
+|---|---|---|
+| 1. Setup and baseline | none | |
+| 3. H3 Docker Compose | `0c6c1eb`, `a47c1a9` | No MinIO, and no artifact-to-bucket check (section 6) |
+| 4. H6 live monitoring | `bd6ae71`, `182fd0c` | SIMULATED GPUs. A real GPU on the dashboard is not tested |
+| 5. U4 cluster builder | `d6b7ade`, `31d6598`, `474b6ae`, `cd44d17`, `fe6b2cc` | SIMULATED nodes, real KAI scheduler |
+| 6. U6 browser tests, accessibility, help | `1f0680c`, `0272394`, `6787aab`, `ae27b72`, `9ff002a`, `073ec9e` | Two real-GPU browser tests NOT RUN (section 4) |
+| 7. H7 Helm chart | `85691ac`, `774d083`, `9ff53f6`, `7300e1c` | SIMULATED GPUs, tried on the test cluster. One pod (section 6) |
+| 8. S1 trace replay | `da66332`, `c36882e` (two Kubernetes bugs), `5cd9d71`, `4865ca8`, `5fe1176`, `0c9eef0`, `8af0e01` | SIMULATED nodes and GPUs, real KAI scheduler. 20 nodes twice, 100 nodes once, seed 1 only |
+
+S1 results, limits and credits: [reports/s1/README.md](reports/s1/README.md).
+
+Last test results (17 December 2026, Sashank's PC, no NVIDIA GPU), with the code and tests of `0c9eef0`:
+
+| Suite | Result |
+|---|---|
+| Backend | 789 passed, 21 skipped, 0 failed |
+| Frontend | build clean, 65 passed |
+| Browser | 22 passed |
+
+Ten of the skips are Helm chart tests. With Docker on PATH, that file had 13 passed on 16 December. The others need PostgreSQL, PyTorch or a
+GTX 1650.
+
+## 3. Not done: Task 9 (S2, the digital twin against real KAI)
+
+Not started. Requirements: [HANDOFF_TEAMMATE_B.md](HANDOFF_TEAMMATE_B.md), section 9. In short: the same nodes, jobs and seed in the twin and
+in S1; GPU allocation, waiting time (p50, p95, p99), evictions, finished jobs and fragmentation; seeds 1 to 3 at least; a report
+`reports/s2/<date>.md` that explains the differences; and a test that needs no cluster.
+
+* **S1 files it needs:** `reports/s1/2026-12-17-20n-s1-a.json`, `2026-12-17-20n-s1-b.json` and `2026-12-17-100n-s1.json`. Each holds the
+  settings, nodes, jobs with their times, and one sample per minute.
+* **Matching twin settings:** trace `openb`, 1 hour, seed 1, `synthetic_load` 0.85, `quota_fraction` 0.8; 20 nodes with 8 tenants, 100 nodes
+  with 16 tenants.
+* **Seeds 2 and 3 do not exist yet for S1.** One 20-node run takes about 20 minutes with `pact-compute/scripts/replay_openb_k8s.py`.
+* **Three PACT bugs that can distort the comparison** (section 5, numbers 2, 3 and 4): ended jobs that stay on the cluster, jobs that fail
+  because of an eviction, and evictions that PACT does not notice. The S1 files count evictions from the cluster itself, not from PACT.
+* **Known differences that are not bugs in the comparison:** KAI also evicts jobs to pack GPUs better, which the twin does not; evicted
+  simulated jobs start from zero in PACT, but resume in the twin; PACT's own delays, which are large at 100 nodes.
+
+## 4. Not done: needs an NVIDIA GPU
+
+Full texts: [HANDOFF_TEAMMATE_A.md](HANDOFF_TEAMMATE_A.md) and [HANDOFF_TEAMMATE_B.md](HANDOFF_TEAMMATE_B.md), section 2.
+
+| Item | State |
+|---|---|
+| Task 2, link Teammate B's GPU | Not done: that PC has no NVIDIA GPU |
+| Task 10, two-node L6 check (same as the open part of R3) | Not done: needs two NVIDIA GPUs on one server |
+| R1 | Partly: a GTX 1650 joined a local server and gemm-burn was verified. Open: resnet50-train or embeddings, reclaim and resume, the shared server |
+| R2 | Partly: three gemm-burn runs. Open: the other templates, the catalogue and the centroids. gemm-burn measured about 0.3 TFLOPS, the passport 1.55; not explained |
+| R3 | Code and tests done. Open: the real two-GPU check |
+| G1, G2, G3 | Code and automated tests done. Open: the full checks on real hardware |
+| Two browser tests, `exchange.spec.ts` and `workspace.spec.ts` in `pact-compute/frontend/e2e/` | **NOT RUN** on this branch |
+
+Reported by Nithesh on 16 December 2026, not checked by Sashank:
+
+* The GTX 1650 reached **87 °C**. The agent reported THERMAL CRITICAL, with slowdown in 31 of 60 samples. Long GPU runs were put on hold until
+  its cooling is checked. Speed measured while it slows down is not a valid result.
+* ResNet produced a non-finite loss on the GTX 1650. The cause is not known. The branch has a test for it
+  (`pact-compute/tests/test_gtx_resnet.py`), but no fix. It is skipped without that GPU.
+* The ResNet and GEMM investigation scripts and their logs (`resnet_probe.py`, `gemm_compare.py`) are **not in the repository**. They were
+  only on Nithesh's PC, in the ignored `.local` folder.
+
+On a CPU (CPU-ONLY, float32) the loss of ResNet is finite. That proves nothing about the GTX 1650.
+
+## 5. Open bugs, most serious first
+
+1. **Cancelling a job that waits in KAI does not remove it from the cluster.** PACT shows "cancelled", but KAI can still start it later.
+2. **Some ended jobs stay on the cluster and can keep getting GPUs:** jobs that PACT marks failed, and jobs that end in the moment of an eviction.
+3. If KAI evicts a pod before it has a node, PACT can mark the whole job failed. This explains every failed job in the S1 runs.
+4. PACT notices only about half of KAI's evictions.
+5. **The L6 check of `embeddings` is weak.** It effectively ignores 64 of the 72 compared numbers: they are about 1e-8, far below the absolute
+   tolerance of 1e-4, so zeros would pass too. Only the 8 cosine values are really compared. gemm-burn was not checked for this.
+6. A simulated job evicted by KAI starts again from zero, although the message says that it resumes from its checkpoint.
+7. At 100 simulated nodes one controller cycle takes up to about half a minute, and the API then answers some requests with an error (500).
+8. Your own password and MFA can only be changed through the API (`POST /api/v2/me/password`, `/me/mfa/begin`, `/me/mfa/confirm`).
+9. A changed `PACT_SIGNING_SECRET` is ignored after the first start.
+10. XID errors never reach the metrics, so that Grafana panel stays empty for real GPUs too.
+11. After a job ends, the metrics and the fleet map keep the GPU's last busy values.
+12. With `kubectl` on PATH and no cluster, `kubectl` hangs and 5 tests time out (section 8).
+13. Smaller: every GPU tile has the amber "degraded" border; Resume is shown for jobs that cannot be resumed; projects and departments can only
+    be created through the API; `tests/test_authorization_matrix.py` only works when it is the first test file to import the app.
+
+The ResNet problem of section 4 is open too. Fixed since the last version of this file: jobs without a pool that took GPUs of a Kubernetes pool
+(`da66332`), and draining or retiring a simulated node, which Kubernetes did not learn about (`c36882e`).
+
+## 6. Open team decisions
+
+* **Jobs on a Kubernetes cluster that is recreated.** Seen live: they stay "running" in PACT, with nothing on the cluster, and **keep being
+  charged** until they finish. Options: requeue, stop and refund, or only alert.
+* **Helm uses one pod** instead of separate API and controller Deployments. Reason: [deploy/HELM.md](deploy/HELM.md) and HANDOFF.md section 6.
+  The owner's review is still open.
+* **A replacement for MinIO.** Its official images are no longer available, so object storage was left out of Compose.
+* Other lines marked `DECISION (needs review)` in HANDOFF.md section 6, such as retired nodes being only blocked on the cluster, not deleted.
+* When to open the pull request.
+
+## 7. Demo notes
+
+* **Last known good demo version: `7300e1c`.** Later commits add the two Kubernetes fixes and S1. All suites in section 2 passed with them,
+  but the full demo was not clicked through again.
+* **Checked, and safe to show:** sign-in for each role, simulated jobs that run and finish, the cluster builder, Grafana with simulated GPUs,
+  and the S1 report with its charts. Say every time that the GPUs are simulated and that the KAI scheduler is real.
+* **Avoid:**
+  * cancelling a job that is waiting in KAI (bug 1);
+  * recreating the test cluster while jobs run, or `dev-cluster.ps1 -Delete` (about 1 GB to download again);
+  * a live 100-node replay: it takes over an hour and nearly filled 16 GB of RAM;
+  * the XID and "Memory copy utilisation" panels, which are empty with simulated GPUs;
+  * long jobs on the GTX 1650 (section 4);
+  * comparing the 20-node and 100-node results as a trend: they used different speeds and project counts.
+
+## 8. Run every test suite
+
+From `pact-compute/`, in PowerShell. Create the folder `C:\Users\<you>\pact-test` first.
+
+```powershell
+# Docker Desktop puts kubectl on PATH. Without a cluster it hangs and 5 tests time out. This changes only this terminal.
+$env:Path = ($env:Path -split ';' | Where-Object { $_ -notlike '*Docker\resources*' }) -join ';'
+Get-Command kubectl -ErrorAction SilentlyContinue        # must print nothing
+
+$env:PYTHONPATH='backend'; $env:PYTEST_DISABLE_PLUGIN_AUTOLOAD='1'
+$env:PACT_DATABASE_URL='sqlite:///C:/Users/<you>/pact-test/pact_test.db'
+.\.venv\Scripts\python.exe -m pytest -q --basetemp=C:/Users/<you>/pact-test/pt      # backend
+cd frontend; npm.cmd run build; npm.cmd test; cd ..                                 # frontend
+.\.venv\Scripts\python.exe scripts\e2e.py                                           # browser, about 3 minutes
+```
+
+* **Helm chart:** in a separate terminal with Docker on PATH and the same three `$env:PACT_…`/`PYTHON…`/`PYTEST…` variables:
+  `.\.venv\Scripts\python.exe -m pytest -q tests/test_helm_chart.py`.
+* **PostgreSQL** (`tests/postgres`, not run in this round): see "Local PostgreSQL" in [CLAUDE.md](CLAUDE.md). Only with a throwaway database.
+* **Real GPU** (the two NOT RUN browser tests): `scripts/browser_validation.py`. It needs an NVIDIA GPU, `.gpu-venv`, the MobileNet weights in
+  `.local/validation/browser` and the free port 8766. It writes into `reports/final-validation/`, which holds old evidence.
+* A `PermissionError` printed after the pytest summary is harmless.
+
+## 9. SUSTAIN-X 2026, SDG 9 (17 and 18 December 2026)
+
+* **The presentation document for Evaluations 1 to 3 has not been made yet.**
+* Evaluation 1: 17 December, 4:00 PM (20 marks). Evaluations 2 and 3: 18 December, 9:30 AM (40 marks) and 1:30 PM (60 marks).
+* What the judging needs from this repository: saved proof (reports, test results, screenshots), simulated results labelled as simulated, limits
+  stated openly, and credit for datasets and tools. Credits for S1: [reports/s1/README.md](reports/s1/README.md).

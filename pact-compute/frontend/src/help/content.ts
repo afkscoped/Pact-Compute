@@ -1,7 +1,7 @@
 // Plain-English explanations for every page, panel, chart and term in the console.
 // Pure data (no React) so a node test can check that every page and panel has an entry.
 
-export type Role = 'admin' | 'operator' | 'reviewer' | 'researcher' | 'producer' | 'consumer' | 'submitter';
+export type Role = 'admin' | 'operator' | 'auditor' | 'reviewer' | 'researcher' | 'producer' | 'consumer' | 'submitter';
 export type Origin = 'real' | 'modelled' | 'generated' | 'live';
 
 export type PageHelp = {
@@ -119,12 +119,12 @@ export const GLOSSARY: Record<string, string> = {
 /** Help for each page, keyed by the page title (or the `help` key the page passes). */
 export const PAGE_HELP: Record<string, PageHelp> = {
   'Operations overview': {
-    what: 'The control room. It shows whether the GPU is connected, the latest jobs, agreements waiting for approval and recent experiments.',
-    steps: { default: ['Check the top bar: a green "GPU connected" means the real GPU runner is reporting in.', 'Look at Policy approval: approve agreements that are waiting, or open them to read their findings.', 'Use Submit job to send a test job, or open Job queue to follow existing ones.', 'Open Research Lab for experiments, or Learn for step-by-step guides.'] },
+    what: 'The overview of the classic exchange: its latest jobs, agreements waiting for approval and recent experiments. For the GPU platform, open the Control room.',
+    steps: { default: ['On a wide screen, look at the top bar: a green "GPU connected" means the exchange\'s GPU runner is reporting in.', 'Look at Policy approval: approve agreements that are waiting, or open them to read their findings.', 'Use Submit job to send a test job, or open Job queue to follow existing ones.', 'Open Research Lab for experiments, or Learn for step-by-step guides.'] },
     read: 'Each box summarises one area and has a button that opens the full page.',
   },
   'Home': {
-    what: 'Your starting point as a student. It shows the one next thing to do and your recent bookings.',
+    what: 'The start page of the classic exchange for students: the one next thing to do and your recent bookings. Work in a project starts under My compute instead.',
     steps: { default: ['Follow the highlighted next step: it always tells you exactly what to do now.', 'Make sure you have an approved agreement (Agreements). A reviewer must approve it.', 'Go to GPU exchange, request a quote on an offer and confirm it.', 'Follow your booking in Bookings, and check your balance in Credits.'] },
   },
   'GPU exchange': {
@@ -246,18 +246,18 @@ export const PAGE_HELP: Record<string, PageHelp> = {
   },
   'Learn': {
     what: 'Guides for every role, how to read the research results, where the data comes from, and a dictionary.',
-    steps: { default: ['Start with "What PACT does".', 'Open the guide for your role and follow its steps.', 'Use the dictionary whenever a word is unclear.'] },
+    steps: { default: ['Start with "What PACT does".', 'Follow the guide for your role; it is already selected.', 'Use the dictionary whenever a word is unclear.'] },
   },
   // GPU platform (/api/v2)
   'GPU fleet': {
     what: 'Every GPU the platform can schedule: teammates\' machines on the bridge agent, cluster nodes, and simulated capacity, with live utilisation, temperature and power.',
-    steps: { default: ['Check that nodes are Ready and seen recently.', 'Look at Running to see which workloads use each GPU.', 'Operators: enroll a real GPU with a one-time token, or add simulated capacity for the twin.'] },
+    steps: { default: ['Check that nodes are Ready and seen recently.', 'Look at Running to see which workloads use each GPU.', 'Administrators and operators: drain a node before maintenance, enroll a real GPU with a one-time token, or add simulated capacity.'] },
     read: 'Trust is the GPU\'s verification reputation (0-100%). Perf is its speed relative to the reference GPU (RTX 3060 Laptop); "estimated" until a passport benchmark is measured.',
     data: 'Live 1 Hz samples from NVML via the agent. Simulated nodes have modelled telemetry and are labelled simulated.',
   },
   'Workloads': {
     what: 'Submit and follow GPU jobs: training, fine-tuning, inference, embeddings and batch work.',
-    steps: { default: ['Pick a project, a workload and how much GPU it needs.', 'Submit; credits for the expected runtime are held.', 'Open the workload to follow progress, metrics, logs and verification.'] },
+    steps: { auditor: ['Choose which workloads to list: active, all, or by result.', 'Open one to see where it ran, its evidence and what it cost.'], default: ['Pick a project, a workload and how much GPU it needs.', 'Submit; credits for the expected runtime are held.', 'Open the workload to follow progress, metrics, logs and verification.'] },
     read: 'A pending workload always shows why it waits (for example over quota, gang waiting, no capacity).',
   },
   'Workload detail': {
@@ -271,7 +271,7 @@ export const PAGE_HELP: Record<string, PageHelp> = {
   },
   'Allocations': {
     what: 'GPU quotas per department and project, and time-bound grants of a set amount of GPU for a set time.',
-    steps: { admin: ['Set quotas so the sum fits the fleet.', 'Grant GPUs for a window; conflicting grants are refused with the overlap shown.', 'Approve, extend or revoke grants as needs change.'], default: ['See your project\'s quota and usage.', 'Request GPUs for a time window; an administrator approves it.'] },
+    steps: { admin: ['Read the quota tree. To change a quota, open Cluster builder.', 'Grant GPUs for a window; conflicting grants are refused with the overlap shown.', 'Approve, extend or revoke grants as needs change.'], auditor: ['Read each department\'s and project\'s quota and what it uses now.', 'See which grants are active, scheduled or waiting for approval.'], default: ['See your project\'s quota and usage.', 'Request GPUs for a time window; an administrator approves it.'] },
     read: 'Quota is guaranteed. Above it, work may borrow idle GPUs but can be reclaimed when the owner needs them back.',
   },
   'Person detail': {
@@ -287,12 +287,12 @@ export const PAGE_HELP: Record<string, PageHelp> = {
   },
   'Usage and budgets': {
     what: 'How much GPU each project used, how busy it was, what it cost in credits, energy and carbon, and how budgets stand.',
-    steps: { default: ['Pick a period.', 'Compare allocated with busy hours to spot idle allocations.', 'Review open disputes: time that could not be verified is not charged until reviewed.'] },
+    steps: { default: ['Pick a period.', 'Compare allocated with busy hours to spot idle allocations.', 'Read Open disputes: time that could not be verified is not charged until an administrator decides.'] },
     data: 'Metered in 10-second intervals. Carbon = GPU energy x PUE x the configured grid intensity (labelled with its source).',
   },
   'Fleet health': {
     what: 'Health checks for every node and GPU, in the style of Nagios: heartbeat, temperature, XID errors, ECC, throttling, power and idle allocations.',
-    steps: { default: ['Read Problems: HARD states are confirmed, SOFT states are still retrying.', 'Acknowledge a problem you are handling.', 'Schedule downtime before planned maintenance so it does not alert.'] },
+    steps: { auditor: ['Read Problems: HARD states are confirmed, SOFT states are still retrying.', 'Notifications lists the alerts that were sent.'], default: ['Read Problems: HARD states are confirmed, SOFT states are still retrying.', 'Acknowledge a problem you are handling.', 'Schedule downtime before planned maintenance so it does not alert.'] },
   },
   'Integrity': {
     what: 'Cross-checks for abuse that single measurements miss: idle hoarding, paying your own GPU, credit rings between members, approving your own grants, nodes that only work when challenged, and one physical GPU registered by two machines or accounts (sybil).',
@@ -332,9 +332,17 @@ export const PAGE_HELP: Record<string, PageHelp> = {
     steps: { default: ['Pick the window: 24 hours, 3 days or 7 days.', 'Hover a bar for the project, person, share and times.', 'Approve, extend or revoke grants under Quotas and grants.'] },
     read: 'The red line is now. Solid bars are active grants, lighter ones scheduled, amber ones requested and waiting for approval.',
   },
+  'Cluster builder': {
+    what: 'Turns machines into a pool people can request GPUs from: which nodes are in it, how each GPU is shared, and how much each project may use.',
+    steps: {
+      default: ['Choose the nodes. A node with running work can stay in its pool, but not move.', 'Choose a pool or name a new one, and who schedules it.', 'Choose how GPUs are shared: whole, fractions or MIG slices. Open a node to set single GPUs.', 'Set project quotas, or leave them.', 'Read the list of changes and press Apply changes. All of them are saved together, or none.'],
+      operator: ['Choose the nodes. A node with running work can stay in its pool, but not move.', 'Choose a pool or name a new one.', 'Choose how GPUs are shared: whole, fractions or MIG slices.', 'Continue past the quotas: only an administrator can change those, and who schedules a pool.', 'Read the list of changes and press Apply changes.'],
+    },
+    read: 'Each change shows the value now and the value after. If somebody else changes the nodes, GPUs or quotas while you decide, Apply is refused and you make a new preview.',
+  },
   'Lab': {
     what: 'The research side of PACT in one place: automata from rules and from behaviour, integrity detection, the digital twin, energy and carbon, and the classic exchange the platform grew from.',
-    steps: { default: ['Read How the pieces fit for the idea in four steps.', 'Open an area card to explore it.'] },
+    steps: { default: ['Read How the pieces fit for the idea.', 'Open an area card to explore it.', 'The classic exchange (offers, bookings, agreements) is in the menu on the left.'] },
   },
   'Energy and carbon': {
     what: 'How clean the electricity is now and over the next day, and how the platform can move flexible GPU work to cleaner hours.',
@@ -489,6 +497,14 @@ export const PANEL_HELP: Record<string, PanelHelp> = {
   'Review and submit': { plain: 'Everything you chose, and what will be held. Submitting holds the credits; unused credits come back.' },
   'Live quote': { plain: 'What this request would cost and whether it could start now, recomputed as you change it.', read: 'The bar shows the project\'s guaranteed quota (marker) and what it would use with this request; amber means borrowing beyond quota, which is cheaper but can be reclaimed.', origin: 'live' },
   'Connect a GPU': { plain: 'The commands that join a machine with an NVIDIA GPU to the platform.', read: 'The join token is single-use and shown once. The agent connects out; nothing on your machine is opened to the internet.' },
+  'Choose nodes': { plain: 'The machines whose GPUs go into the pool.', read: '"Running work" means jobs use the machine now: it can stay in its pool, but must be drained before it moves.' },
+  'Choose a pool': { plain: 'A pool is a named group of machines. Jobs ask for a pool and only run on its machines.', read: 'Kubernetes can schedule simulated nodes only. Real machines connect through the PACT agent and use the built-in scheduler.' },
+  'Set the GPU layout': { plain: 'Whether a GPU runs one job, is shared by several, or is split into hardware slices.', read: 'Fractions work on any GPU. MIG slices need an A100 or H100 and must fit together on one GPU.', terms: ['MIG'] },
+  'Set project quotas': { plain: 'How many GPUs each project is sure to get, the most it can use, and its share of idle GPUs.', read: 'A quota counts over all pools, not only this one. -1 means unlimited.' },
+  'Review the changes': { plain: 'Everything that will change, from the value now to the new value.', read: 'This is a preview: nothing is saved until you press Apply changes.' },
+  'Kubernetes YAML': { plain: 'The objects the platform keeps on the Kubernetes cluster: namespaces, queues with quotas, and simulated nodes.', read: 'For reading or copying. You do not have to apply it yourself.' },
+  'Saved changes': { plain: 'What was just saved, with the old value first.', read: 'To undo, build again with the old values.' },
+  'On the cluster': { plain: 'Whether each node and queue exists on the Kubernetes cluster yet.', read: 'Green is there. Amber or grey means the platform is still trying: usually a few seconds, up to a minute after the cluster was away.' },
   'Waiting work': { plain: 'Workloads that are waiting for a GPU, oldest first, with the scheduler\'s reason.' },
   'Queue tree': { plain: 'Each department and project: guaranteed quota, GPUs in use, and borrowing beyond quota.', read: 'The marker is the quota. Amber past it is borrowed capacity that can be reclaimed when its owner needs it.' },
   'Alerts board': { plain: 'Checks that are not OK right now, worst first.', read: 'A pulsing red dot is a critical problem nobody has acknowledged yet.' },
@@ -500,30 +516,56 @@ export const PANEL_HELP: Record<string, PanelHelp> = {
 };
 
 export const ROLE_GUIDES: { id: string; title: string; who: string; login: string; steps: { title: string; detail: string; to: string }[] }[] = [
-  { id: 'admin', title: 'Administrator', who: 'Runs the platform: sees everything, approves agreements, gives credits and runs research.', login: 'Workspace: Operations and research',
+  { id: 'admin', title: 'Administrator', who: 'Runs the platform: people, machines, quotas, time-bound grants and money.', login: 'Workspace: Operations and research',
     steps: [
-      { title: 'Check the system is healthy', detail: 'Control room (your home page): the top numbers show nodes ready, waiting work, problems and budgets at risk; nothing should be red.', to: '/' },
-      { title: 'Approve an agreement', detail: 'Agreements → Load example → Extract rules → check each rule\'s source words → Approve policy.', to: '/agreements' },
-      { title: 'Run a test job', detail: 'Overview → Submit job → Preview placement → Submit live job. Open it to download the output and evidence.', to: '/jobs/new' },
-      { title: 'Give students credits', detail: 'Credits → Grant to all students, for example 10 credits before a deadline week.', to: '/credits' },
-      { title: 'Handle problems', detail: 'Incidents shows GPUs that stopped answering or outputs that were rejected. Choose an action; your reason is recorded.', to: '/incidents' },
-      { title: 'Run research', detail: 'Research Lab for scheduling experiments; Campus research for the rule and pricing-bot studies.', to: '/research' },
+      { title: 'Check that all is well', detail: 'Control room is your home page. Scan the numbers at the top, then Waiting work and the Alerts board.', to: '/control' },
+      { title: 'Add people', detail: 'People and access → Add a person, or Import a class list. The temporary password is shown once; send it privately. You also change roles, suspend accounts and reset passwords there.', to: '/platform/people' },
+      { title: 'Add machines', detail: 'GPU fleet → Enroll a real GPU gives a one-time token for a teammate\'s computer. Add simulated capacity adds modelled GPUs for trying things out.', to: '/platform/fleet' },
+      { title: 'Build a pool and set quotas', detail: 'Cluster builder: choose nodes, a pool, how GPUs are shared and each project\'s quota. You see every change before it is saved.', to: '/control/builder' },
+      { title: 'Give GPUs for a time', detail: 'Quotas and grants → Grant GPUs. Requests from projects wait there for Approve.', to: '/platform/allocations' },
+      { title: 'Watch the spending', detail: 'Usage and budgets shows GPU hours, credits and budgets. Under Open disputes you decide whether unverified time is charged or waived.', to: '/platform/usage' },
+      { title: 'Act on problems', detail: 'Alerts and health: acknowledge a problem you are handling, or schedule downtime before maintenance.', to: '/platform/health' },
     ] },
-  { id: 'producer', title: 'GPU owner (producer)', who: 'A lab that owns a GPU and rents its time to students.', login: 'Workspace: Producer (GPU owner)',
+  { id: 'producer', title: 'GPU owner (producer)', who: 'Lends a GPU to the platform and can take it back at any time.', login: 'Workspace: Producer (GPU owner)',
     steps: [
-      { title: 'Check your GPU', detail: 'Compute capacity: your runner should be online and ready.', to: '/capacity' },
-      { title: 'Publish an offer', detail: 'GPU exchange → Publish capacity → pick the GPU, name, time window and price per GPU-hour → Publish offer.', to: '/market' },
-      { title: 'Watch bookings', detail: 'Bookings shows each reservation live. You see the status and charge, but not the student\'s files.', to: '/bookings' },
-      { title: 'Collect earnings', detail: 'Credits → Workspace treasury: each payout row is one finished job.', to: '/credits' },
+      { title: 'Connect your machine', detail: 'My GPUs → Connect a GPU has the commands. Ask an administrator for the one-time join token.', to: '/machines' },
+      { title: 'Watch it work', detail: 'Each machine shows whether it is online, how busy and warm each GPU is, what runs on it and what it earned.', to: '/machines' },
+      { title: 'Keep your trust high', detail: 'Trust rises when your GPU passes spot checks and falls when it fails. Leave the agent running and the machine awake.', to: '/machines' },
+      { title: 'Take your GPU back', detail: 'Run "reclaim on" on your machine (the command is under Connect a GPU). Running work is saved and moves elsewhere.', to: '/machines' },
+      { title: 'Classic exchange: sell time slots', detail: 'GPU exchange → Publish capacity offers a time window at your price. Bookings shows who reserved it.', to: '/market' },
     ] },
-  { id: 'consumer', title: 'Student (consumer)', who: 'Books GPU time with weekly credits.', login: 'Workspace: Consumer (student)',
+  { id: 'consumer', title: 'Student (consumer)', who: 'Runs jobs in a project, or books time slots with weekly credits.', login: 'Workspace: Consumer (student)',
     steps: [
-      { title: 'Check your credits', detail: 'Credits shows what is available. You get a weekly grant.', to: '/credits' },
-      { title: 'Have an approved agreement', detail: 'Agreements: write what your job needs, extract rules and ask your reviewer to approve it. The demo account already has one.', to: '/agreements' },
-      { title: 'Get a quote', detail: 'GPU exchange → Request quote on an offer → pick your agreement → Get quote. Check the maximum charge.', to: '/market' },
-      { title: 'Book it', detail: 'Confirm reservation. The maximum charge is held from your wallet.', to: '/market' },
-      { title: 'Follow the job', detail: 'Bookings: reserved → running → succeeded in about 10 seconds. Open it to see the receipt and the protocol check.', to: '/bookings' },
-      { title: 'See what you paid', detail: 'Credits: the hold is released and only the GPU time actually used is charged.', to: '/credits' },
+      { title: 'In a project? Request a GPU', detail: 'Request a GPU: what to run, how much GPU, how long. The project\'s credits pay for it. Not in a project yet? Ask an administrator.', to: '/compute/request' },
+      { title: 'Follow your work', detail: 'My compute shows what runs, what waits and why, and what finished.', to: '/compute' },
+      { title: 'Classic exchange: check your own credits', detail: 'Credits shows your wallet and its weekly grant. It pays for bookings, not for project work.', to: '/credits' },
+      { title: 'Have an approved agreement', detail: 'Agreements: write what your job needs, extract the rules and ask your reviewer to approve them.', to: '/agreements' },
+      { title: 'Book a time slot', detail: 'GPU exchange → Request quote on an offer → Get quote → Confirm reservation. The maximum charge is held.', to: '/market' },
+      { title: 'See the result and the price', detail: 'Bookings: open yours for the receipt. The hold is released and only the GPU time used is charged.', to: '/bookings' },
+    ] },
+  { id: 'operator', title: 'Operator', who: 'Keeps the machines running. Quotas, accounts and budgets belong to administrators.', login: 'Workspace: Operations and research',
+    steps: [
+      { title: 'Start in the Control room', detail: 'Look for nodes that are not ready, waiting work and alerts.', to: '/control' },
+      { title: 'Handle alerts', detail: 'Alerts and health: acknowledge what you are working on and schedule downtime before maintenance.', to: '/platform/health' },
+      { title: 'Take a machine out of service', detail: 'GPU fleet → Drain moves its work elsewhere. Mark ready puts it back.', to: '/platform/fleet' },
+      { title: 'Arrange pools', detail: 'Cluster builder: put nodes in a pool and set how GPUs are shared. The quota step is read-only for you.', to: '/control/builder' },
+      { title: 'Close incidents', detail: 'Incidents lists problems of the classic exchange, such as a GPU that went silent during a booking.', to: '/incidents' },
+    ] },
+  { id: 'researcher', title: 'Researcher', who: 'Runs GPU work in a project.', login: 'Workspace: Operations and research',
+    steps: [
+      { title: 'Check that you are in a project', detail: 'My compute lists your projects under Credits by project. If there is none, ask an administrator to add you.', to: '/compute' },
+      { title: 'Request a GPU', detail: 'Choose what to run, how much GPU and for how long. The live quote says whether it starts now and the most it can cost.', to: '/compute/request' },
+      { title: 'Follow your work', detail: 'Open it from Active work: progress, live metrics, logs and, if it waits, the reason.', to: '/compute' },
+      { title: 'Understand the bill', detail: 'On the workload\'s page, Verification says what was proven and Metering lines shows each 10-second slice. Only verified time is charged.', to: '/platform/workloads' },
+      { title: 'Need GPUs at a fixed time?', detail: 'Grants and quotas → Request GPUs. An administrator approves it.', to: '/platform/allocations' },
+    ] },
+  { id: 'auditor', title: 'Auditor', who: 'Reads everything and changes nothing.', login: 'Workspace: Operations and research',
+    steps: [
+      { title: 'See the whole platform', detail: 'Control room: every GPU and who is on it, waiting work, quotas, alerts and budgets.', to: '/control' },
+      { title: 'Check who has access', detail: 'People and access: roles, MFA and failed sign-ins. Open a name for the sign-in timeline, sessions and tokens.', to: '/platform/people' },
+      { title: 'Check the money', detail: 'Usage and budgets: GPU hours and credits by project, open disputes, and the Ledger check that every credit adds up.', to: '/platform/usage' },
+      { title: 'Check a single job', detail: 'Workloads → open one: Verification shows the evidence that the GPU work was real.', to: '/platform/workloads' },
+      { title: 'Look for misuse', detail: 'Integrity lists findings with their evidence and says whether the audit log is intact.', to: '/platform/integrity' },
     ] },
   { id: 'reviewer', title: 'Reviewer (faculty or TA)', who: 'Approves the agreements students write.', login: 'Workspace: Operations and research',
     steps: [

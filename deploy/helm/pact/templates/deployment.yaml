@@ -1,0 +1,113 @@
+# ONE pod with the API, the controller and the research worker. Do not add replicas and do not split it: live GPU
+# telemetry, which decides whether GPU time is verified and charged, is kept in the memory of one process
+# (deploy/HELM.md, "Why one pod").
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "pact.name" . }}
+  labels: {{- include "pact.labels" . | nindent 4 }}
+spec:
+  replicas: 1
+  strategy: {type: Recreate}   # the old pod stops before the new one starts: never two controllers
+  selector:
+    matchLabels: {{- include "pact.selector" . | nindent 6 }}
+  template:
+    metadata:
+      labels: {{- include "pact.labels" . | nindent 8 }}
+      annotations:
+        checksum/config: {{ include (print $.Template.BasePath "/configmap.yaml") . | sha256sum }}
+    spec:
+      serviceAccountName: {{ include "pact.name" . }}
+      automountServiceAccountToken: {{ .Values.kubernetes.enabled }}
+      enableServiceLinks: false
+      terminationGracePeriodSeconds: 30
+      {{- with .Values.imagePullSecrets }}
+      imagePullSecrets: {{- toYaml . | nindent 8 }}
+      {{- end }}
+      securityContext: {{- include "pact.podSecurity" . | nindent 8 }}
+      initContainers:
+        # The app stops when it cannot reach the database at start. Waiting here avoids a chain of restarts when both
+        # start together or the database is away for a while.
+        - name: wait-for-database
+          image: {{ include "pact.image" . | quote }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          command:
+            - python
+            - -c
+            - |
+              import time
+              from sqlalchemy import text
+              from pact.db import engine
+              while True:
+                  try:
+                      with engine.connect() as connection:
+                          connection.execute(text('SELECT 1'))
+                      break
+                  except Exception as error:
+                      print(f'Waiting for the database ({type(error).__name__})', flush=True)
+                      time.sleep(3)
+          env: {{- include "pact.databaseEnv" . | nindent 12 }}
+          securityContext: {{- include "pact.containerSecurity" . | nindent 12 }}
+          resources:
+            requests: {cpu: 50m, memory: 128Mi}
+            limits: {memory: 512Mi}
+          volumeMounts:
+            - {name: tmp, mountPath: /tmp}
+      containers:
+        - name: pact
+          image: {{ include "pact.image" . | quote }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          envFrom:
+            - configMapRef: {name: {{ include "pact.name" . }}}
+          env:   # these win over the ConfigMap
+            {{- $secret := include "pact.secretName" . }}
+            {{- range splitList " " (include "pact.requiredKeys" .) }}
+            - name: {{ . }}
+              valueFrom: {secretKeyRef: {name: {{ $secret | quote }}, key: {{ . }}}}
+            {{- end }}
+            {{- range list "PACT_K8S_WEBHOOK_KEY" "GROQ_API_KEY" "AWS_ACCESS_KEY_ID" "AWS_SECRET_ACCESS_KEY" }}
+            - name: {{ . }}
+              valueFrom: {secretKeyRef: {name: {{ $secret | quote }}, key: {{ . }}, optional: true}}
+            {{- end }}
+            - {name: PACT_DB_TLS, value: {{ ternary "1" "0" .Values.database.tls | quote }}}
+            - {name: PACT_CONTROLLER, value: "1"}
+            - {name: PACT_RUN_MIGRATIONS, value: "0"}   # done by the Job
+            - {name: PACT_STATE_DIR, value: /data}
+            - {name: PORT, value: "8765"}
+            - {name: HOME, value: /tmp}                 # kubectl keeps its cache there
+          ports:
+            - {name: http, containerPort: 8765}
+          # The port opens once the app has started. Startup and liveness look at the port only, so a database outage
+          # never restarts the pod; readiness asks /api/health, which needs the database.
+          startupProbe:
+            tcpSocket: {port: http}
+            periodSeconds: 5
+            failureThreshold: 60
+          livenessProbe:
+            tcpSocket: {port: http}
+            periodSeconds: 20
+            timeoutSeconds: 5
+            failureThreshold: 3
+          readinessProbe:
+            httpGet: {path: /api/health, port: http}
+            periodSeconds: 10
+            timeoutSeconds: 5
+            failureThreshold: 3
+          securityContext: {{- include "pact.containerSecurity" . | nindent 12 }}
+          resources: {{- toYaml .Values.resources | nindent 12 }}
+          volumeMounts:
+            - {name: data, mountPath: /data}
+            - {name: tmp, mountPath: /tmp}
+      volumes:
+        - name: data
+          persistentVolumeClaim: {claimName: {{ .Values.persistence.existingClaim | default (printf "%s-data" (include "pact.name" .)) }}}
+        - {name: tmp, emptyDir: {sizeLimit: 256Mi}}
+      {{- with .Values.nodeSelector }}
+      nodeSelector: {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.tolerations }}
+      tolerations: {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.affinity }}
+      affinity: {{- toYaml . | nindent 8 }}
+      {{- end }}

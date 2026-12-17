@@ -3,7 +3,7 @@
 import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
 import { CartesianGrid, Legend, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { toast } from 'sonner';
-import { date, Empty, Notice, num, pct, Page, Panel, Status } from './shared';
+import { date, Empty, Notice, num, pct, Page, Panel, Status, TableScroll } from './shared';
 import { Button, Card } from './ui';
 import { Badge, Meter, Stat } from './ui/kit';
 import { cn } from './lib/cn';
@@ -118,7 +118,7 @@ function NodeCard({ node, ops, onChange }: { node: NodeRow; ops: boolean; onChan
         {node.lifecycle !== 'maintenance' && <Button size="sm" variant="ghost" onClick={() => void lifecycle('maintenance')}>Maintenance</Button>}
       </div>}
     </div>
-    <div className="table-wrap mt-3"><table><thead><tr><th>GPU</th><th>Sharing</th><th>Health</th><th>Trust</th><th>Util</th><th>Temp</th><th>Power</th><th>Memory</th><th>Running</th></tr></thead>
+    <TableScroll label="GPUs of this node" className="mt-3"><table><thead><tr><th>GPU</th><th>Sharing</th><th>Health</th><th>Trust</th><th>Util</th><th>Temp</th><th>Power</th><th>Memory</th><th>Running</th></tr></thead>
       <tbody>{node.gpus.map(g => {
         const m = g.metrics ?? {};
         const memTotal = (m.mem_used_mib ?? 0) + (m.mem_free_mib ?? 0);
@@ -131,13 +131,13 @@ function NodeCard({ node, ops, onChange }: { node: NodeRow; ops: boolean; onChan
           <td className={cn((m.temp_c ?? 0) >= 83 && 'text-warning')}>{m.temp_c != null ? num(m.temp_c, 0) + ' °C' : '—'}</td>
           <td>{m.power_w != null ? num(m.power_w, 0) + ' W' : '—'}</td>
           <td>{memTotal ? `${num((m.mem_used_mib ?? 0) / 1024, 1)} / ${num(memTotal / 1024, 0)} GB` : '—'}</td>
-          <td>{g.workloads?.length ? g.workloads.map(w => <a key={w.id} className="block text-[12.5px]" href={'#/platform/workloads/' + w.id}>{w.name} <span className="muted">({num(w.units, 2)})</span></a>) : <span className="muted">idle</span>}</td>
+          <td>{g.workloads?.length ? g.workloads.map(w => <a key={w.id} className="block py-[3px] text-[12.5px]" href={'#/platform/workloads/' + w.id}>{w.name} <span className="muted">({num(w.units, 2)})</span></a>) : <span className="muted">idle</span>}</td>
         </tr>;
-      })}</tbody></table></div>
+      })}</tbody></table></TableScroll>
   </Card>;
 }
 
-function CopyButton({ text, label }: { text: string; label: string }) {
+export function CopyButton({ text, label }: { text: string; label: string }) {
   const [copied, setCopied] = useState(false);
   async function copy() {
     try { await navigator.clipboard.writeText(text); setCopied(true); window.setTimeout(() => setCopied(false), 2000); } catch { setCopied(false); }
@@ -207,11 +207,11 @@ export function WorkloadsPage({ role }: { role: string }) {
   const { data, error, refresh } = useV2<Workload[]>(`/workloads?status=${filter === 'all' ? '' : filter}`, 4000, ['workload']);
   return <Page title="Workloads" subtitle="Training, fine-tuning, inference and batch jobs on allocated GPUs. Each one is metered, verified and charged in credits.">
     <Problem error={error} />
-    <SubmitWorkload onDone={refresh} />
+    {role !== 'auditor' && <SubmitWorkload onDone={refresh} />}
     <Panel title="Workload list" action={<select aria-label="Filter workloads" value={filter} onChange={e => setFilter(e.target.value)}>
       <option value="active">Active</option><option value="all">All</option><option value="succeeded">Succeeded</option><option value="failed">Failed</option><option value="cancelled">Cancelled</option></select>}>
-      {!data ? <p className="muted">Loading…</p> : !data.length ? <Empty title="Nothing here">Submit a workload above{READ_ALL.includes(role) ? '' : ' in one of your projects'}.</Empty> :
-        <div className="table-wrap"><table><thead><tr><th>Workload</th><th>Project</th><th>Status</th><th>GPUs</th><th>Progress</th><th>Runtime</th><th className="!text-right">Charged</th></tr></thead>
+      {!data ? <p className="muted">Loading…</p> : !data.length ? <Empty title="Nothing here">{role === 'auditor' ? 'No workloads match this filter.' : `Submit a workload above${READ_ALL.includes(role) ? '' : ' in one of your projects'}.`}</Empty> :
+        <TableScroll label="Workloads"><table><thead><tr><th>Workload</th><th>Project</th><th>Status</th><th>GPUs</th><th>Progress</th><th>Runtime</th><th className="!text-right">Charged</th></tr></thead>
           <tbody>{data.map(w => <tr key={w.id}>
             <td><a href={'#/platform/workloads/' + w.id}><strong className="text-[13px]">{w.name}</strong></a><small>{w.template} · {w.kind}{w.provenance === 'simulated' ? ' · simulated' : ''}{w.backend === 'kubernetes' ? ' · KAI' : ''}</small></td>
             <td>{w.project}<small>{w.member}</small></td>
@@ -220,7 +220,7 @@ export function WorkloadsPage({ role }: { role: string }) {
             <td>{w.progress?.fraction != null ? <><Meter value={w.progress.fraction} warn={2} /> {pct(w.progress.fraction)}</> : '—'}</td>
             <td>{hours(w.runtime_s)}</td>
             <td className="text-right tabular-nums">{credits(w.charged_cents)}</td>
-          </tr>)}</tbody></table></div>}
+          </tr>)}</tbody></table></TableScroll>}
     </Panel>
   </Page>;
 }
@@ -267,7 +267,7 @@ type Verify = { verdict: string; provenance: string; receipts: { count: number; 
   gpus: { id: string; model: string; reputation: number; passport: string | null }[]; charged_cents: number; disputed_cents: number };
 type Metrics = { live: Record<string, ({ at: number } & GpuMetrics)[]>; intervals: MeterLine[] };
 
-export function WorkloadDetail({ id }: { id: string }) {
+export function WorkloadDetail({ id, role }: { id: string; role: string }) {
   const { data: w, error, refresh } = useV2<Workload>(`/workloads/${id}`, 4000, ['workload', 'meter']);
   const { data: verify } = useV2<Verify>(`/workloads/${id}/verify`, 10000, ['meter']);
   const { data: metrics } = useV2<Metrics>(`/workloads/${id}/metrics`, 5000, ['telemetry', 'meter']);
@@ -278,7 +278,7 @@ export function WorkloadDetail({ id }: { id: string }) {
   const series = first.map(s => ({ t: Math.round(s.at - (first[0]?.at ?? 0)), util: s.util, power: s.power_w, temp: s.temp_c }));
   const verdictTone = verify?.verdict === 'verified' ? 'green' : verify?.verdict === 'failed' || verify?.verdict === 'suspect' ? 'red' : verify?.verdict === 'simulated' ? 'blue' : 'gold';
   return <Page title={w.name} help="Workload detail" subtitle={`${w.template} · ${w.kind} · project ${w.project} · submitted by ${w.member}`}
-    action={<div className="button-row">
+    action={role === 'auditor' ? undefined : <div className="button-row">
       {['pending', 'admitted', 'running', 'suspended'].includes(w.status) && <Button variant="danger" onClick={() => void act('Cancellation requested', () => send('POST', `/workloads/${id}/cancel`), refresh)}>Cancel</Button>}
       {['failed', 'cancelled', 'preempted'].includes(w.status) && <Button onClick={() => void act('Resubmitted from the last checkpoint', () => send('POST', `/workloads/${id}/resume`), refresh)}>Resume</Button>}
     </div>}>
@@ -338,12 +338,12 @@ export function AllocationsPage({ role }: { role: string }) {
     <Problem error={error} />
     <Panel title="Quota tree" subtitle="Quota is guaranteed; above it, work may borrow idle GPUs but can be reclaimed. Limit caps borrowing (−1 means no cap).">
       {!tree ? <p className="muted">Loading…</p> : !tree.length ? <Empty title="No departments yet">{admin ? 'Create a department and its projects with the CLI or the API.' : 'You are not in any project yet.'}</Empty> :
-        <div className="table-wrap"><table><thead><tr><th>Queue</th><th className="!text-right">Quota</th><th className="!text-right">Limit</th><th className="!text-right">Weight</th><th>In use</th><th>Members</th></tr></thead>
+        <TableScroll label="Quotas"><table><thead><tr><th>Queue</th><th className="!text-right">Quota</th><th className="!text-right">Limit</th><th className="!text-right">Weight</th><th>In use</th><th>Members</th></tr></thead>
           <tbody>{tree.flatMap(d => [
             <tr key={d.id} className="bg-panel-2"><td><strong>{d.name}</strong><small>department · {d.slug}</small></td><QueueCells q={d.queue} /><td /></tr>,
             ...d.projects.map(p => <tr key={p.id}><td className="!pl-8"><strong className="text-[13px]">{p.name}</strong><small>{p.slug}{p.grants.length ? ` · ${p.grants.length} active grant queue(s)` : ''}</small></td>
               <QueueCells q={p.queue} /><td><small>{p.members.map(m => `${m.username} (${m.role})`).join(', ') || '—'}</small></td></tr>),
-          ])}</tbody></table></div>}
+          ])}</tbody></table></TableScroll>}
     </Panel>
     <div className="content-grid">
       <Panel title="Time-bound grants" subtitle="A set amount of GPU for a set time. Grants become their own scheduling queue while active.">
@@ -358,7 +358,7 @@ export function AllocationsPage({ role }: { role: string }) {
             </div>}
           </Card>)}</div>}
       </Panel>
-      <GrantForm admin={admin} projects={projects} onDone={reload} />
+      {role !== 'auditor' && <GrantForm admin={admin} projects={projects} onDone={reload} />}
     </div>
   </Page>;
 }
@@ -416,7 +416,7 @@ export function PeoplePage({ role }: { role: string }) {
     <Problem error={error} />
     {secret && <Notice type="success">Temporary password for <strong>{secret.who}</strong> (shown once; they must change it): <code>{secret.password}</code></Notice>}
     <Panel title="Directory" action={<input aria-label="Search people" placeholder="Search usernames" value={q} onChange={e => setQ(e.target.value)} />}>
-      {!data ? <p className="muted">Loading…</p> : <div className="table-wrap"><table><thead><tr><th>Person</th><th>Role</th><th>Status</th><th>MFA</th><th>Last sign-in</th><th>Failed</th>{admin && <th>Actions</th>}</tr></thead>
+      {!data ? <p className="muted">Loading…</p> : <TableScroll label="People"><table><thead><tr><th>Person</th><th>Role</th><th>Status</th><th>MFA</th><th>Last sign-in</th><th>Failed</th>{admin && <th>Actions</th>}</tr></thead>
         <tbody>{data.map(p => <tr key={p.id}>
           <td>{canOpen ? <a className="text-[13px] font-semibold" href={'#/platform/people/' + p.id}>{p.full_name || p.username}</a>
             : <strong className="text-[13px]">{p.full_name || p.username}</strong>}<small>{p.username}{p.email ? ' · ' + p.email : ''}</small></td>
@@ -434,7 +434,7 @@ export function PeoplePage({ role }: { role: string }) {
             {p.mfa && <Button size="sm" variant="ghost" onClick={() => void act('MFA reset', () => send('POST', `/users/${p.id}/mfa-reset`), refresh)}>Reset MFA</Button>}
             <Button size="sm" variant="ghost" onClick={() => void act('Sessions ended', () => send('POST', `/users/${p.id}/revoke-sessions`), refresh)}>Sign out everywhere</Button>
           </div>}</td>}
-        </tr>)}</tbody></table></div>}
+        </tr>)}</tbody></table></TableScroll>}
     </Panel>
     {admin && <AddPerson onDone={(who, password) => { setSecret({ who, password }); void refresh(); }} />}
   </Page>;
@@ -447,11 +447,11 @@ function MeteringLines({ lines }: { lines: MeterLine[] | null }) {
     {!lines ? <p className="muted">Loading…</p> : !lines.length ? <Empty title="No metering lines yet">They appear every 10 s once the workload runs.</Empty> : <>
       <p className="mb-2 text-[13px]">{sum!.lines} lines · {sum!.verifiedShare != null ? pct(sum!.verifiedShare) : '—'} verified · charged {num(sum!.chargedCredits, 4)} cr
         {sum!.unchargedCredits > 0 ? ` · not charged ${num(sum!.unchargedCredits, 4)} cr` : ''} · {num(sum!.wh, 1)} Wh</p>
-      <div className="table-wrap"><table><thead><tr><th>Time</th><th>GPU busy</th><th>Check</th><th className="!text-right">Credits</th><th className="!text-right">Energy</th></tr></thead>
+      <TableScroll label="Metering lines"><table><thead><tr><th>Time</th><th>GPU busy</th><th>Check</th><th className="!text-right">Credits</th><th className="!text-right">Energy</th></tr></thead>
         <tbody>{meterRows(lines).map(row => <tr key={row.start}>
           <td className="tabular-nums">{new Date(row.start * 1000).toLocaleTimeString()}</td><td>{pct(row.active_fraction)}</td>
           <td><Badge tone={tone(row.status)}>{row.status}</Badge>{!row.charged && <small>not charged</small>}</td>
-          <td className="text-right tabular-nums">{num(row.credits, 4)}</td><td className="text-right tabular-nums">{num(row.wh, 2)} Wh</td></tr>)}</tbody></table></div>
+          <td className="text-right tabular-nums">{num(row.credits, 4)}</td><td className="text-right tabular-nums">{num(row.wh, 2)} Wh</td></tr>)}</tbody></table></TableScroll>
     </>}
   </Panel>;
 }
@@ -489,14 +489,14 @@ export function PersonDetail({ id }: { id: string }) {
     </Panel>
     <div className="content-grid">
       <Panel title="Sessions">
-        {!p.sessions.length ? <Empty title="No sessions" /> : <div className="table-wrap"><table><thead><tr><th>Started</th><th>Last seen</th><th>From</th><th>MFA</th><th>State</th></tr></thead>
+        {!p.sessions.length ? <Empty title="No sessions" /> : <TableScroll label="Sessions"><table><thead><tr><th>Started</th><th>Last seen</th><th>From</th><th>MFA</th><th>State</th></tr></thead>
           <tbody>{p.sessions.map(se => <tr key={se.id}><td>{date(se.created_at)}</td><td>{ago(se.last_seen)}</td><td>{se.ip ?? '—'}<small>{se.user_agent ?? ''}</small></td>
-            <td>{se.mfa ? 'yes' : 'no'}</td><td>{se.active ? <Badge tone="green">active</Badge> : <Badge>ended</Badge>}</td></tr>)}</tbody></table></div>}
+            <td>{se.mfa ? 'yes' : 'no'}</td><td>{se.active ? <Badge tone="green">active</Badge> : <Badge>ended</Badge>}</td></tr>)}</tbody></table></TableScroll>}
       </Panel>
       <Panel title="API tokens">
-        {!p.tokens.length ? <Empty title="No API tokens" /> : <div className="table-wrap"><table><thead><tr><th>Name</th><th>Scopes</th><th>Last used</th><th>Expires</th><th>State</th></tr></thead>
+        {!p.tokens.length ? <Empty title="No API tokens" /> : <TableScroll label="API tokens"><table><thead><tr><th>Name</th><th>Scopes</th><th>Last used</th><th>Expires</th><th>State</th></tr></thead>
           <tbody>{p.tokens.map(t => <tr key={t.id}><td>{t.name}<small>pact_{t.prefix}…</small></td><td>{t.scopes.join(', ')}</td><td>{ago(t.last_used_at)}{t.last_used_ip ? <small>{t.last_used_ip}</small> : null}</td>
-            <td>{t.expires_at ? date(t.expires_at) : 'never'}</td><td>{t.revoked ? <Badge>revoked</Badge> : <Badge tone="green">valid</Badge>}</td></tr>)}</tbody></table></div>}
+            <td>{t.expires_at ? date(t.expires_at) : 'never'}</td><td>{t.revoked ? <Badge>revoked</Badge> : <Badge tone="green">valid</Badge>}</td></tr>)}</tbody></table></TableScroll>}
       </Panel>
     </div>
   </Page>;
@@ -557,9 +557,9 @@ export function UsagePage({ role }: { role: string }) {
     <GridCarbon feed={grid} />
     <Panel title="GPU usage by project" action={<select aria-label="Period" value={days} onChange={e => setDays(Number(e.target.value))}><option value={7}>7 days</option><option value={30}>30 days</option><option value={90}>90 days</option></select>}>
       {!usage ? <p className="muted">Loading…</p> : !usage.length ? <Empty title="No metered usage in this period" /> :
-        <div className="table-wrap"><table><thead><tr><th>Project</th><th className="!text-right">Allocated h</th><th className="!text-right">Busy h</th><th className="!text-right">Idle h</th><th className="!text-right">Verified h</th><th className="!text-right">kWh</th><th className="!text-right">kg CO₂</th><th className="!text-right">Charged cr</th></tr></thead>
+        <TableScroll label="GPU usage by project"><table><thead><tr><th>Project</th><th className="!text-right">Allocated h</th><th className="!text-right">Busy h</th><th className="!text-right">Idle h</th><th className="!text-right">Verified h</th><th className="!text-right">kWh</th><th className="!text-right">kg CO₂</th><th className="!text-right">Charged cr</th></tr></thead>
           <tbody>{usage.map(r => <tr key={r.name}><td><strong className="text-[13px]">{r.name}</strong></td>
-            {[r.allocated_gpu_hours, r.used_gpu_hours, r.idle_gpu_hours, r.verified_gpu_hours, r.energy_kwh, r.carbon_kg, r.charged_credits].map((v, i) => <td key={i} className="text-right tabular-nums">{num(v, 2)}</td>)}</tr>)}</tbody></table></div>}
+            {[r.allocated_gpu_hours, r.used_gpu_hours, r.idle_gpu_hours, r.verified_gpu_hours, r.energy_kwh, r.carbon_kg, r.charged_credits].map((v, i) => <td key={i} className="text-right tabular-nums">{num(v, 2)}</td>)}</tr>)}</tbody></table></TableScroll>}
     </Panel>
     <div className="content-grid">
       <Panel title="Budgets" subtitle="Soft thresholds alert; the hard limit blocks new work or suspends running work.">
@@ -570,11 +570,11 @@ export function UsagePage({ role }: { role: string }) {
       </Panel>
       <Panel title="Project credits" subtitle="Each project's credit balance and, at its spending rate over the last 15 minutes, when it runs out.">
         {!projectCredits ? <p className="muted">Loading…</p> : !projectCredits.length ? <Empty title="No projects yet" /> :
-          <div className="table-wrap"><table><thead><tr><th>Project</th><th className="!text-right">Balance cr</th><th className="!text-right">Burn cr/h</th><th>Runs out</th></tr></thead>
+          <TableScroll label="Project credits"><table><thead><tr><th>Project</th><th className="!text-right">Balance cr</th><th className="!text-right">Burn cr/h</th><th>Runs out</th></tr></thead>
             <tbody>{projectCredits.map(p => <tr key={p.id}><td><strong className="text-[13px]">{p.name}</strong><small>{p.slug}</small></td>
               <td className="text-right tabular-nums">{credits(p.credits.balance_cents)}</td><td className="text-right tabular-nums">{credits(p.credits.burn_cents_per_hour)}</td>
               <td className={cn(p.credits.hours_left != null && p.credits.hours_left < 24 && 'text-warning')}>{p.credits.balance_cents <= 0 ? 'no credits left'
-                : p.credits.exhausted_at ? `${date(p.credits.exhausted_at)} (in ${hours((p.credits.hours_left ?? 0) * 3600)})` : 'not spending'}</td></tr>)}</tbody></table></div>}
+                : p.credits.exhausted_at ? `${date(p.credits.exhausted_at)} (in ${hours((p.credits.hours_left ?? 0) * 3600)})` : 'not spending'}</td></tr>)}</tbody></table></TableScroll>}
       </Panel>
       <Panel title="Open disputes" subtitle="Time that ran but could not be verified is not charged until an administrator reviews the evidence.">
         {!disputes ? <p className="muted">Loading…</p> : !disputes.length ? <Empty title="No open disputes" /> : <div className="stack">{disputes.map(d => <Card key={d.id} className="p-3">
@@ -602,7 +602,7 @@ export function HealthPage({ role }: { role: string }) {
     {data && <div className="mb-4 flex flex-wrap gap-2">{Object.entries(data.counts).map(([k, v]) => <Badge key={k} tone={tone(k) as 'red'}>{v} {k}</Badge>)}</div>}
     <Panel title="Problems">
       {!data ? <p className="muted">Loading…</p> : !data.problems.length ? <Empty title="All checks OK" /> :
-        <div className="table-wrap"><table><thead><tr><th>Host</th><th>Check</th><th>State</th><th>Output</th>{ops && <th />}</tr></thead>
+        <TableScroll label="Health checks"><table><thead><tr><th>Host</th><th>Check</th><th>State</th><th>Output</th>{ops && <th />}</tr></thead>
           <tbody>{data.problems.map(c => <tr key={c.id}>
             <td><strong className="font-mono text-[12.5px]">{c.host}</strong></td><td>{c.service}</td>
             <td><Badge tone={tone(c.state) as 'red'}>{c.state}</Badge> <small>{c.state_type} {c.attempt}/{c.max_attempts}{c.flapping ? ' · flapping' : ''}{c.acknowledged ? ` · ack ${c.ack_by}` : ''}</small></td>
@@ -611,7 +611,7 @@ export function HealthPage({ role }: { role: string }) {
               {!c.acknowledged && <Button size="sm" variant="outline" onClick={() => { const m = window.prompt('Acknowledge with a comment:', 'Looking into it'); if (m) void act('Acknowledged', () => send('POST', `/monitoring/checks/${c.id}/ack`, { comment: m }), refresh); }}>Acknowledge</Button>}
               <Button size="sm" variant="ghost" onClick={() => { const h = window.prompt(`Schedule downtime for ${c.host} (hours):`, '2'); if (h) void act('Downtime scheduled', () => send('POST', '/monitoring/downtime', { host: c.host, hours: Number(h), comment: 'scheduled from the console' }), refresh); }}>Downtime</Button>
             </div></td>}
-          </tr>)}</tbody></table></div>}
+          </tr>)}</tbody></table></TableScroll>}
     </Panel>
     <Panel title="Notifications">
       {!data ? null : !data.alerts.length ? <Empty title="No notifications yet" /> : <ul className="stack">{data.alerts.slice(0, 40).map(a => <li key={a.id} className={cn(a.suppressed && 'opacity-60')}>
@@ -724,11 +724,11 @@ function TwinResults({ run }: { run: TwinRun }) {
   const kinds = [...new Set(results.flatMap(r => Object.keys(r.wait_seconds)))];
   return <div className="stack">
     <small className="muted">{results[0].trace.trace} · {results[0].capacity_gpus} GPUs</small>
-    <div className="table-wrap"><table><thead><tr><th>Metric</th>{results.map(r => <th key={r.name} className="!text-right">{r.name}</th>)}</tr></thead>
+    <TableScroll label="Results"><table><thead><tr><th>Metric</th>{results.map(r => <th key={r.name} className="!text-right">{r.name}</th>)}</tr></thead>
       <tbody>{keys.map(([k, label, fmt]) => <tr key={k}><td>{label}</td>{results.map(r => <td key={r.name} className="text-right tabular-nums">{r.summary[k] != null ? fmt(r.summary[k]) : '—'}</td>)}</tr>)}
         {kinds.map(kind => <tr key={kind}><td>Wait p95, {kind}</td>{results.map(r => <td key={r.name} className="text-right tabular-nums">{hours(r.wait_seconds[kind]?.p95)}</td>)}</tr>)}
         {results.some(r => r.integrity) && <tr><td>Fake share of billing</td>{results.map(r => <td key={r.name} className="text-right tabular-nums">{r.integrity ? pct(r.integrity.fake_share_of_billing as number) : '—'}</td>)}</tr>}
-      </tbody></table></div>
+      </tbody></table></TableScroll>
     <div className="h-60"><ResponsiveContainer><LineChart data={chart}>
       <CartesianGrid stroke="var(--border)" /><XAxis dataKey="t" stroke="var(--muted)" unit=" h" /><YAxis stroke="var(--muted)" domain={[0, 1]} tickFormatter={v => Math.round(v * 100) + '%'} />
       <Tooltip contentStyle={tooltip} formatter={v => pct(typeof v === 'number' ? v : null)} /><Legend />
@@ -746,7 +746,7 @@ export function PlatformRoute({ route, role }: { route: string; role: string }) 
 }
 
 function platformPage(page: string, id: string | undefined, role: string) {
-  if (page === 'workloads' && id) return <WorkloadDetail key={id} id={id} />;
+  if (page === 'workloads' && id) return <WorkloadDetail key={id} id={id} role={role} />;
   if (page === 'workloads') return <WorkloadsPage role={role} />;
   if (page === 'allocations') return <AllocationsPage role={role} />;
   if (page === 'people' && id) return <PersonDetail key={id} id={id} />;

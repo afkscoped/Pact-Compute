@@ -316,7 +316,9 @@ def estimate(db, principal, project_id, template_name, profile=None, count=1, po
     wallet = db.scalar(select(Wallet).where(Wallet.owner_key == f'{principal.org_id}:project:{project.id}'))  # no row yet = no credits
     available = (wallet.balance - wallet.held) if wallet else 0
     qstates, gstates, running, pending, _ = build_state(db, principal.org_id, now)
-    in_pool = [g for g in gstates if g.schedulable and (pool is None or g.pool == pool)]
+    cluster_cfg = settings.get(db, principal.org_id, 'cluster')
+    elsewhere = sorted({g.pool for g in gstates if pool is None and _on_kubernetes(cluster_cfg, g.pool)})  # KAI's GPUs: only for jobs that name the pool
+    in_pool = [g for g in gstates if g.schedulable and (pool is None or g.pool == pool) and g.pool not in elsewhere]
     used = {}
     for r in running:
         for gpu_id, _start in r.placement:
@@ -334,7 +336,9 @@ def estimate(db, principal, project_id, template_name, profile=None, count=1, po
     from .scheduler import usage as queue_usage
     in_use = queue_usage(qstates, running).get(queue.name, 0.0)
     borrowed = queue.gpu_quota >= 0 and in_use + units > queue.gpu_quota + 1e-9
-    if not big_enough and sharing and in_pool:
+    if not in_pool and elsewhere:
+        outlook, message = 'no_capacity', f'No pool is chosen. {_kubernetes_hint(elsewhere)}'
+    elif not big_enough and sharing and in_pool:
         kind_of = 'MIG slices' if sharing == ('mig',) else 'sharing (fractions)'
         outlook, message = 'no_capacity', f'No ready GPU in pool {pool} is set up for {kind_of}. Request a whole GPU, or ask an operator to enable it.'
     elif not big_enough:
@@ -359,10 +363,31 @@ def estimate(db, principal, project_id, template_name, profile=None, count=1, po
 def _backend_for(db, org_id, pool):
     """Hybrid operation: pools listed in settings.cluster.kubernetes_pools are scheduled by KAI on the cluster; every
     other pool (bridge nodes on team laptops, simulated twin pools) by the embedded scheduler."""
-    cfg = settings.get(db, org_id, 'cluster')
-    if cfg['backend'] == 'kubernetes' and (not cfg.get('kubernetes_pools') or pool in cfg['kubernetes_pools']):
-        return 'kubernetes'
-    return 'kubernetes' if pool and pool in (cfg.get('kubernetes_pools') or []) else 'embedded'
+    return 'kubernetes' if _on_kubernetes(settings.get(db, org_id, 'cluster'), pool) else 'embedded'
+
+
+def _on_kubernetes(cfg, pool):
+    pools = cfg.get('kubernetes_pools') or []
+    return pool in pools or (cfg['backend'] == 'kubernetes' and not pools)
+
+
+def _kubernetes_hint(pools):
+    return f'Choose a pool to use the GPUs that Kubernetes schedules ({", ".join(pools[:5])}{", ..." if len(pools) > 5 else ""}).'
+
+
+def _explain_kubernetes(why, req, cfg, kept):
+    """Pending reason of a job the platform schedules itself, when the GPUs it could have used belong to Kubernetes."""
+    if why['code'] not in ('NO_POOL_CAPACITY', 'NO_CAPACITY'):
+        return why
+    if req.pool:
+        if not _on_kubernetes(cfg, req.pool):
+            return why
+        return {'code': 'POOL_MOVED_TO_KUBERNETES', 'message': f'Pool {req.pool} was handed to Kubernetes after this job was submitted. '
+                'Cancel the job and submit it again.', 'pool': req.pool}
+    if why['code'] == 'NO_POOL_CAPACITY':
+        return {'code': 'POOL_REQUIRED', 'message': f'This job names no pool, and only Kubernetes pools have GPUs. {_kubernetes_hint(kept)} '
+                'Cancel the job and submit it again with a pool.', 'pools': kept}
+    return {**why, 'message': f'{why["message"]} {_kubernetes_hint(kept)}'}
 
 
 def _count_block(db, violation):
@@ -525,8 +550,9 @@ def build_state(db, org_id, now):
     return qstates, gstates, running, pending, nodes
 
 
-def tick(db, org_id, now=None):
-    """One controller cycle for an organisation. Safe to run every few seconds."""
+def tick(db, org_id, now=None, cluster=None):
+    """One controller cycle for an organisation. Safe to run every few seconds. `cluster` is what k8s.backend.observe
+    found just before this transaction; without it, Kubernetes pools wait for the next cycle."""
     now = now or time.time()
     cfg = settings.get(db, org_id, 'cluster')
     summary = {'placed': 0, 'preempted': 0, 'requeued': 0, 'stopped': 0, 'metered': 0}
@@ -555,9 +581,9 @@ def tick(db, org_id, now=None):
             stop(db, w, 'expired', f'Reached its maximum runtime of {w.spec["max_seconds"] / 3600:.2f} h.')
             summary['stopped'] += 1
     summary.update(_schedule(db, org_id, now, cfg))
-    if cfg['backend'] == 'kubernetes' or cfg.get('kubernetes_pools'):
+    if cluster and (cfg['backend'] == 'kubernetes' or cfg.get('kubernetes_pools')):
         from .k8s import backend as kube
-        summary['kubernetes'] = kube.reconcile(db, org_id, now)
+        summary['kubernetes'] = kube.reconcile(db, org_id, now, observed=cluster)
     for w in db.scalars(select(Workload).where(Workload.org_id == org_id, Workload.status == 'running')):
         summary['metered'] += len(metering.meter(db, w, now, samples_for=_samples_for(db),
                                                  challenge_failed_at=_challenge_failed(db, w)))
@@ -582,6 +608,9 @@ def _schedule(db, org_id, now, cfg):
     queues, gpus, running, pending, nodes = build_state(db, org_id, now)
     if not pending:
         return {'placed': 0, 'preempted': 0}
+    kept = sorted({g.pool for g in gpus if _on_kubernetes(cfg, g.pool)})
+    gpus = [g for g in gpus if g.pool not in kept]  # KAI places work there and would not know about ours
+    requests = {r.id: r for r in pending}
     from . import agreements
     rules = active_rules(db, org_id)
     workloads = {w.id: w for w in db.scalars(select(Workload).where(Workload.id.in_([r.id for r in pending])))}
@@ -661,6 +690,8 @@ def _schedule(db, org_id, now, cfg):
         placed += 1
     for wid, why in decision.pending.items():
         w = workloads.get(wid)
+        if kept:
+            why = _explain_kubernetes(why, requests[wid], cfg, kept)
         if w and w.pending_reason != why:
             w.pending_reason = why
             if why['code'] == 'SHIELD_BLOCKED':

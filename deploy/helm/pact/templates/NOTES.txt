@@ -1,0 +1,11 @@
+PACT is installed as {{ .Release.Name }} in namespace {{ .Release.Namespace }}.
+
+Open it from this computer only:
+  kubectl -n {{ .Release.Namespace }} port-forward svc/{{ include "pact.name" . }} 8765:{{ .Values.service.port }}
+  {{ .Values.url }}   (workspace "Operations and research", user admin, PACT_ADMIN_PASSWORD from your Secret)
+{{- if .Values.kubernetes.enabled }}
+
+Kubernetes pools: leave the setting cluster.kube_context empty; the pod uses its own ServiceAccount.
+{{- end }}
+
+Uninstalling keeps the volume claim {{ .Values.persistence.existingClaim | default (printf "%s-data" (include "pact.name" .)) }} and the database. See deploy/HELM.md.

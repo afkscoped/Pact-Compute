@@ -1,5 +1,5 @@
 // Small design-system primitives in the shadcn/ui pattern: Tailwind classes + Radix behaviour.
-import { forwardRef, type ButtonHTMLAttributes, type HTMLAttributes, type ReactNode } from 'react';
+import { forwardRef, useRef, type ButtonHTMLAttributes, type HTMLAttributes, type ReactNode } from 'react';
 import * as DialogPrimitive from '@radix-ui/react-dialog';
 import * as Menu from '@radix-ui/react-dropdown-menu';
 import * as TooltipPrimitive from '@radix-ui/react-tooltip';
@@ -32,7 +32,7 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(({ className, v
 Button.displayName = 'Button';
 
 export function Card({ className, ...props }: HTMLAttributes<HTMLDivElement>) {
-  return <div className={cn('rounded-card border border-border bg-panel shadow-card', className)} {...props} />;
+  return <div className={cn('min-w-0 rounded-card border border-border bg-panel shadow-card', className)} {...props} />;
 }
 
 export function Kbd({ children, className }: { children: ReactNode; className?: string }) {
@@ -59,12 +59,15 @@ export const Tooltip = ({ label, children, side = 'right' }: { label: string; ch
   </TooltipPrimitive.Root>;
 export const TooltipProvider = TooltipPrimitive.Provider;
 
-/** A side sheet (Radix Dialog): focus trap, Escape, scroll lock and focus return come from Radix. */
+/** A side sheet (Radix Dialog): focus trap, Escape and scroll lock come from Radix. It is opened without a Radix trigger,
+ *  so it remembers itself what had the focus and gives it back. */
 export function Sheet({ open, onOpenChange, title, children }: { open: boolean; onOpenChange: (open: boolean) => void; title: string; children: ReactNode }) {
+  const opener = useRef<HTMLElement | null>(null);
   return <DialogPrimitive.Root open={open} onOpenChange={onOpenChange}>
     <DialogPrimitive.Portal>
       <DialogPrimitive.Overlay className="fixed inset-0 z-40 animate-fade-in bg-black/60 backdrop-blur-sm" />
-      <DialogPrimitive.Content aria-describedby={undefined}
+      <DialogPrimitive.Content aria-describedby={undefined} onOpenAutoFocus={() => { opener.current = document.activeElement as HTMLElement | null; }}
+        onCloseAutoFocus={event => { event.preventDefault(); opener.current?.focus(); }}
         className="fixed inset-y-0 left-0 z-50 flex w-[272px] max-w-[85vw] flex-col border-r border-border bg-sidebar p-4 shadow-2xl outline-none data-[state=open]:animate-[pop-in_180ms_ease-out]">
         <DialogPrimitive.Title className="sr-only">{title}</DialogPrimitive.Title>
         <DialogPrimitive.Close asChild><Button variant="ghost" size="icon" className="absolute right-3 top-3" aria-label="Close navigation"><X size={18} /></Button></DialogPrimitive.Close>

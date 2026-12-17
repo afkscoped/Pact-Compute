@@ -6,11 +6,11 @@ test('demo launch resets the active session and sign out fits on a short screen'
   const state = process.env.PACT_STATE_DIR || path.resolve('..', '.local');
   const credentials = JSON.parse(await readFile(path.join(state, 'local-credentials.json'), 'utf8'));
   await page.setViewportSize({ width: 1024, height: 540 });
-  const login = page.getByRole('heading', { name: 'Sign in to your workspace' });
+  const login = page.getByRole('heading', { name: 'Welcome back' });
   const workspace = page.getByRole('combobox', { name: 'Workspace', exact: true });
   const username = page.getByLabel('Username', { exact: true });
   const password = page.getByLabel('Password', { exact: true });
-  const overview = page.getByRole('heading', { name: 'Operations overview' });
+  const overview = page.getByRole('heading', { name: 'Control room', level: 1 });
 
   await page.goto('/');
   await workspace.selectOption('operations');
@@ -35,7 +35,8 @@ test('demo launch resets the active session and sign out fits on a short screen'
   await page.reload();
   await expect(overview).toBeVisible();
 
-  const signOut = page.getByRole('button', { name: 'Sign out', exact: true });
+  await page.getByRole('button', { name: 'Account menu for admin' }).click();
+  const signOut = page.getByRole('menuitem', { name: 'Sign out' });
   await expect(signOut).toBeInViewport({ ratio: 1 });
   await signOut.click();
   await expect(login).toBeVisible();
