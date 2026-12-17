@@ -40,6 +40,8 @@ A checked item means the named artifact or observation exists. An unchecked item
 
 - [x] Offline implementation - Agent monitor-only gate. The platform agent skips warm-up, starts and challenge execution on GTX 1650 and defaults 3060 and 4050 to monitoring without an owner limit. Guarded starts require valid temperature and throttle telemetry. Nithesh must independently validate T07, T10 and T25. No hardware signoff. Validate all three modes per presenter.
 
+- [x] Offline implementation - T22 cooperative time-sharing simulator. Cluster and slicing models two backlogged jobs with 1 to 1 and 3 to 1 weights. View per-quantum overruns, switching costs and normalized service. The browser rehearsal uses two simulated nodes for the separate half-share request. Physical enforcement and isolation tests remain open. Rehearse all three modes per presenter.
+
 ## 1. Test register first
 
 ### 1.1 Freeze the reference before changes

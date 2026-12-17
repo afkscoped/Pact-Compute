@@ -59,6 +59,8 @@ Open My compute, choose Cluster and slicing, select Vision lab and expand Distri
 
 The platform agent starts in monitor-only mode on the 1650, or on the 3060 and 4050 without an approved temperature limit. A missing throttle reading can also prevent activation. Inspect the driver and restart only after owner review. Never run standalone benchmarks during a demo.
 
+Open Simulated time sharing on one GPU. Compare 100, 250 and 500 ms under both weight settings. With a 100 ms target a 170 ms row must run 70 ms past its target. The next choice uses cumulative service divided by weight. Check that service plus switches and idle time equals 10,000 ms. These durations are illustrative. They have no billing effect.
+
 For physical synthetic batches each cleared owner must explicitly set $env:PACT_ALLOW_EMBEDDING_GROUPS = '1' in the same guarded worker shell before startup. Opt in only after a local stop drill. Each machine must report a unique GPU, whole mode, fresh heartbeat and temperature, no throttling, and free VRAM including reserve. A 1650 is excluded. Select physical and the correct pool, then inspect every selected owner. There is no fallback to simulation. Dispatch may differ in time between machines. This test uses generated data with seeded weights. It cannot classify uploaded files or establish synchronized training.
 
 ### Designate a different host

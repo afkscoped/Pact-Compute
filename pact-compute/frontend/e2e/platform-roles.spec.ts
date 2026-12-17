@@ -181,6 +181,10 @@ test('researcher previews two half shares and reopens the simulated batch', asyn
   await admin.post('/nodes/simulated', { node_id: project.node + 'b', pool: project.pool, count: 1, sharing: 'fraction' });
   await enter(page, person);
   await nav(page).getByRole('link', { name: 'Cluster and slicing' }).click();
+  await page.getByText('Simulated time sharing on one GPU').click();
+  await page.getByLabel('Target quantum').selectOption('250');
+  await page.getByLabel('Service weights').selectOption('3');
+  await expect(page.getByText(/Jain fairness/)).toBeVisible();
   await page.getByText('Distribute a synthetic embedding batch').click();
   await page.getByLabel('Pool', {exact:true}).fill(project.pool);
   await page.getByLabel('GPU per worker').selectOption('fraction-0.5');

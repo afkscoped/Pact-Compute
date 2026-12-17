@@ -1,3 +1,4 @@
+import { sharing } from './sharing';
 import { useState } from 'react';
 import { ArchiveReplay } from './archive-replay';
 import { BatchRequest } from './batch';
@@ -29,7 +30,37 @@ export default function ClusterLab() {
       <h2>Compare virtual capacity and replay recordings</h2>
       <p>These reference runs use separate inputs. They do not predict your batch duration.</p>
       {report?.slicing ? <SliceStudy study={report.slicing}/> : (sourceError || report) && <p>OpenB inputs unavailable. Check the data preflight files.</p>}
+      <SharingLab/>
       <ArchiveReplay/>
     </div>
   </Page>;
+}
+
+function SharingLab() {
+  const [weight, choose] = useState(1);
+  const [quantum, set] = useState(100);
+  const run = sharing(quantum,weight,70,170,5);
+  return <details className="rounded-lg border border-border p-4">
+    <summary>Simulated time sharing on one GPU</summary>
+    <p>Two backlogged jobs for 10 seconds. Each row takes 70 ms for A or 170 ms for B. Switching costs 5 ms.
+      These are assumptions. No work is submitted and no credits change hands.</p>
+    <div className="grid gap-3 md:grid-cols-2">
+      <label>Target quantum<select value={quantum} onChange={e=>set(Number(e.target.value))}>
+        {[100,250,500].map(q=><option key={q} value={q}>{q} ms</option>)}</select></label>
+      <label>Service weights<select value={weight} onChange={e=>choose(Number(e.target.value))}>
+        <option value={1}>1 to 1</option><option value={3}>3 to 1</option></select></label>
+    </div>
+    <p>At a row boundary, the job with less service divided by weight goes next. A wins ties.
+      Finishing a row can exceed the quantum. The last partial row is never started.</p>
+    <div aria-live="polite">
+      {run.jobs.map(j=><p key={j.name}>{j.name} <meter aria-label={'Service for '+j.name} value={j.service} max={run.horizon}/> {j.service} ms service, {j.rows} rows, {j.maxWait} ms longest wait</p>)}
+      <p>Switching {run.overhead} ms, idle {run.idle} ms. Jain fairness {run.fairness?.toFixed(3)} on weighted service. A value of 1 means equal service per unit of weight.</p>
+    </div>
+    <div className="max-h-64 overflow-auto" tabIndex={0} role="region" aria-label="Simulated service timeline">
+      <table><caption>Virtual service intervals in milliseconds</caption>
+        <thead><tr>{['Job','Start','Service','Rows','Wait','Overrun'].map(t=><th key={t}>{t}</th>)}</tr></thead>
+        <tbody>{run.trace.map(t=><tr key={t.start}><td>{t.name}</td><td>{t.start}</td><td>{t.duration}</td><td>{t.count}</td><td>{t.wait}</td><td>{t.overrun}</td></tr>)}</tbody>
+      </table>
+    </div>
+  </details>;
 }
