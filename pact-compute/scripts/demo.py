@@ -157,6 +157,31 @@ def add_platform_student(env):
     PLATFORM_ACCOUNTS.write_text(json.dumps(accounts, indent=2))
 
 
+def add_demo_scenarios(env):
+    """Once: default scenarios so every demo page opens with real-data content instead of an empty form.
+    - A digital-twin comparison on the REAL Alibaba openb trace with recorded NESO grid data (the first seed used the
+      synthetic trace): quota reclaim on/off, cheating nodes with and without verification, carbon-aware waiting.
+    - Two preloaded rules: a GPU cap per workload (submit 6 GPUs to see a refusal with its reason) and a heat guard.
+    Recorded in demo-scenarios.json; delete that file to add them again."""
+    marker = STATE / 'demo-scenarios.json'
+    if marker.exists() or not PLATFORM_ACCOUNTS.exists():
+        return
+    admin = platform_client('admin', env['PACT_ADMIN_PASSWORD'])
+    done = {}
+    for source in ('each workload may use at most 4 gpus', 'no new work on gpus hotter than 85 c'):
+        r = admin.post('/rules', json={'source': source, 'activate': True})
+        done[source] = r.status_code
+    r = admin.post('/twin/runs', json={'base': {'trace': 'openb', 'nodes': 8, 'hours': 6, 'carbon': 'recorded'},
+                                       'variants': [{'name': 'no reclaim', 'overrides': {'reclaim': False}},
+                                                    {'name': '2 of 8 nodes cheat, verification on', 'overrides': {'dishonest_fraction': 0.25}},
+                                                    {'name': '2 of 8 nodes cheat, no verification', 'overrides': {'dishonest_fraction': 0.25, 'verification': False}},
+                                                    {'name': 'carbon-aware waiting', 'overrides': {'carbon_aware': True}}]})
+    done['twin_openb'] = r.status_code
+    marker.write_text(json.dumps(done, indent=2))
+    print('Demo scenarios added: rules', [k for k, v in done.items() if k != 'twin_openb' and v < 300],
+          '| real-trace twin run', 'started' if done['twin_openb'] < 300 else f'failed ({done["twin_openb"]})')
+
+
 def join_real_gpu(env, python):
     """Enroll this machine's GPU on the GPU platform as a node owned by demo-producer (pool `campus`), measure its passport,
     and publish demo-producer's offer for it, so real and simulated GPUs are scheduled side by side. Each step runs once."""
@@ -288,6 +313,10 @@ def main():
             add_platform_student(env)
         except Exception as error:  # the demo still starts; an admin can add a student on the People page
             print(f'The GPU platform student account could not be created: {error}')
+        try:
+            add_demo_scenarios(env)
+        except Exception as error:  # the demo still starts; the scenarios can be made by hand on the Rules and Twin pages
+            print(f'The demo scenarios could not be added: {error}')
         python = agent_python()
         if args.no_gpu or not python:
             print('The real GPU is not joined to the GPU platform (needs -NoGpu off and a CUDA PyTorch environment: '

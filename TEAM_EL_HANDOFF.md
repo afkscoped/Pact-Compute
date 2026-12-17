@@ -105,7 +105,11 @@ You can run everything with `run-demo.cmd -NoGpu` (see `TEAMMATE_B_DEMO.md`). Fe
   - verified SDG 9 impact ledger (§18);
   - accessibility pass (§21);
   - updated deck: slide 5 is missing question 4, slide 28's test counts, the 71 % wording (§2).
-- **P0 items not yet started:** defaults and "Load demo scenario" buttons on every page, seeded at launch (§3); a demo producer account `nithesh` owning your GPU.
+- **P0, partly done:** the launcher now adds default scenarios once (`add_demo_scenarios` in `scripts/demo.py`, marker `demo-scenarios.json`):
+  - a digital-twin run on the **real Alibaba openb trace** with recorded NESO data, comparing reclaim on/off, 2 of 8 cheating nodes with and without verification, and carbon-aware waiting;
+  - two preloaded rules: "each workload may use at most 4 gpus" (submit 6 to see a refusal) and "no new work on gpus hotter than 85 c".
+
+  Still open: "Load demo scenario" buttons on each page (each session adds its own), and a demo producer account `nithesh` owning A's GPU.
 - **P2:** multi-seed statistics for every result; S2 (embedded vs real KAI, Sashank's PC); near-neighbour GPU challenge; control-loop batching; the FGCS paper.
 
 ## 5. Rules (same as always)
