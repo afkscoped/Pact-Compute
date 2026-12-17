@@ -59,13 +59,13 @@ export function ComputeHome({ role }: { role: string }) {
             <span className="flex shrink-0 items-center gap-2"><Status value={w.status} /><span className="tabular-nums text-muted">{credits(w.charged_cents)} cr</span></span></li>)}</ul>}
       </Panel>
     </div>
-    <Panel title="From a terminal" subtitle="The pact CLI uses the same API as this console: submit, follow and verify work from a script.">
+    {role === 'admin' && <Panel title="Admin CLI" subtitle="The pact CLI uses the same API as this console: submit, follow and verify work from a script.">
       <pre className="overflow-auto rounded-lg bg-panel-2 p-3 font-mono text-[12px] leading-relaxed">{`pact login --server ${location.origin} -u ${me?.username ?? '<you>'}
 pact submit resnet50-train --project <project> --profile fraction-0.5 --hours 1
 pact jobs            # your work and why anything waits
 pact verify <job-id> # receipts, challenges, physics, fingerprint`}</pre>
       <p className="mt-2 flex items-center gap-1.5 text-[12px] text-muted"><Terminal size={13} />scripts/pact.ps1 on Windows, scripts/pact.sh on Linux and WSL.</p>
-    </Panel>
+    </Panel>}
   </Page>;
 }
 

@@ -245,6 +245,9 @@ Until the server is hosted (task H2), this only works on the same machine or LAN
 
 ### 4. Task board
 
+- [x] Add the [teacher validation roadmap](EL_VALIDATION_ROADMAP.md), meter explanation, admin command examples and embedding search.
+- [ ] Execute remaining roadmap gates, starting with offline idle attribution, settlement and replay controls before changing production billing.
+
 - [x] Publish the anonymized 17 Dec physical study from the Results page.
 
 Legend:
@@ -403,6 +406,8 @@ Legend:
 * `/api/v2/stream` limits each person to 3 open streams **per API process**; with several API replicas the limit is per replica.
 
 ### 6. Progress log
+
+- 2026-12-17 · Sohan · Added billing rounding and review indicators without changing settlement, admin CLI panels, image similarity and the release roadmap. Local MobileNet CUDA fixture passed. Multi-owner v2 input transfer, unit tariffs, live S2 and the full mixed run remain open.
 
 - 2026-12-17 · Sohan · Physical report in frontend/physical-study.html. Keep the 21 host jobs separate from archived S1, campus, verifier and twin runs. Raw process and device records stay local.
 - 2026-12-17 (Teammate B, branch `sasha/batch-3-round-2`): stopped after Task 8. `TEAMMATE_A_FINISH.md` rewritten as a short record of the state (done, not done, open bugs, team decisions, demo notes). Documentation only, no tests run for this change. Not started: Task 9 (S2). Blocked without an NVIDIA GPU: Tasks 2 and 10.

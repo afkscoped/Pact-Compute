@@ -307,7 +307,10 @@ export function WorkloadDetail({ id, role }: { id: string; role: string }) {
           <div><dt>GPU trust</dt><dd>{verify.gpus.map(g => `${g.model} ${num(g.reputation * 100, 0)}%`).join(', ') || '—'}</dd></div>
         </dl>}
         {verify?.provenance === 'simulated' && <p className="muted mt-2">This workload ran on simulated capacity: its telemetry is modelled, so these checks exercise the pipeline but prove nothing about real hardware.</p>}
-        <p className="muted mt-2">Re-check the receipts yourself: <code>pact verify {w.id.slice(0, 12)}</code></p>
+        {role === 'admin' && <details className="mt-2"><summary>Admin CLI · inspect this job</summary>
+          <pre className="overflow-auto">{`pact job ${w.id}\npact logs ${w.id}\npact verify ${w.id} --json`}</pre>
+          <small>Check placement and cost, inspect progress, then validate the receipt chain locally.</small>
+        </details>}
       </Panel>
     </div>
     <Panel title="Live metrics" subtitle="The first GPU's last ten minutes at 1 Hz.">
@@ -320,7 +323,7 @@ export function WorkloadDetail({ id, role }: { id: string; role: string }) {
           <Line yAxisId="r" dataKey="power" name="Power W" stroke={palette[1]} dot={false} isAnimationActive={false} />
         </LineChart></ResponsiveContainer></div>}
     </Panel>
-    <MeteringLines lines={metrics?.intervals ?? null} />
+    <MeteringLines posted={w.charged_cents} lines={metrics?.intervals ?? null} />
     <Panel title="Logs"><pre className="max-h-96 overflow-auto rounded-lg bg-panel-2 p-3 font-mono text-[12px] leading-relaxed">{logs?.lines.length ? logs.lines.join('\n') : 'No log lines yet.'}</pre></Panel>
     {w.events?.length ? <Panel title="Workload events"><ul className="stack">{w.events.slice(-30).reverse().map((e, i) => <li key={i}><small className="muted">{date(e.at)}</small> <strong>{e.kind}</strong> {e.message}</li>)}</ul></Panel> : null}
   </Page>;
@@ -440,18 +443,29 @@ export function PeoplePage({ role }: { role: string }) {
   </Page>;
 }
 
-function MeteringLines({ lines }: { lines: MeterLine[] | null }) {
+function MeteringLines({ lines, posted }: { posted: number; lines: MeterLine[] | null }) {
   const tone = (status: string) => status === 'verified' ? 'green' : status === 'failed' ? 'red' : status === 'suspect' ? 'gold' : 'slate';
   const sum = lines ? meterSummary(lines) : null;
   return <Panel title="Metering lines" subtitle="Every 10 seconds of GPU use is measured, verified and priced. Only verified lines are charged (unless the operator allows unverified ones).">
     {!lines ? <p className="muted">Loading…</p> : !lines.length ? <Empty title="No metering lines yet">They appear every 10 s once the workload runs.</Empty> : <>
-      <p className="mb-2 text-[13px]">{sum!.lines} lines · {sum!.verifiedShare != null ? pct(sum!.verifiedShare) : '—'} verified · charged {num(sum!.chargedCredits, 4)} cr
+      <p className="mb-2 text-[13px]">{sum!.lines} lines · {sum!.verifiedShare != null ? pct(sum!.verifiedShare) : '—'} verified · billable before rounding {sum!.chargedCredits.toFixed(5)} cr
         {sum!.unchargedCredits > 0 ? ` · not charged ${num(sum!.unchargedCredits, 4)} cr` : ''} · {num(sum!.wh, 1)} Wh</p>
+      {sum && <div className="stack mb-3 text-[13px]">
+        <strong>Posted to the project · {posted} cents ({(posted / 100).toFixed(2)} credits)</strong>
+        {sum.expectedCents == null ? <p>Only the latest 2,000 intervals are visible. Use the full history to check settlement.</p> :
+          <p>Billable rows total {sum.expectedCents * 1000 + sum.remainder} millicents. Divide by 1,000 and round down once per job to get {sum.expectedCents} cents. The remaining {sum.remainder} millicents are below the posting threshold.
+            {posted !== sum.expectedCents && ' The posted total differs. Refresh and review adjustments or disputes before relying on this comparison.'}</p>}
+        {sum.zeroActivity > 0 && <Notice type="info">Review {sum.zeroActivity} billable interval(s) with zero reported activity. Missing readings can also appear as zero. Check signed progress and output before concluding useful work occurred.</Notice>}
+        <details><summary>Where do the credits go?</summary>
+          <p>The hold reserves a maximum. Each eligible ten-second window adds its signed-off time cost. The project is debited for whole cents. The service splits each posting by GPU units, credits producers according to the rate card and retains the balance as a platform fee. A refund reverses payouts. This view estimates time charges, not a price per image.</p>
+          <p>Example at an illustrative 80% share on one node: a 10-cent project debit funds 8 producer cents and 2 platform cents. The entries sum to zero. Actual shares depend on the rate card.</p>
+        </details>
+      </div>}
       <TableScroll label="Metering lines"><table><thead><tr><th>Time</th><th>GPU busy</th><th>Check</th><th className="!text-right">Credits</th><th className="!text-right">Energy</th></tr></thead>
         <tbody>{meterRows(lines).map(row => <tr key={row.start}>
           <td className="tabular-nums">{new Date(row.start * 1000).toLocaleTimeString()}</td><td>{pct(row.active_fraction)}</td>
           <td><Badge tone={tone(row.status)}>{row.status}</Badge>{!row.charged && <small>not charged</small>}</td>
-          <td className="text-right tabular-nums">{num(row.credits, 4)}</td><td className="text-right tabular-nums">{num(row.wh, 2)} Wh</td></tr>)}</tbody></table></TableScroll>
+          <td className="text-right tabular-nums">{row.credits.toFixed(5)}</td><td className="text-right tabular-nums">{num(row.wh, 2)} Wh</td></tr>)}</tbody></table></TableScroll>
     </>}
   </Panel>;
 }
