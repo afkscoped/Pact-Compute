@@ -31,6 +31,9 @@ The demo uses its own local database (`pact-compute\.local\faculty-demo\demo.db`
 | `demo-consumer` | Consumer (student) | A student (Vision Lab) who books GPU time |
 | `demo-consumer-2` | Consumer (student) | A second student (Research Studio) — for the "two people want the same slot" race |
 | `demo-reviewer`, `demo-reviewer-2` | Operations and research | Faculty/TA who approve each student workspace's agreements |
+| `asha`, `ravi`, `meera` | Operations and research | GPU platform researchers (Vision lab, NLP lab) with projects, credits, grants and running workloads |
+
+**GPU platform (Phase 2).** On first start the launcher also seeds the GPU platform: a Computer Science department with Vision lab and NLP lab, 12 simulated GPUs (8 × A100, 4 × H100), a grant, a shield rule, seven workloads and a digital-twin run; the researcher passwords are shown by `demo-accounts.cmd`. If a CUDA PyTorch environment exists (`pact-compute\.venv-agent`, or set `PACT_DEMO_AGENT_PYTHON` to its `python.exe`), the laptop's own GPU joins the same fleet as node **Lab RTX (real GPU)**, owned by `demo-producer` in pool `campus`, and `demo-producer` publishes an offer for it, so real and simulated GPUs are scheduled side by side.
 
 Use **separate browser profiles** for each person (for example Edge = admin, Chrome = consumer, Edge second profile = producer). Private windows of the same browser can share a login.
 
@@ -138,6 +141,14 @@ Before class: double-click `run-demo.cmd`, wait for the browser, open `demo-acco
   - *Scarcity pricer* → score 0 (**not** collusive — its high prices follow demand) yet it **does** break both rules. "Collusion and rule-breaking are different questions; we answer both."
   - *Q-learning* → score about 0.17 (weak punishment) and breaks both rules.
 - **Study results**: one or two headline numbers (section 6), then scroll to *Robustness: real Alibaba demand*: "we reran it on real cluster demand — detection and prediction hold, rule repair changes, so we report it as preliminary." **Learn → Where the data comes from** shows exactly what is real.
+
+**Step 7b — The GPU platform (5 min, admin).** Sign in as `admin`; the workspaces are in the top-left switcher.
+- **Control room** → fleet map: 12 simulated GPUs and the **Lab RTX (real GPU)**, one scheduler (KAI semantics) for both.
+- **Request a GPU** (My compute): pick `resnet50-train`, pool `campus`, 1 GPU → the live quote → submit. The job runs on the real GPU; open it under **Workloads**: progress, power chart, metering lines and the **Verification** panel (timed challenge, signed receipts, physics, fingerprint, process check). Only verified 10-second intervals are charged.
+- **Quotas and grants**, **Usage and budgets**: grants that expire on their own, budgets with 50/80/100 % alerts.
+- **Contract agreements**: as `asha`, pick demo-producer's offer, paste an agreement (e.g. *Jobs must use 1 GPU. Maximum rate is 3 credits per GPU-hour. Jobs must finish within 2 hours.*), **Check clauses** → each sentence becomes a clause linked to its words; an unsupported sentence is rejected with a reason. Propose; as `demo-producer`, accept; the protocol trace and clause compliance update live.
+- **Integrity** and **Digital twin** (Lab): abuse findings with evidence; the twin replays the Alibaba openb trace with what-if variants.
+- CLI: `.\scripts\pact.ps1 login --server http://127.0.0.1:8767 -u admin --admin`, then `fleet`, `jobs --everyone`, `verify <job>`, `agreements`, `monitor`.
 
 **Step 8 — Close (30 s).** "An English rule became an approved, checkable policy; a student booked a real GPU with credits; the job ran and was settled to actual usage; and the bots that set prices were audited as automata for collusion and rule-breaking."
 

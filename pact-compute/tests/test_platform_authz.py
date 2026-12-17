@@ -91,6 +91,10 @@ def world():
         assert grant.status_code == 200, grant.text
         budget = admin.post('/api/v2/budgets', json={'scope_type': 'project', 'scope': proj['id'], 'limit_credits': 50}).json()
         rule = admin.post('/api/v2/rules', json={'source': 'batch workloads must finish within 4 hours'}).json()
+        offer = admin.post('/api/v2/offers', json={'pool': f'secretpool{S}', 'rate_credits_hour': 1.5, 'hours': 96}).json()
+        agreement = admin.post('/api/v2/agreements', json={'offer_id': offer['id'], 'project_id': proj['id'], 'hours': 1,
+                                                           'starts_at': time.time() + 2 * 86400, 'text': 'Jobs must use 1 GPU.'})
+        assert agreement.status_code == 200, agreement.text
         token = a['researcher'].post('/api/v2/me/tokens', json={'name': f'secrettoken{S}', 'scopes': ['read']}).json()  # owner = member_id below
         twin = admin.post('/api/v2/twin/runs', json={'base': {'trace': 'synthetic', 'nodes': 1, 'hours': 0.5}})
         assert twin.status_code == 202, twin.text
@@ -100,8 +104,9 @@ def world():
         ids = {'member_id': researcher_id, 'token_id': token['id'], 'department_id': dept['id'], 'project_id': proj['id'],
                'grant_id': grant.json()['id'], 'workload_id': work.json()['id'], 'node_id': node['id'], 'gpu_id': node['gpus'][0]['id'],
                'challenge_id': challenge.json().get('id', 'none') if challenge.status_code == 200 else 'none', 'budget_id': budget['id'],
-               'rule_id': rule['id'], 'run_id': twin.json()['id'], 'key': 'monitoring', 'check_id': 'none', 'dispute_id': 'none'}
-        secrets = [ids[k] for k in ('department_id', 'project_id', 'grant_id', 'workload_id', 'node_id', 'budget_id', 'rule_id', 'run_id', 'token_id')]
+               'rule_id': rule['id'], 'run_id': twin.json()['id'],
+               'offer_id': offer['id'], 'agreement_id': agreement.json()['id'], 'key': 'monitoring', 'check_id': 'none', 'dispute_id': 'none'}
+        secrets = [ids[k] for k in ('department_id', 'project_id', 'grant_id', 'workload_id', 'node_id', 'budget_id', 'rule_id', 'run_id', 'token_id', 'offer_id', 'agreement_id')]
         secrets += [f'Secret department {S}', f'Secret project {S}', f'secretjob{S}', f'secretpool{S}', f'secrettoken{S}', f'secretproj{S}']
         yield {'a': a, 'b': b, 'ids': ids, 'secrets': secrets, 'boot': boot}
 
@@ -115,7 +120,7 @@ def body(template, ids=None):
     if raw is None or ids is None:
         return raw
     out = dict(raw)
-    for field, key in (('project_id', 'project_id'), ('department_id', 'department_id'), ('scope', 'project_id'), ('host', 'node_id')):
+    for field, key in (('project_id', 'project_id'), ('department_id', 'department_id'), ('scope', 'project_id'), ('host', 'node_id'), ('offer_id', 'offer_id')):
         if out.get(field) == 'nope':
             out[field] = ids[key]
     return out
@@ -137,7 +142,7 @@ def call(client, method, template, ids, use_ids_in_body=False):
 
 
 FAKE = {k: 'probe-missing-id' for k in ('member_id', 'token_id', 'department_id', 'project_id', 'grant_id', 'workload_id', 'node_id', 'gpu_id',
-                                         'challenge_id', 'budget_id', 'rule_id', 'run_id', 'check_id', 'dispute_id')} | {'key': 'monitoring'}
+                                         'challenge_id', 'budget_id', 'rule_id', 'run_id', 'check_id', 'dispute_id', 'offer_id', 'agreement_id')} | {'key': 'monitoring'}
 AUTHED_ROUTES = sorted(k for k, (kind, _) in V2_POLICY.items() if kind == AUTHED)
 GATED = [k for k in AUTHED_ROUTES if V2_POLICY[k][1]]
 
@@ -170,7 +175,8 @@ def test_other_tenants_learn_nothing(world, method, template):
         assert status < 500, (method, template, role, status, text[:300])
         if by_id:
             assert status in (403, 404), (method, template, role, status, text[:200])
-        if template in ('/api/v2/workloads', '/api/v2/grants', '/api/v2/grants/request', '/api/v2/budgets') and method == 'POST':
+        if template in ('/api/v2/workloads', '/api/v2/grants', '/api/v2/grants/request', '/api/v2/budgets', '/api/v2/agreements',
+                        '/api/v2/agreements/compile') and method == 'POST':
             assert status in (403, 404), (method, template, role, status, text[:200])  # A's project id in the body
         leaked = [s for s in world['secrets'] if s in text]
         assert not leaked, (method, template, role, leaked)

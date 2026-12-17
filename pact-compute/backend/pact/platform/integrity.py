@@ -279,8 +279,14 @@ def reexecution_mismatches(db, org_id, since):
         Workload.org_id == org_id, Workload.finished_at >= since)) if w.verification.get('reexecution_finding')]
 
 
+def price_signalling(db, org_id, since):
+    """Producers' pricing automata (see agreements.pricing_audit): undercut-then-recover price signalling."""
+    from .agreements import price_signalling as detect
+    return detect(db, org_id, since)
+
+
 DETECTORS = {'reexecution_mismatch': reexecution_mismatches, 'hoarding': hoarding, 'self_dealing': self_dealing, 'rings': rings, 'duties': duties, 'challenge_gaming': challenge_gaming,
-             'sybil': sybil}
+             'sybil': sybil, 'price_signalling': price_signalling}
 
 
 def scan(db, org_id, days=7.0, now=None, only=None):

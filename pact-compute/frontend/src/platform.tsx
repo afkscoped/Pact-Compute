@@ -13,6 +13,7 @@ import { enrollmentStage } from './enrollment';
 import { timeline, type AuthEvent } from './people';
 import { meterRows, meterSummary, type MeterLine } from './metering';
 import { Check, Copy } from 'lucide-react';
+import { AgreementsPage } from './agreements';
 
 function LiveIndicator() {
   const status = useLiveStatus();
@@ -753,6 +754,7 @@ function platformPage(page: string, id: string | undefined, role: string) {
   if (page === 'usage') return <UsagePage role={role} />;
   if (page === 'health') return <HealthPage role={role} />;
   if (page === 'integrity') return <IntegrityPage />;
+  if (page === 'agreements') return <AgreementsPage role={role} />;
   if (page === 'twin') return <TwinPage role={role} />;
   return <FleetPage role={role} />;
 }

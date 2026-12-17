@@ -19,10 +19,10 @@ from sqlalchemy import desc, func, select
 from ..config import COOKIE_SECURE, SESSION_SECONDS
 from ..db import LedgerEntry, Member, session
 from ..security import COOKIE
-from . import (allocation, audit_chain, catalog, feed, identity, inventory, logs, metering, monitoring, orgtree, settings, shield,
+from . import (agreements, allocation, audit_chain, catalog, feed, identity, inventory, logs, metering, monitoring, orgtree, settings, shield,
                verification)
 from .identity import AuthError, Principal
-from .models import (Budget, Challenge, Department, Dispute, Gpu, Grant, MeterInterval, Node, PlatformRule, Project, Receipt,
+from .models import (Agreement, Budget, Challenge, Department, Dispute, Gpu, Grant, MeterInterval, Node, Offer, PlatformRule, Project, Receipt,
                      TelemetrySample, Workload)
 from .workloads import catalogue as template_catalogue
 
@@ -1187,6 +1187,140 @@ def rule_check(body: RuleCheckBody, p: P):
     """Dry run: would the active rules allow this admit/place action? Returns the counterexample if not."""
     with session() as db:
         return {'violation': shield.check(allocation.active_rules(db, p.org_id), body.action)}
+
+
+# ---------------------------------------------------------------- contract-grounded agreements (producers offer, projects agree)
+
+class OfferBody(BaseModel):
+    pool: str = Field(min_length=1, max_length=40)
+    profile: str = Field(default='whole', max_length=24)
+    max_count: int = Field(default=1, ge=1, le=64)
+    rate_credits_hour: float = Field(gt=0, le=100_000)
+    hours: float = Field(gt=0, le=24 * 180)
+    starts_at: float | None = None
+    terms: str = Field(default='', max_length=400)
+
+
+@router.get('/offers')
+def offers(p: P, status: str | None = None):
+    with session() as db:
+        stmt = select(Offer).where(Offer.org_id == p.org_id).order_by(desc(Offer.created_at))
+        if status:
+            stmt = stmt.where(Offer.status == status)
+        return [agreements.offer_view(db, o) for o in db.scalars(stmt.limit(500))]
+
+
+@router.post('/offers')
+def publish_offer(body: OfferBody, p: P):
+    need(p, 'admin', 'producer', scope='allocations:write')
+    with session(write=True) as db:
+        offer = agreements.create_offer(db, p, body.pool, body.profile, body.max_count, round(body.rate_credits_hour * 100), body.hours,
+                                        body.starts_at, body.terms)
+        return agreements.offer_view(db, offer)
+
+
+class PriceBody(BaseModel):
+    rate_credits_hour: float = Field(gt=0, le=100_000)
+
+
+@router.post('/offers/{offer_id}/price')
+def reprice_offer(offer_id: str, body: PriceBody, p: P):
+    need(p, 'admin', 'producer', scope='allocations:write')
+    with session(write=True) as db:
+        return agreements.offer_view(db, agreements.reprice(db, p, offer_id, round(body.rate_credits_hour * 100)))
+
+
+@router.post('/offers/{offer_id}/withdraw')
+def withdraw_offer(offer_id: str, p: P):
+    need(p, 'admin', 'producer', scope='allocations:write')
+    with session(write=True) as db:
+        return agreements.offer_view(db, agreements.withdraw(db, p, offer_id))
+
+
+@router.get('/offers/pricing-audit')
+def pricing_audit(p: P, days: float = Query(30, gt=0, le=365)):
+    """Each producer's learned pricing automaton per pool, with the undercut-response test of the Phase-1 auditor."""
+    need(p, *READ_ALL)
+    with session() as db:
+        return {'producers': agreements.pricing_audit(db, p.org_id, time.time() - days * 86400)}
+
+
+class AgreementBody(BaseModel):
+    offer_id: str = Field(min_length=1, max_length=40)
+    text: str = Field(min_length=5, max_length=4000)
+    hours: float = Field(gt=0, le=24 * 180)
+    starts_at: float | None = None
+    count: int = Field(default=1, ge=1, le=64)  # used when the text has no GPU-count clause
+
+
+class ProposeBody(AgreementBody):
+    project_id: str = Field(min_length=1, max_length=80)
+
+
+@router.post('/agreements/compile')
+def compile_agreement(body: AgreementBody, p: P):
+    """Dry run: the compiled clauses with their source spans, the sentences that did not compile, and the checks
+    against the offer. Nothing is written."""
+    with session() as db:
+        return agreements.preview(db, p, body.offer_id, body.text, body.hours, body.starts_at, body.count)
+
+
+@router.get('/agreements')
+def list_agreements(p: P, state: str | None = None):
+    with session(write=True) as db:
+        stmt = select(Agreement).where(Agreement.org_id == p.org_id).order_by(desc(Agreement.created_at))
+        if state:
+            stmt = stmt.where(Agreement.state == state)
+        rows = list(db.scalars(stmt.limit(500)))
+        if p.role not in READ_ALL:
+            mine = {pr.id for pr in orgtree.my_projects(db, p)}
+            rows = [a for a in rows if a.project_id in mine or p.id in (a.producer_member_id, a.consumer_member_id)]
+        return [agreements.agreement_view(db, agreements.refresh(db, a)) for a in rows]
+
+
+@router.post('/agreements')
+def propose_agreement(body: ProposeBody, p: P):
+    write_scope(p, 'allocations:write')
+    with session(write=True) as db:
+        project = project_or_404(db, p, body.project_id)
+        a = agreements.propose(db, p, body.offer_id, project.id, body.text, body.hours, body.starts_at, body.count)
+        return agreements.agreement_view(db, a, detail=True)
+
+
+@router.get('/agreements/{agreement_id}')
+def agreement_detail(agreement_id: str, p: P):
+    with session(write=True) as db:
+        a = agreements.refresh(db, agreements.agreement_or_404(db, p, agreement_id))
+        return agreements.agreement_view(db, a, detail=True)
+
+
+@router.get('/agreements/{agreement_id}/audit')
+def agreement_audit(agreement_id: str, p: P):
+    """Clause-level compliance of what ran on the agreement's grant, explained in the agreement's own sentences."""
+    with session(write=True) as db:
+        a = agreements.refresh(db, agreements.agreement_or_404(db, p, agreement_id))
+        return a.findings if a.state in agreements.FINAL and a.findings else agreements.audit(db, a)
+
+
+@router.post('/agreements/{agreement_id}/accept')
+def accept_agreement(agreement_id: str, p: P):
+    need(p, 'admin', 'producer', scope='allocations:write')
+    with session(write=True) as db:
+        return agreements.agreement_view(db, agreements.accept(db, p, agreement_id), detail=True)
+
+
+@router.post('/agreements/{agreement_id}/decline')
+def decline_agreement(agreement_id: str, body: ReasonBody, p: P):
+    need(p, 'admin', 'producer', scope='allocations:write')
+    with session(write=True) as db:
+        return agreements.agreement_view(db, agreements.decline(db, p, agreement_id, body.reason), detail=True)
+
+
+@router.post('/agreements/{agreement_id}/cancel')
+def cancel_agreement(agreement_id: str, body: ReasonBody, p: P):
+    write_scope(p, 'allocations:write')
+    with session(write=True) as db:
+        return agreements.agreement_view(db, agreements.cancel(db, p, agreement_id, body.reason), detail=True)
 
 
 # ---------------------------------------------------------------- audit, settings, controller

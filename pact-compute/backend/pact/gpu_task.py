@@ -1,12 +1,20 @@
 """Allowlisted workload entry point. It runs in the separately pinned CUDA environment."""
 
+import os
+import sys
+
+# Started by file path, so Python put this folder (backend/pact) first on sys.path, where the pact/platform package would
+# hide the standard library's `platform` (torch imports it). Search it last: the sibling cuda_driver is still found.
+_HERE = os.path.dirname(os.path.abspath(__file__))
+if sys.path and os.path.abspath(sys.path[0] or os.curdir) == _HERE:
+    sys.path.append(sys.path.pop(0))
+
 import argparse
 import base64
 import ctypes
 import hashlib
 import io
 import json
-import os
 import threading
 import time
 from pathlib import Path

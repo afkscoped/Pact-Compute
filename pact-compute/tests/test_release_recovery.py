@@ -31,7 +31,7 @@ def test_old_schema_upgrade_preserves_data_and_head_can_roll_forward(tmp_path):
         db.execute('INSERT INTO organizations (id, name) VALUES (?, ?)', ('retained-org', 'Retained original row'))
     migrate(database, tmp_path / 'state', 'upgrade', 'head')
     with sqlite3.connect(database) as db:
-        assert db.execute('SELECT version_num FROM alembic_version').fetchone() == ('0009',)
+        assert db.execute('SELECT version_num FROM alembic_version').fetchone() == ('0010',)
         assert db.execute('SELECT name FROM organizations WHERE id=?', ('retained-org',)).fetchone() == ('Retained original row',)
         tables = {row[0] for row in db.execute("SELECT name FROM sqlite_master WHERE type='table'")}
         assert {'memberships', 'invitations', 'rate_hits', 'incident_records', 'wallets', 'ledger_entries'} <= tables

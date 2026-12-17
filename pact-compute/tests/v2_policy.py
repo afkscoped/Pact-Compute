@@ -54,6 +54,20 @@ V2_POLICY = {
     ('POST', '/api/v2/grants/{grant_id}/approve'): (AUTHED, ADMIN),
     ('POST', '/api/v2/grants/{grant_id}/extend'): (AUTHED, ADMIN),
     ('POST', '/api/v2/grants/{grant_id}/revoke'): (AUTHED, ADMIN),
+    # contract-grounded agreements: producers publish offers, project members propose agreements, the producer accepts
+    ('GET', '/api/v2/offers'): (AUTHED, None),
+    ('POST', '/api/v2/offers'): (AUTHED, ('admin', 'producer')),  # a producer may offer only a pool whose machines are all theirs
+    ('POST', '/api/v2/offers/{offer_id}/price'): (AUTHED, ('admin', 'producer')),  # the offer's own producer (object-level)
+    ('POST', '/api/v2/offers/{offer_id}/withdraw'): (AUTHED, ('admin', 'producer')),
+    ('GET', '/api/v2/offers/pricing-audit'): (AUTHED, READ_ALL),
+    ('POST', '/api/v2/agreements/compile'): (AUTHED, None),  # read-only dry run
+    ('GET', '/api/v2/agreements'): (AUTHED, None),  # scoped to the caller's projects and offers
+    ('POST', '/api/v2/agreements'): (AUTHED, None),  # project membership decides
+    ('GET', '/api/v2/agreements/{agreement_id}'): (AUTHED, None),  # parties, project members, read-all roles
+    ('GET', '/api/v2/agreements/{agreement_id}/audit'): (AUTHED, None),
+    ('POST', '/api/v2/agreements/{agreement_id}/accept'): (AUTHED, ('admin', 'producer')),  # the offer's producer (object-level)
+    ('POST', '/api/v2/agreements/{agreement_id}/decline'): (AUTHED, ('admin', 'producer')),
+    ('POST', '/api/v2/agreements/{agreement_id}/cancel'): (AUTHED, None),  # the parties or an administrator
     # workloads (project membership decides)
     ('GET', '/api/v2/templates'): (AUTHED, None),
     ('POST', '/api/v2/workloads'): (AUTHED, None),
@@ -120,6 +134,12 @@ V2_POLICY = {
 
 # Valid request bodies, so role checks are reached (FastAPI validates bodies before the handler runs).
 BODIES = {
+    '/api/v2/offers': {'pool': 'probe-pool', 'rate_credits_hour': 1, 'hours': 1},
+    '/api/v2/offers/{offer_id}/price': {'rate_credits_hour': 2},
+    '/api/v2/agreements/compile': {'offer_id': 'nope', 'text': 'Jobs must use 1 GPU.', 'hours': 1},
+    '/api/v2/agreements': {'offer_id': 'nope', 'project_id': 'nope', 'text': 'Jobs must use 1 GPU.', 'hours': 1},
+    '/api/v2/agreements/{agreement_id}/decline': {'reason': 'probe'},
+    '/api/v2/agreements/{agreement_id}/cancel': {'reason': 'probe'},
     '/api/v2/me/password': {'current': 'not-my-password', 'new': 'another-long-password-1'},
     '/api/v2/me/mfa/confirm': {'code': '000000'},
     '/api/v2/me/tokens': {'name': 'probe', 'scopes': ['read']},

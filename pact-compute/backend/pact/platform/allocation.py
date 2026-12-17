@@ -267,13 +267,17 @@ def submit(db, principal, project_id, template_name, name=None, profile=None, co
         seeded['params'] = dict(seeded['params'])
         seeded['params'].setdefault('seed', int(hashlib.sha256(workload.id.encode()).hexdigest()[:8], 16))
         workload.spec = seeded
-    violation = shield.check(active_rules(db, principal.org_id), {
+    from . import agreements
+    scoped = agreements.rules_for_grant(db, grant.id) if grant else []  # clauses of the agreement behind the grant
+    violation = shield.check(active_rules(db, principal.org_id) + scoped, {
         'type': 'admit', 'hour': time.localtime(now).tm_hour, 'held_by_member': member_units(db, principal.id),
         'workload': {'id': workload.id, 'member': principal.username, 'role': principal.role, 'project': project.slug, 'kind': kind,
                      'units': units, 'max_seconds': max_seconds}})
     if violation:
         _count_block(db, violation)
         raise AllocationError(403, violation['message'], 'shield_blocked', violation)
+    if grant:
+        agreements.admit_budget(db, grant.id, metering.hold_amount(db, workload))
     try:
         metering.place_hold(db, workload)
     except metering.BudgetError as error:
@@ -527,6 +531,8 @@ def tick(db, org_id, now=None):
     cfg = settings.get(db, org_id, 'cluster')
     summary = {'placed': 0, 'preempted': 0, 'requeued': 0, 'stopped': 0, 'metered': 0}
     grants_tick(db, org_id, now)
+    from . import agreements
+    agreements.tick(db, org_id, now)
     from . import reexecution
     reexecution.expire(db, org_id, now)
     from . import simulated
@@ -576,8 +582,10 @@ def _schedule(db, org_id, now, cfg):
     queues, gpus, running, pending, nodes = build_state(db, org_id, now)
     if not pending:
         return {'placed': 0, 'preempted': 0}
+    from . import agreements
     rules = active_rules(db, org_id)
     workloads = {w.id: w for w in db.scalars(select(Workload).where(Workload.id.in_([r.id for r in pending])))}
+    scoped = {}  # grant id -> shield rules of the agreement behind it
     projects = {p.id: p.slug for p in db.scalars(select(Project).where(Project.org_id == org_id))}
     members = {}
     hour = time.localtime(now).tm_hour
@@ -594,13 +602,16 @@ def _schedule(db, org_id, now, cfg):
             for gpu, _ in chosen:
                 if gpu.vram_mib and catalog.profile_units(None, req.profile) * gpu.vram_mib < w.spec['min_vram_mib'] * 0.95:
                     return {'gpu_id': gpu.id, 'rule': 'vram', 'message': f'{w.template} needs {w.spec["min_vram_mib"]} MiB of GPU memory.'}
-        if not rules:
+        if w.grant_id and w.grant_id not in scoped:
+            scoped[w.grant_id] = agreements.rules_for_grant(db, w.grant_id)
+        wrules = rules + scoped.get(w.grant_id, [])
+        if not wrules:
             return None
         if w.member_id not in members:
             members[w.member_id] = (member_units(db, w.member_id), db.get(Member, w.member_id))
         held, member = members[w.member_id]
         for gpu, _ in chosen:
-            v = shield.check(rules, {'type': 'place', 'hour': hour, 'held_by_member': held,
+            v = shield.check(wrules, {'type': 'place', 'hour': hour, 'held_by_member': held,
                                      'workload': {'id': w.id, 'member': member.username if member else None, 'role': member.role if member else None,
                                                   'project': projects.get(w.project_id), 'kind': w.kind, 'units': req.units},
                                      'gpu': {'id': gpu.id, 'node_id': gpu.node_id, 'pool': gpu.pool, 'site': gpu.labels.get('site'),

@@ -67,11 +67,21 @@ def rate_cents_hour(rates, kind, units, perf_factor, over_quota):
 def workload_rate(db, workload, rates=None):
     if workload.kind == 'verification':
         return 0
-    rates = rates or settings.get(db, workload.org_id, 'rate_card')
     units = sum(p.get('units', 1) for p in workload.placement) if workload.placement else _requested_units(workload)
+    agreed = _agreed_rate(db, workload)
+    if agreed is not None:  # work on an agreement's grant is charged the price the agreement pinned
+        return agreed * units
+    rates = rates or settings.get(db, workload.org_id, 'rate_card')
     factors = [db.get(Gpu, p['gpu_id']).perf_factor for p in workload.placement if db.get(Gpu, p['gpu_id'])]
     perf = sum(factors) / len(factors) if factors else workload.spec.get('perf_estimate', 1.0)
     return rate_cents_hour(rates, workload.kind, units, perf, workload.over_quota)
+
+
+def _agreed_rate(db, workload):
+    if not workload.grant_id:
+        return None
+    from .agreements import agreed_rate
+    return agreed_rate(db, workload.grant_id)
 
 
 def _requested_units(workload):
@@ -85,7 +95,8 @@ def hold_amount(db, workload):
     rates = settings.get(db, workload.org_id, 'rate_card')
     hours = (workload.spec.get('max_seconds') or rates['default_hold_hours'] * 3600) / 3600
     perf = workload.spec.get('perf_estimate', 1.0)
-    rate = rate_cents_hour(rates, workload.kind, _requested_units(workload), perf, False)
+    agreed = _agreed_rate(db, workload)
+    rate = agreed * _requested_units(workload) if agreed is not None else rate_cents_hour(rates, workload.kind, _requested_units(workload), perf, False)
     return int(math.ceil(rate * hours))
 
 
@@ -220,7 +231,13 @@ def meter(db, workload, now=None, samples_for=None, challenge_failed_at=None):
     gpus = [db.get(Gpu, p['gpu_id']) for p in workload.placement]
     gpus = [g for g in gpus if g]
     perf = sum(g.perf_factor for g in gpus) / len(gpus) if gpus else 1.0
-    rate = 0 if workload.kind == 'verification' else rate_cents_hour(rates, workload.kind, units, perf, workload.over_quota)
+    agreed = _agreed_rate(db, workload)
+    if workload.kind == 'verification':
+        rate = 0
+    elif agreed is not None:  # work on an agreement's grant is charged the price the agreement pinned
+        rate = agreed * units
+    else:
+        rate = rate_cents_hour(rates, workload.kind, units, perf, workload.over_quota)
     out = []
     from .catalog import gpus as specs
     while now - start >= INTERVAL:

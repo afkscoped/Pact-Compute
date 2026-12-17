@@ -13,6 +13,8 @@
     pact users [list|show|create|suspend|activate|reset-password|revoke] | audit [--verify] | monitor | rules [add|check]
     pact nodes enroll NODE --name ... --pool ... | nodes drain|ready|maintenance NODE | gpu sharing GPU MODE [--mig 3g.40gb,...]
     pact twin run|list|show | integrity [--days 7] | settings [show|set GROUP KEY=VALUE ...] | k8s [status|manifests|gpu-values]
+    pact offers [list|publish|price|withdraw|audit]      GPU owners' offers, prices and the pricing-automaton audit
+    pact agreements [list|check|propose|show|audit|accept|decline|cancel]   contract-grounded agreements, clause by clause
 """
 import argparse
 import getpass
@@ -80,8 +82,13 @@ class Api:
             if isinstance(message, list):
                 message = '; '.join(f'{".".join(str(x) for x in m.get("loc", [])[1:])}: {m.get("msg")}' for m in message)
             extra = ''
-            if body.get('details', {}).get('counterexample'):
-                extra = '\n  ' + '\n  '.join(body['details']['counterexample'])
+            details = body.get('details') or {}
+            if details.get('counterexample'):
+                extra = '\n  ' + '\n  '.join(details['counterexample'])
+            if details.get('rejected'):  # agreement sentences that did not compile, each with its reason
+                extra += ''.join(f'\n  x "{r["text"]}": {r["reason"]}' for r in details['rejected'])
+            if details.get('checks'):  # offer checks an agreement failed
+                extra += ''.join(f'\n  x {c["message"]}' for c in details['checks'] if not c['ok'])
             raise Fail(f'{r.status_code} {message}{extra}')
         return r.json() if 'json' in r.headers.get('content-type', '') else r.text
 
@@ -653,6 +660,113 @@ def cmd_settings(a):
     print(json.dumps(r.get(a.group) if a.group else r, indent=2))
 
 
+# ---------------------------------------------------------------- offers and agreements (the Phase-1 governance loop)
+
+def _offer_rows(rows):
+    show(rows, [('id', 'id'), ('owner', 'producer'), ('pool', 'pool'), ('profile', 'profile'), ('max GPUs', 'max_count', 'right'),
+                ('credits/GPU-h', 'rate_credits_hour', 'right'), ('until', lambda o: time.strftime('%Y-%m-%d %H:%M', time.localtime(o['available_until']))),
+                ('status', 'status'), ('price changes', 'price_changes', 'right')], 'GPU offers')
+
+
+def _clauses(clauses):
+    for c in clauses:
+        rule = c.get('ltlf') or f'{c["kind"]} = {c.get("value")}'
+        say(f'  {c["id"]:<3} "{c["text"]}"\n      -> {rule}  (enforced by {c["enforced_by"]}; {c["engine"]} grammar)')
+
+
+def cmd_offers(a):
+    api = Api()
+    if a.action == 'publish':
+        if not (a.pool and a.rate and a.hours):
+            raise Fail('Usage: pact offers publish --pool POOL --rate CREDITS_PER_GPU_HOUR --hours H [--count N] [--profile whole] [--terms TEXT]')
+        o = api.post('/offers', {'pool': a.pool, 'profile': a.profile, 'max_count': a.count, 'rate_credits_hour': a.rate, 'hours': a.hours,
+                                 'terms': a.terms or ''})
+        say(f'Offer {o["id"]}: up to {o["max_count"]} x {o["profile"]} GPU in pool {o["pool"]} ({o["gpus"]} GPUs) at {o["rate_credits_hour"]:.2f} credits per GPU-hour.')
+    elif a.action == 'price':
+        if not (a.id and a.rate):
+            raise Fail('Usage: pact offers price OFFER_ID --rate CREDITS_PER_GPU_HOUR')
+        o = api.post(f'/offers/{a.id}/price', {'rate_credits_hour': a.rate})
+        say(f'Offer {o["id"]} now {o["rate_credits_hour"]:.2f} credits per GPU-hour ({o["price_changes"]} price changes recorded). '
+            'Agreements already accepted keep their pinned price.')
+    elif a.action == 'withdraw':
+        if not a.id:
+            raise Fail('Usage: pact offers withdraw OFFER_ID')
+        o = api.post(f'/offers/{a.id}/withdraw')
+        say(f'Offer {o["id"]}: {o["status"]}.')
+    elif a.action == 'audit':
+        data = api.get('/offers/pricing-audit', days=a.days)['producers']
+        if not data:
+            say('No price history to audit yet.')
+        for row in data:
+            say(f'{row.get("producer")} in pool {row.get("pool")}: {row.get("status")} - {row.get("summary") or ""}')
+            if a.json:
+                print(json.dumps(row, indent=2))
+    else:
+        _offer_rows(api.get('/offers', status=a.status))
+
+
+def _agreement(r):
+    say(f'Agreement {r["id"]} [{r["state_label"]}] project {r["project"]}: {r["consumer"]} with {r["producer"]}; grant {r.get("grant_id") or "-"}')
+    t = r.get('terms') or {}
+    if t:
+        say(f'  terms: {t.get("count")} x {t.get("profile")} in {t.get("pool")} at {t.get("rate_cents_hour", 0) / 100:.2f} credits/GPU-h, '
+            f'{t.get("hours")} h from {time.strftime("%Y-%m-%d %H:%M", time.localtime(t.get("starts_at", 0)))}; digest {r["terms_digest"][:16]}')
+    say(f'  protocol replay: {"ok" if r.get("protocol_ok") else "MISMATCH"}')
+
+
+def cmd_agreements(a):
+    api = Api()
+    if a.action in ('check', 'propose'):
+        text = a.text if a.text is not None else (open(a.file, encoding='utf-8').read() if a.file else None)
+        if not (a.offer and text and a.hours):
+            raise Fail(f'Usage: pact agreements {a.action} --offer OFFER_ID --hours H (--text "..." | --file agreement.txt)'
+                       + (' --project PROJECT' if a.action == 'propose' else ''))
+        body = {'offer_id': a.offer, 'text': text, 'hours': a.hours, 'count': a.count}
+        if a.action == 'check':
+            r = api.post('/agreements/compile', body)
+            say(f'{len(r["clauses"])} clause(s) compiled:')
+            _clauses(r['clauses'])
+            for x in r['rejected']:
+                say(f'  x   "{x["text"]}": {x["reason"]}')
+            for c in r['checks']:
+                say(f'  {"ok" if c["ok"] else "FAIL"}{" (warning)" if c.get("warning") else ""}: {c["message"]}')
+            say('Ready to propose.' if r['ok'] else 'Not ready: fix the sentences or checks marked above.')
+            return
+        if not a.project:
+            raise Fail('pact agreements propose needs --project')
+        r = api.post('/agreements', {**body, 'project_id': project_id(api, a.project)})
+        _agreement(r)
+        _clauses(r['clauses'])
+        say('Waiting for the GPU owner to accept: pact agreements accept ' + r['id'])
+    elif a.action in ('accept', 'decline', 'cancel'):
+        if not a.id:
+            raise Fail(f'Usage: pact agreements {a.action} AGREEMENT_ID')
+        r = api.post(f'/agreements/{a.id}/{a.action}', None if a.action == 'accept' else {'reason': a.reason or ''})
+        _agreement(r)
+    elif a.action == 'show':
+        if not a.id:
+            raise Fail('Usage: pact agreements show AGREEMENT_ID')
+        r = api.get(f'/agreements/{a.id}')
+        _agreement(r)
+        _clauses(r['clauses'])
+        say('  trace: ' + ' -> '.join(f'{e["kind"]}' for e in r['trace']))
+        for err in r['protocol'].get('errors', []):
+            say(f'  protocol error: {err}')
+    elif a.action == 'audit':
+        if not a.id:
+            raise Fail('Usage: pact agreements audit AGREEMENT_ID')
+        r = api.get(f'/agreements/{a.id}/audit')
+        say(f'Verdict: {r["verdict"]} ({r["workloads"]} workload(s); verified share {r.get("verified_share")})')
+        show(r['findings'], [('clause', 'clause'), ('status', 'status'), ('observed', 'observed', 'right'), ('agreed', 'expected', 'right'),
+                             ('sentence', 'text')])
+        for line in r['explanation']:
+            say('  ' + line)
+    else:
+        show(api.get('/agreements', state=a.state), [('id', 'id'), ('state', 'state_label'), ('project', 'project'), ('consumer', 'consumer'),
+                                                    ('producer', 'producer'), ('clauses', 'clauses', 'right'), ('verdict', 'verdict'),
+                                                    ('protocol', lambda r: 'ok' if r['protocol_ok'] else 'MISMATCH')], 'Agreements')
+
+
 # ---------------------------------------------------------------- parser
 
 def build():
@@ -780,6 +894,29 @@ def build():
     s.add_argument('gpu')
     s.add_argument('mode', choices=['whole', 'fraction', 'mig', 'timeslice'])
     s.add_argument('--mig', help='comma-separated MIG profiles, e.g. 3g.40gb,2g.20gb,1g.10gb')
+    s = sub.add_parser('offers', help="GPU owners' offers: list, publish, reprice, withdraw, and the pricing-automaton audit")
+    s.add_argument('action', nargs='?', default='list', choices=['list', 'publish', 'price', 'withdraw', 'audit'])
+    s.add_argument('id', nargs='?')
+    s.add_argument('--pool')
+    s.add_argument('--profile', default='whole')
+    s.add_argument('--count', type=int, default=1)
+    s.add_argument('--rate', type=float, help='credits per GPU-hour')
+    s.add_argument('--hours', type=float, help='how long the offer is open')
+    s.add_argument('--terms')
+    s.add_argument('--status')
+    s.add_argument('--days', type=float, default=30)
+    s.add_argument('--json', action='store_true')
+    s = sub.add_parser('agreements', help='contract-grounded agreements: compile, propose, accept, audit clause by clause')
+    s.add_argument('action', nargs='?', default='list', choices=['list', 'check', 'propose', 'show', 'audit', 'accept', 'decline', 'cancel'])
+    s.add_argument('id', nargs='?')
+    s.add_argument('--offer')
+    s.add_argument('--project', '-p')
+    s.add_argument('--text', help='the agreement, one requirement per sentence')
+    s.add_argument('--file', help='read the agreement text from a file')
+    s.add_argument('--hours', type=float)
+    s.add_argument('--count', type=int, default=1, help='GPUs, when the text has no GPU-count clause')
+    s.add_argument('--reason')
+    s.add_argument('--state')
     return parser
 
 
@@ -787,7 +924,8 @@ COMMANDS = {'login': cmd_login, 'logout': cmd_logout, 'whoami': cmd_whoami, 'pro
             'fleet': cmd_fleet, 'top': cmd_top, 'submit': cmd_submit, 'jobs': cmd_jobs, 'job': cmd_job, 'logs': cmd_logs, 'cancel': cmd_cancel,
             'resume': cmd_resume, 'verify': cmd_verify, 'grants': cmd_grants, 'quota': cmd_quota, 'credits': cmd_credits, 'budgets': cmd_budgets,
             'usage': cmd_usage, 'users': cmd_users, 'audit': cmd_audit, 'monitor': cmd_monitor, 'rules': cmd_rules, 'nodes': cmd_nodes, 'gpu': cmd_gpu,
-            'twin': cmd_twin, 'integrity': cmd_integrity, 'settings': cmd_settings, 'k8s': cmd_k8s}
+            'twin': cmd_twin, 'integrity': cmd_integrity, 'settings': cmd_settings, 'k8s': cmd_k8s,
+            'offers': cmd_offers, 'agreements': cmd_agreements}
 
 
 def main(argv=None):
