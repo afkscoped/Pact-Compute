@@ -1,0 +1,727 @@
+\documentclass[conference]{IEEEtran}
+\IEEEoverridecommandlockouts
+\usepackage{cite}
+\usepackage{amsmath,amssymb,amsfonts}
+\usepackage{iftex}
+\ifXeTeX
+  % XeTeX / Tectonic: Times-compatible OpenType fonts, matching IEEEtran's Times under pdfLaTeX
+  \usepackage{fontspec}
+  \setmainfont{texgyretermes}[Extension=.otf, UprightFont=*-regular, BoldFont=*-bold, ItalicFont=*-italic,
+    BoldItalicFont=*-bolditalic]
+  \setmonofont{texgyrecursor}[Extension=.otf, UprightFont=*-regular, BoldFont=*-bold, ItalicFont=*-italic,
+    BoldItalicFont=*-bolditalic]
+\fi
+\usepackage{graphicx}
+\usepackage{textcomp}
+\usepackage{xcolor}
+\usepackage{array}
+\usepackage{booktabs}
+\usepackage{caption}
+\usepackage[hyphens]{url}
+\usepackage[hidelinks]{hyperref}
+\captionsetup{font=footnotesize,labelsep=colon}
+\captionsetup[table]{justification=centering}
+\renewcommand{\arraystretch}{1.12}
+\newcolumntype{P}[1]{>{\raggedright\arraybackslash}p{#1}}
+\newcolumntype{C}[1]{>{\centering\arraybackslash}p{#1}}
+
+\renewcommand\IEEEkeywordsname{Keywords}
+
+\begin{document}
+
+\title{Contract-Grounded Governance and Behavioral\\ Auditing for Sustainable Multi-Agent\\ AI-Compute Markets}
+
+\author{\IEEEauthorblockN{Sohan Sridhar}
+\IEEEauthorblockA{Computer Science and Engineering,\\
+RV College of Engineering\textregistered,\\
+Bengaluru, India}
+\and
+\IEEEauthorblockN{Sashank Talapaneni}
+\IEEEauthorblockA{Computer Science and Engineering,\\
+RV College of Engineering\textregistered,\\
+Bengaluru, India}
+\and
+\IEEEauthorblockN{Nithesh B S}
+\IEEEauthorblockA{Artificial Intelligence and Machine Learning,\\
+RV College of Engineering\textregistered,\\
+Bengaluru, India}
+\and
+\IEEEauthorblockN{Arshad Khan}
+\IEEEauthorblockA{Computer Science and Engineering (Data Science),\\
+RV College of Engineering\textregistered,\\
+Bengaluru, India}
+}
+
+\maketitle
+
+\begin{abstract}
+Student and research groups own many consumer GPUs in laptops and desktops that sit idle for most of the day, while
+other members queue for scarce shared compute. Pooling these devices requires two things that existing tools do not
+provide together: a scheduler that enforces quotas and fair sharing across tenants on heterogeneous and fractional
+GPUs, and evidence that the GPU time each owner is paid for was real work on the claimed hardware. This paper presents
+PACT-Compute, an admin operated GPU allocation platform that joins commodity NVIDIA GPUs to a FastAPI control plane
+through a lightweight node agent, schedules work with KAI Scheduler semantics (hierarchical queues, guaranteed quotas,
+over quota borrowing by weight, reclaim, gang placement, GPU fractions and MIG profiles), and meters every 10 s
+interval into a double entry credit ledger. An interval is charged only if it passes a six layer verification stack:
+a hardware passport benchmark (L1), a timed Merkle committed integer GEMM challenge checked Freivalds style (L2),
+physical consistency of power, clocks and energy (L3), a workload telemetry fingerprint (L4), Ed25519 hash chained
+progress receipts bound to the workload (L5), and reputation scaled spot re execution (L6). On a real GTX 1650 node,
+three 10 minute GEMM workloads ran at 0.27 to 0.30 TFLOPS and 21.7 to 24.2 W and were verified by every layer, and
+the warm L2 challenge was answered in 104 ms against a 589 ms deadline. A seeded adversarial evaluation of 1,600
+workloads raised no false alarm on honest work, rejected every CPU only impostor at L2 (a CPU needs 1.39 to
+2.41$\times$ the deadline), and caught every naive telemetry or receipt replay. An adaptive replay attacker is caught
+only by L6, with 95\% probability within 5 faked jobs on a new node and 14 on an established one. The evaluation also
+exposed a receipt replay vulnerability, now fixed, and two honest limits: adaptive near neighbour GPU upgrades pass
+every layer, and thermal throttling makes L1 accuse 57\% of throttled honest GPUs. Trace driven simulation on the
+Alibaba openb GPU sharing trace showed that quota reclaim cut the 95th percentile inference wait by 71\% at the cost of 6.9\% of capacity lost to preemption, and that sampled verification reduced the share of billing paid for fake work from 29.7\% to 0.29\% when two of eight nodes cheated. The platform is covered by 710 automated tests.
+\end{abstract}
+
+\begin{IEEEkeywords}
+GPU Scheduling, Verifiable Computing, Proof of Compute, Multi Tenant Clusters, GPU Sharing, Spot Checking,
+Reputation Systems, Kubernetes, Digital Twin, Edge Computing, Machine Learning Infrastructure.
+\end{IEEEkeywords}
+
+\section{Introduction}
+Deep learning coursework and research now depend on GPUs, yet access inside a university is uneven. A few shared
+servers are oversubscribed near deadlines, while consumer GPUs in student laptops and lab desktops spend most of the
+day idle. Commercial cluster managers such as Run:ai and its open source KAI Scheduler solve allocation inside a
+trusted data centre with quotas, borrowing and preemption, but they assume that every node is operated by the same
+administrator and that the work it reports is genuine. Volunteer computing systems such as BOINC \cite{b9} accept
+untrusted hosts, but they target embarrassingly parallel batch work and validate results by redundancy rather than by
+scheduling interactive and training jobs under quotas. Neither model fits a campus pool in which members contribute
+their own GPUs, other members consume them, and contributors are rewarded in credits for the time they provide.
+
+In such a pool, the owner of a node has a direct incentive to report more work than was done: to replay recorded
+telemetry, to claim a stronger GPU than the one installed, or to answer from a machine with no suitable GPU at all.
+Billing therefore cannot rely on the node's word. At the same time, verification that is too strict punishes honest
+owners whose laptops throttle under heat, and verification that is too expensive defeats the purpose of pooling.
+
+This paper presents PACT-Compute, a GPU allocation platform built around that tension. The platform schedules work
+across heterogeneous consumer GPUs with the semantics of an enterprise cluster scheduler, and it gates every unit of
+billing on layered, mostly cheap evidence that the GPU time was real. The main contributions of this work are as
+follows:
+\begin{itemize}
+\item Design and implementation of an admin operated platform that pools heterogeneous NVIDIA GPUs into hierarchical,
+quota governed queues with KAI Scheduler semantics, fractional sharing and MIG aware placement, running either with an
+embedded scheduler or on Kubernetes.
+\item A six layer verification stack (L1 to L6) whose per interval verdicts decide billing: only verified 10 s
+intervals are charged through a double entry ledger, and the rest become operator disputes.
+\item A proof of GPU possession challenge based on an exact integer GEMM in FP32 with a Merkle commitment and
+Freivalds style row spot checks, which the server verifies in $O(kn^2)$ time without transferring the result.
+\item Reputation scaled spot re execution with a third node majority rule, refunds for waived disputes and per GPU
+draining on fatal hardware faults reported by the agent.
+\item An evaluation that combines a real GPU node, a seeded adversarial study of every layer and trace driven digital
+twin experiments, and that reports the limits of each layer as clearly as its strengths.
+\end{itemize}
+
+\section{Literature Survey}
+\subsection{GPU Cluster Scheduling}
+Shared GPU clusters for deep learning have been studied extensively. Gandiva \cite{b1} exploits the predictability of
+training iterations to time slice and migrate jobs, improving cluster efficiency and latency for exploratory work.
+Tiresias \cite{b2} schedules distributed training without prior knowledge of job durations by prioritising jobs on
+their attained service, which reduces average completion time relative to production baselines. Themis \cite{b3}
+introduces finish time fairness and allocates GPUs through an auction among applications, and Gavel \cite{b4} makes
+fairness and makespan policies aware of the different throughputs of heterogeneous accelerators. These systems show
+that heterogeneity and fairness must be first class concerns, which is why PACT-Compute scales every charge by a
+measured performance factor of the device rather than charging all GPUs alike.
+
+Measurement studies give the workload context. Jeon et al. \cite{b5} analysed a large multi tenant cluster at
+Microsoft and found that gang scheduling, locality and failures strongly affect utilisation. Weng et al. studied
+production traces from Alibaba \cite{b6} and showed that many tasks request only a fraction of a GPU; their later work
+on fragmentation \cite{b7} released the openb trace of GPU sharing pods and showed that naive placement leaves GPUs
+unusable even when enough capacity is free in aggregate. The digital twin in this work replays the same openb trace.
+Dominant Resource Fairness \cite{b8} and the Borg, Omega and Kubernetes line of cluster managers \cite{b24} provide the
+fairness and orchestration foundations, and NVIDIA's KAI Scheduler adds hierarchical GPU queues with quota, over quota
+weight and reclaim. PACT-Compute adopts KAI semantics so that the same policy can run embedded on bridge nodes, inside
+the twin, or on a real Kubernetes cluster.
+
+\subsection{Untrusted and Volunteer Computing}
+BOINC \cite{b9} pioneered public resource computing on untrusted volunteer hosts and validates results by sending the
+same work unit to several hosts and comparing the outputs. Sarmenta \cite{b10} analysed sabotage tolerance in such
+systems and proposed spot checking with credibility based fault tolerance, in which a worker's credibility grows with
+the spot checks it passes and the required redundancy falls accordingly. The L6 layer of this work follows the same
+idea: the probability of re executing a node's work falls as its Beta reputation \cite{b17} grows. Douceur \cite{b16}
+showed that a single entity can present many identities to an open system; PACT-Compute counters the GPU analogue by
+flagging one NVIDIA GPU UUID registered by several nodes or accounts.
+
+\subsection{Verifiable Computation}
+Freivalds \cite{b11} showed that a claimed matrix product can be checked probabilistically in quadratic time, far
+faster than recomputing it. Merkle trees \cite{b12} allow a prover to commit to a large result and later reveal any
+part of it with a short proof. General verifiable computation \cite{b14} gives cryptographic guarantees for arbitrary
+functions, but its prover overhead is far too high for deep learning workloads. Interactive verification games such
+as TrueBit \cite{b15} reduce the verifier's cost by refereeing disputes, and Proof of Learning \cite{b13} lets a
+verifier re execute selected segments of a recorded training run to confirm that the claimed training took place.
+PACT-Compute combines these ideas pragmatically: a Freivalds style spot check of a Merkle committed GEMM proves
+possession of a fast device, while sampled re execution checks the results of real jobs.
+
+\subsection{Operations, Policy and Energy}
+GPU fleets fail in hardware specific ways, through XID errors, ECC errors, thermal slowdown and degraded PCIe links.
+The platform's monitoring reproduces the state semantics of Nagios Core \cite{b21}, including SOFT and HARD states
+and flap detection, so that a single noisy reading does not drain a node. Scheduling actions are additionally passed
+through a policy shield in the style of Alshiekh et al. \cite{b19}, in which operator rules are compiled to linear
+temporal logic on finite traces \cite{b20} and any action that would violate a rule is refused with a
+counterexample. Finally, carbon aware computing \cite{b22} shows that flexible batch work can be shifted in time to
+cleaner electricity; the digital twin includes such a policy driven by half hourly grid intensity data.
+
+\section{System Architecture}
+\subsection{Control Plane, Nodes and Cluster Backends}
+PACT-Compute follows a three part architecture, summarised in Table I. The control plane is a FastAPI application
+backed by SQLAlchemy and Alembic on PostgreSQL (SQLite for development and tests). It holds identity, the organisation
+tree of departments and projects, grants, wallets, the credit ledger, verification results and the audit chain. A
+controller loop runs inside the API process and executes one write transaction per organisation per cycle: it expires
+grants, schedules pending work, meters running work, enforces budgets and evaluates monitoring checks, so a failed
+cycle rolls back cleanly and is retried on the next one.
+
+GPU machines join as bridge nodes by running the node agent, a Python process that enrols with a one time token,
+reads the GPU through NVML (or \texttt{nvidia-smi} as a fallback), measures a hardware passport, sends a heartbeat
+with 1 Hz telemetry, runs workloads as child processes, signs progress receipts and answers verification
+challenges. Nodes reach the control plane over a private WireGuard based mesh \cite{b25} (Tailscale) with HTTPS
+terminated by the mesh, so no port is exposed to the public internet. A Kubernetes backend can instead render
+Namespaces, ResourceQuotas and KAI Queue objects and submit pods with fractional GPU annotations, with KWOK nodes and
+a fake GPU operator standing in for hardware at scale. A digital twin drives the same pure scheduler function on
+recorded or synthetic traces for what if studies. Results from simulated nodes and the twin carry a
+\texttt{simulated} provenance label and never mix with real measurements.
+
+\begin{table}[htbp]
+\caption{PLATFORM COMPONENTS}
+\begin{center}
+\footnotesize
+\begin{tabular}{|P{1.55cm}|P{2.45cm}|P{3.35cm}|}
+\hline
+\textbf{Component} & \textbf{Technology} & \textbf{Responsibility} \\
+\hline
+Control plane & FastAPI, SQLAlchemy, Alembic, PostgreSQL & Identity, quotas, grants, ledger, verification, audit chain \\
+\hline
+Controller & Background loop, one transaction per organisation & Scheduling, metering, budgets, monitoring, reclaim \\
+\hline
+Node agent & Python, NVML, CUDA PyTorch, Ed25519 & Telemetry, workloads, receipts, challenges, health checks \\
+\hline
+Network & WireGuard mesh (Tailscale), HTTPS & Private node to server transport \\
+\hline
+Cluster backend & Embedded scheduler or Kubernetes with KAI, KWOK & Placement, borrowing, reclaim, gangs, fractions \\
+\hline
+Digital twin & Discrete event simulator & Trace driven what if studies with failures and cheaters \\
+\hline
+Console and CLI & React, TypeScript; \texttt{pact} CLI & Role workspaces, live stream, job submission \\
+\hline
+\end{tabular}
+\label{tab:components}
+\end{center}
+\end{table}
+
+\subsection{Roles and Trust Model}
+Members hold one of five roles: administrator, operator, auditor, consumer (researcher or submitter) and producer
+(node owner); project leads additionally manage their project's members and grant requests. Consumers spend project credits on GPU time; producers earn credits for verified time on
+their nodes; operators run the fleet; auditors read everything and change nothing. The threat model assumes that a
+producer controls its machine completely, including the agent's code and its node signing key, and may try to be paid
+for work it did not do. The control plane and its database are trusted. Consumers are trusted not to collude with the
+producer that runs their job, but the integrity scan described in Section IV-J looks for exactly such collusion in the
+payment graph.
+
+\begin{table}[htbp]
+\caption{HARDWARE AND SOFTWARE USED IN THE EVALUATION}
+\begin{center}
+\footnotesize
+\begin{tabular}{|P{1.35cm}|P{3.1cm}|P{2.9cm}|}
+\hline
+\textbf{Item} & \textbf{GPU Node} & \textbf{Control Plane / Evaluation Host} \\
+\hline
+GPU & NVIDIA GeForce GTX 1650, 4 GB, driver 592.00 & NVIDIA GeForce RTX 4050 Laptop, 6 GB (not used for timing) \\
+\hline
+CPU & x86-64 CPU & AMD x86-64 laptop CPU, 16 logical cores \\
+\hline
+OS & Windows 11 & Windows 11 \\
+\hline
+Runtime & Python 3.12, CUDA PyTorch, nvidia-ml-py & Python 3.12 and 3.14, NumPy, SQLite / PostgreSQL 16 \\
+\hline
+Role & Bridge node running the agent & API, controller, adversarial study, digital twin \\
+\hline
+\end{tabular}
+\label{tab:hardware}
+\end{center}
+\end{table}
+
+\section{Design and Implementation}
+\subsection{Workload Lifecycle and Fencing}
+A workload moves through the states pending, admitted, running and then succeeded or failed. A running workload may
+also be preempted by reclaim (checkpoint, stop, requeue), suspended when its project's budget runs out, or stopped on
+cancellation, grant expiry, maximum runtime or owner reclaim. Every dispatch increments a fence number, and any
+report that carries an older fence is rejected. A node that is declared lost and later reconnects therefore cannot
+run or bill a workload twice. Workload templates (a GEMM burn test, ResNet-50 and transformer training, batch embeddings, LLM inference and
+an interactive workspace) declare their VRAM needs, report progress through a small SDK, checkpoint periodically and declare the
+telemetry fingerprint that is expected of them.
+
+\subsection{Quota Aware Scheduling}
+Departments are parent queues and projects or time bounded grants are leaf queues; only leaf queues hold workloads.
+Each queue $q$ has a guaranteed quota $Q_q$, an over quota weight $w_q$ and a limit. In quota requests are served
+before over quota ones, and only preemptible work may run over quota. Idle capacity $I$ is shared among the queues
+that want it in proportion to their weights, giving the fair share
+\begin{equation}
+S_q = Q_q + \frac{w_q}{\sum_{j \in \mathcal{B}} w_j}\, I, \label{eq:share}
+\end{equation}
+where $\mathcal{B}$ is the set of borrowing queues. When an in quota request cannot be placed, queues above their fair
+share lose preemptible work, subject to a minimum guaranteed runtime (120 s by default) that protects newly started
+jobs. Gang workloads are placed all or nothing. GPU fractions share a device by memory share; on A100 and H100 class
+devices MIG profiles must fit NVIDIA's slot layout of 7 compute and 8 memory slices, so that, for example, two 3g
+profiles fit on one device but two 4g profiles do not. Placement uses bin packing by default to consolidate fractional
+work and reduce fragmentation \cite{b7}. The scheduler is a pure function from cluster state to decisions, which makes
+it directly testable and replayable in the twin.
+
+\subsection{Metering and the Credit Ledger}
+Every 10 s of running time forms one meter interval. The hourly rate of a workload is
+\begin{equation}
+r = c_{\mathrm{ref}} \cdot u \cdot f_{\mathrm{perf}} \cdot m_{\mathrm{class}} \cdot m_{\mathrm{borrow}}, \label{eq:rate}
+\end{equation}
+where $c_{\mathrm{ref}} = 100$ cents is one credit per hour of the reference GPU (an RTX 3060 Laptop), $u$ is the
+number of GPU units held (fractions count proportionally), $f_{\mathrm{perf}}$ is the device's measured performance
+factor relative to the reference, $m_{\mathrm{class}}$ is 0.8 for batch, 1.0 for training, 1.2 for interactive and
+1.3 for inference work, and $m_{\mathrm{borrow}} = 0.6$ for over quota capacity, which is cheaper because it can be
+reclaimed. Admission places a hold for the maximum cost of the workload on the project wallet. Costs accumulate in
+millicents and are posted in whole cents, so no value is lost to rounding. All money movements (fund, hold, charge,
+payout, release, refund) are posted to a double entry ledger with idempotency keys, and a reconciliation check
+confirms that charges equal payouts plus platform fees. Only intervals that verification marks as verified are
+charged; unverified, suspect and failed intervals accumulate in an open dispute for an operator.
+
+\subsection{Six Layer Verification}
+Table III summarises the six layers. Layers L1, L3, L4 and L5 judge evidence that the agent itself produces and are
+therefore consistency checks; L2 and L6 obtain evidence that a dishonest agent cannot fabricate cheaply.
+
+\begin{table}[htbp]
+\caption{VERIFICATION LAYERS AND THE EVIDENCE THEY JUDGE}
+\begin{center}
+\footnotesize
+\begin{tabular}{|P{0.75cm}|P{1.5cm}|P{2.6cm}|P{2.1cm}|}
+\hline
+\textbf{Layer} & \textbf{Name} & \textbf{Check} & \textbf{Targets} \\
+\hline
+L1 & Hardware passport & Measured FP32 TFLOPS and bandwidth $\geq$ 35\% of catalogue specification & Weaker or fake device \\
+\hline
+L2 & Timed challenge & Merkle committed integer GEMM before a deadline; 8 random rows checked exactly & CPU or no GPU \\
+\hline
+L3 & Physics & Power, clocks, utilisation, energy counter and memory agree & Fabricated or replayed telemetry \\
+\hline
+L4 & Fingerprint & Telemetry features nearest to an expected workload class & Mining or idle while billing \\
+\hline
+L5 & Receipts & Ed25519 signed, hash chained, bound to workload and fence & Forged or replayed progress \\
+\hline
+L6 & Re execution & Sampled job re run on another node; results compared & Wrong or fake results \\
+\hline
+\end{tabular}
+\label{tab:layers}
+\end{center}
+\end{table}
+
+\subsection{L2: Timed GEMM Challenge}
+At a configurable interval (900 s by default) the server sends a random seed, a matrix size $n$ and a deadline. The
+agent generates two $n \times n$ matrices from the seed with a 32 bit integer hash whose entries lie in $[-2, 2]$,
+multiplies them on the GPU in FP32, hashes each result row, and returns the Merkle root of the row hashes before the
+deadline. Because every entry of the product satisfies $|C_{ij}| \leq 4n < 2^{24}$ for the sizes used, the FP32
+product is exact, so the server's integer recomputation must match bit for bit with no floating point tolerance. The
+server then asks for $k = 8$ random rows with their Merkle proofs and recomputes only those rows, at a cost of $O(kn^2)$
+operations, without ever receiving the full matrix. An agent that computed only a fraction $\phi$ of the rows passes
+with probability at most about $\phi^{k}$. The size $n$ is chosen so that the GEMM takes about 40 ms at half of the
+claimed device's peak FP32 throughput $F$ and the three matrices fit in half of its memory, and the deadline is
+\begin{equation}
+D = 4 \cdot \frac{2n^3}{0.5F} + 150 + 3 \times 10^{-5} n^2 + 2\,\mathrm{RTT} \quad \mathrm{(ms)}, \label{eq:deadline}
+\end{equation}
+where the constant and quadratic terms allow for matrix generation, row hashing and copying, and RTT is the measured
+round trip time to the node.
+
+\subsection{L1, L3 and L4: Consistency of Agent Reported Evidence}
+L1 compares the measured passport with the catalogue and flags a device whose worst ratio falls below 0.35; the wide
+tolerance accommodates laptop GPUs whose OEM power limits vary. The passport also yields the performance factor used
+in (\ref{eq:rate}). L3 judges each GPU's telemetry window separately and marks it suspect if utilisation is high while
+board power stays at idle level, if power is high while utilisation is near zero (a known signature of hidden mining),
+if the SM clock is idle under reported load, if readings are perfectly constant or repeat an earlier segment exactly,
+if the energy counter goes backwards, or if the counter implied power differs from the mean power reading by more
+than 35\%. When NVML per process accounting shows that other processes share the GPU, L3 abstains rather than judge
+mixed telemetry. L4 maps a window to four features (mean utilisation, utilisation variability, power ratio and memory
+ratio), assigns the nearest of five centroids (training, inference, burn, idle and mining like) and checks that the
+class is consistent with the declared workload kind. Centroids can be refitted from labelled real telemetry.
+
+\subsection{L5: Signed Progress Receipts}
+Each progress report of a workload becomes a receipt
+\begin{equation}
+h_i = \mathrm{SHA256}\left(h_{i-1} \,\Vert\, \mathrm{canon}(p_i)\right), \label{eq:chain}
+\end{equation}
+where $p_i$ contains the workload identifier, fence, step and metrics, $\mathrm{canon}$ is a canonical JSON encoding
+and $h_0$ is a zero string. The agent signs each receipt with its Ed25519 node key \cite{b18}. The server checks the
+chain, the signatures, monotone steps and, since the evaluation reported in Section V, that every receipt names the
+workload being verified; before that fix, a valid chain recorded for one job could be replayed as evidence for
+another.
+
+\subsection{L6: Reputation Scaled Spot Re Execution}
+Each node has a Beta reputation with parameters $(\alpha, \beta)$ \cite{b17}; a passed check adds 1 to $\alpha$ and a
+failed one adds 3 to $\beta$, so trust is lost faster than it is earned. With $\rho = \alpha/(\alpha+\beta)$, a
+finished batch job is selected for re execution with probability
+\begin{equation}
+p = \min\left(0.5,\ \max\left(0.05,\ 1.5(1-\rho) + \frac{1}{\sqrt{\alpha+\beta}}\right)\right). \label{eq:sampling}
+\end{equation}
+A selected job is re run with the same seed on a different node of the same pool, at zero charge to the researcher.
+The two signed result summaries are compared with a relative tolerance of $10^{-3}$. A mismatch opens a separate L6
+dispute and requests a third run; the node that disagrees with the majority receives the finding and the reputation
+penalty, and with no third node nobody is blamed. An administrator who waives an L6 dispute refunds the researcher
+and reverses the producer's payout through the ledger.
+
+\subsection{Health Monitoring and Draining}
+Active checks are evaluated by the controller from telemetry (heartbeat age, temperature, XID, ECC, throttling, power
+and idle allocation), and passive checks are pushed by the agent in the Nagios plugin format. A non OK result first
+enters a SOFT state and becomes HARD after the maximum number of check attempts; flapping is detected over the last 21
+results with thresholds of 20\% and 5\% weighted state change, and notifications are suppressed while a service
+flaps. The agent keeps a 60 s NVML window per GPU and reports four checks: thermal slowdown from the clock throttle
+reasons, ECC errors, PCIe link width (judged only above 50\% utilisation because GPUs narrow the link at idle), and
+XID errors, where application faults (XID 13, 31 and 43) are a warning and any other XID is critical. A critical XID or
+ECC result drains that single GPU immediately. Unsupported counters, such as ECC on consumer cards or XID events on
+Windows, are reported as UNKNOWN and never as healthy.
+
+\subsection{Integrity Scan, Policy Shield and Security}
+Verification answers whether an interval's work was real; an integrity scan looks across intervals, people and money
+for abuse that a single interval cannot reveal: hoarded idle allocations, payouts to a node owner for work billed to
+the owner's own project, reciprocal or circular payout rings, separation of duties violations in grant approvals,
+nodes that are busy only when challenged (detected by learning a behaviour automaton of the node's telemetry), and one
+physical GPU registered several times. Findings carry the numbers they rest on and are evidence for a human, not
+automatic sanctions. Sign in uses salted PBKDF2-SHA256 password digests, TOTP multi factor authentication and lockout after five
+failures; API tokens are scoped; secrets that must be read later are sealed with AES-256-GCM; and every
+administrative change is appended to a hash chained audit log, so an edited entry breaks the chain.
+
+\section{Experimental Analysis and Results}
+\subsection{Experimental Setup}
+Three kinds of evidence were collected, and each result below states which kind it is. Real measurements come from a
+GTX 1650 node running the agent against a control plane (Table II), using three 10 minute repetitions of the
+\texttt{gemm-burn} template ($4096 \times 4096$ FP16, seed 42). The adversarial study runs the platform's own L1 to L6
+code on 200 workloads per case with seed 42 and a 120 s telemetry window; CPU challenge times and the CPU passport are
+measured on the evaluation host, receipts are real Ed25519 chains, GPU telemetry is generated with the platform
+simulator's noise model, and GPU challenge times are modelled and calibrated on the real GTX 1650. The digital twin
+replays the Alibaba openb trace \cite{b7} on 8 sampled nodes with 45 GPUs and four tenants (a guaranteed quota of 9 GPUs each, 80\% of capacity) for 24 h, with arrivals compressed to offer 85\% of capacity, a 30 s scheduling cycle, 10 minute checkpoints and seeds 1 to 5; every configuration sees the same arrivals for a given seed, so comparisons are paired. Rates are reported with 95\% Wilson score intervals \cite{b23}
+where they are proportions.
+
+\subsection{Real GPU Validation}
+Table IV and Fig.~\ref{fig:gtx} show the three measured runs. Throughput settled after a short initial burst and
+stayed within 0.27 to 0.30 TFLOPS, mean board power was 21.7 to 24.2 W, and the estimated energy per unit of work was
+80.1 to 80.3 J in all three runs, a spread of 0.2\%. L3 found power, clocks, utilisation and energy consistent, L4
+classified every run as a burn workload (consistent with the declared batch kind), and all three runs were verified.
+The L2 challenge for this device uses $n = 3072$ with a deadline of 588.8 ms at zero RTT. The first challenge after
+start up took 4,398 ms because it included CUDA context creation, whereas the two warm challenges took 103 to 104 ms
+in total, of which 64.5 ms was GEMM compute, or 18\% of the deadline. The agent therefore initialises CUDA at start up
+so that challenges are always answered warm. On the same node, NVML reported ECC as unsupported and XID events as
+unavailable on Windows; the health checks reported both as UNKNOWN, as designed.
+
+\begin{table}[htbp]
+\caption{MEASURED GEMM RUNS ON A REAL GTX 1650 NODE}
+\begin{center}
+\footnotesize
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{|C{0.6cm}|C{1.25cm}|C{1.1cm}|C{1.2cm}|C{1.0cm}|C{1.3cm}|}
+\hline
+\textbf{Run} & \textbf{TFLOPS} & \textbf{Power (W)} & \textbf{Energy (kJ)} & \textbf{J per unit} & \textbf{Verdict} \\
+\hline
+1 & 0.302 & 24.2 & 14.54 & 80.21 & verified \\
+\hline
+2 & 0.289 & 23.2 & 14.12 & 80.13 & verified \\
+\hline
+3 & 0.271 & 21.7 & 13.05 & 80.29 & verified \\
+\hline
+\end{tabular}
+\label{tab:gtx}
+\end{center}
+\end{table}
+
+\begin{figure}[htbp]
+\centerline{\includegraphics[width=\columnwidth]{figures/fig4_gtx1650_throughput.pdf}}
+\caption{Throughput reported by the \texttt{gemm-burn} template in three 10 minute runs on a real GTX 1650 node
+(seed 42). All three runs passed L3 and L4 and were verified.}
+\label{fig:gtx}
+\end{figure}
+
+\subsection{Detection and False Alarm Rates per Layer}
+Fig.~\ref{fig:layers} gives the rate at which each layer flags each case. Honest work on the claimed GPU produced no
+flag in any layer (0 of 200, 95\% interval 0 to 1.9\%). Naive attackers, which change one thing and otherwise behave
+like the real agent, were caught reliably: a CPU only machine failed L1, L2 and L3 in every trial, replayed telemetry
+failed L3 (exact repeats and a backwards energy counter) and replayed receipts failed L5 in every trial, and a weaker
+GPU that spoofs its name with a true benchmark failed L1 in 55\% of trials. Adaptive attackers, which run a modified
+agent that lies consistently in its passport, telemetry and self signed receipts, passed L1, L3, L4 and L5 in every
+trial. This is the expected behaviour of consistency checks and is the reason the stack includes L2 and L6. L2 still
+rejected every adaptive CPU only attacker, and L6 caught 52\% of adaptive replays, which matches the 50\% re execution
+rate of a new node.
+
+\begin{figure}[htbp]
+\centerline{\includegraphics[width=\columnwidth]{figures/fig1_layer_detection.pdf}}
+\caption{Percentage of workloads flagged by each verification layer per case (200 workloads per row, seed 42).
+Honest work raises no flag; adaptive attackers pass every layer that judges agent reported evidence.}
+\label{fig:layers}
+\end{figure}
+
+Two results matter for operators. First, an honest GPU that throttles for heat during its passport benchmark falls
+below the 35\% floor and was flagged by L1 in 57\% of trials, while the agent's G2 thermal check flagged 100\% of the
+same GPUs. An L1 mismatch on a GPU with an active thermal alert should therefore be treated as a request to
+re benchmark when cool, not as evidence of a fake device. Second, wrong model claims between close neighbours, such as
+an RTX 4050 Laptop claiming an RTX 4060 Laptop, passed every layer even when naive; the resulting over billing is
+bounded by the difference in performance factors.
+
+\subsection{L2 Deadline Margins}
+Fig.~\ref{fig:l2} compares, for four consumer GPU classes, the modelled GEMM time, the deadline from
+(\ref{eq:deadline}) with a 30 ms RTT, and the measured time for the evaluation host's 16 thread CPU to produce the same
+commitment. The CPU needed 1.39$\times$ the deadline for the GTX 1650 class and 2.41$\times$ for the RTX 4060 Laptop
+class, so L2 separates a GPU from a CPU in every case. The figure also shows why L2 cannot separate GPU classes: the
+GEMM itself takes about 40 ms, and 80 to 93\% of each deadline is allowance for generation, hashing and copying.
+Honest GPUs used about 30\% of the deadline, and the margin against a CPU is thinnest for the slowest device class, so
+a desktop CPU about 1.5$\times$ faster than the laptop CPU measured here could pass a GTX 1650 challenge.
+
+\begin{figure}[htbp]
+\centerline{\includegraphics[width=\columnwidth]{figures/fig2_l2_timing.pdf}}
+\caption{L2 challenge timing per claimed GPU class: modelled GEMM time, deadline (RTT 30 ms) and measured CPU solve
+time, with the ratio of CPU time to deadline above each CPU bar. The star marks the real warm GTX 1650 response.}
+\label{fig:l2}
+\end{figure}
+
+\subsection{Re Execution Coverage}
+Equation (\ref{eq:sampling}) sets the probability that any finished job of a node is re executed. For a node that
+fakes every job, the probability of being caught after $j$ jobs is $1-(1-p)^j$, shown in Fig.~\ref{fig:l6}. A new node
+is sampled at the ceiling of 0.5 and is caught with 95\% probability within 5 faked jobs; an established node in the
+adversarial study was sampled at 0.193 and is caught within 14 jobs; a node with a long clean record reaches the floor
+of 0.05 and needs 59 jobs. Because one detected mismatch adds 3 to $\beta$, a cheating node immediately returns to a
+high sampling rate, so the expected profit of cheating after building a clean record is short lived. L6 checks
+results, not speed: a weaker GPU that really does the work is never caught by it.
+
+\begin{figure}[htbp]
+\centerline{\includegraphics[width=\columnwidth]{figures/fig3_l6_sampling.pdf}}
+\caption{Probability that a node faking every job has been caught by L6 after $j$ faked jobs, for the sampling rates
+of a new node, an established node and the reputation floor.}
+\label{fig:l6}
+\end{figure}
+
+\subsection{Scheduling Policies in the Digital Twin}
+Table V and Fig.~\ref{fig:waits} summarise the simulated scheduling experiments; all values are means over five
+seeds. Fragmentation is the share of free GPU capacity that lies on partially used devices, and lost work is GPU time
+since the last checkpoint that is discarded when a job is preempted, fails or is stopped.
+
+\begin{table}[htbp]
+\caption{DIGITAL TWIN RESULTS ON THE OPENB TRACE (SIMULATED, MEAN OF 5 SEEDS, 24 h, 45 GPUs)}
+\begin{center}
+\footnotesize
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{|P{1.7cm}|C{0.8cm}|C{0.8cm}|C{0.95cm}|C{0.95cm}|C{0.75cm}|C{0.85cm}|}
+\hline
+\textbf{Policy} & \textbf{Alloc.} & \textbf{Frag.} & \textbf{Inf. p95 (min)} & \textbf{Batch p95 (min)} & \textbf{Done} & \textbf{Lost GPU h} \\
+\hline
+Bin pack + reclaim & 0.710 & 0.762 & 100.4 & 134.3 & 1,124 & 74.1 \\
+\hline
+Spread + reclaim & 0.697 & 0.836 & 99.9 & 183.9 & 1,127 & 63.9 \\
+\hline
+Bin pack, no reclaim & 0.640 & 0.533 & 350.2 & 34.0 & 962 & 0.0 \\
+\hline
+Carbon aware & 0.677 & 0.651 & 99.7 & 288.7 & 1,081 & 66.8 \\
+\hline
+Failures, 10 min ckpt. & 0.703 & 0.768 & 100.9 & 173.0 & 1,115 & 72.7 \\
+\hline
+Failures, 60 min ckpt. & 0.720 & 0.778 & 102.6 & 188.5 & 1,069 & 144.9 \\
+\hline
+\end{tabular}
+\label{tab:twin}
+\end{center}
+\end{table}
+
+Reclaim is the most consequential policy. Without it, inference requests waited a median of 52.0 minutes and a 95th
+percentile of 350.2 minutes for their first start; with reclaim these fell to 18.3 and 100.4 minutes (65\% and 71\%
+less), allocation rose from 0.640 to 0.710 and completed jobs rose from 962 to 1,124 of 1,469 arrivals (17\% more).
+The price is paid by preemptible batch work, whose 95th percentile wait rose from 34.0 to 134.3 minutes, and by 2,224
+preemptions per day that discarded 74.1 GPU hours of work since the last checkpoint, 6.9\% of the 1,080 GPU hours
+available. Fairness stayed high in every configuration (Jain's index \cite{b26} of 0.980 to 0.986 on usage relative to
+quota). Bin packing left less free capacity stranded on partially used GPUs than spreading (fragmentation 0.762 against
+0.836) and gave batch work a shorter tail, consistent with \cite{b7}. With a per GPU mean time between failures of
+300 h (about 4.2 failures per day), lengthening the checkpoint interval from 10 to 60 minutes doubled the lost work to
+144.9 GPU hours, mostly through reclaim rather than failures, which is why the platform defaults to 10 minute
+checkpoints. The carbon aware policy, which holds batch and training jobs for at most 6 h while the grid is dirtier
+than the median of the next 24 h, deferred 233 jobs per day on average but lowered the mean carbon intensity of the energy used
+only from 146.9 to 145.6 g/kWh (0.9\%) on the recorded grid series, while more than doubling the batch tail and tripling the training tail. Its
+6.5\% lower total emissions came mostly from work pushed past the simulated day, so intensity per kWh is the honest
+measure, and the policy is worthwhile only where the grid varies more than in this series.
+
+\begin{figure}[htbp]
+\centerline{\includegraphics[width=\columnwidth]{figures/fig5_twin_waits.pdf}}
+\caption{Simulated 95th percentile wait to first start by workload class and policy (openb trace, mean of 5 seeds).
+Reclaim protects inference at the expense of preemptible batch work.}
+\label{fig:waits}
+\end{figure}
+
+\subsection{Dishonest Nodes in the Digital Twin}
+To estimate the economic effect of verification, two of the eight nodes were made dishonest: they bill for allocated
+GPU time without doing the work. Every 10 minutes each busy GPU is challenged with the probability of
+(\ref{eq:sampling}), and a challenge catches a cheating node with an assumed probability of 0.95, after which the node
+is quarantined. Fig.~\ref{fig:integrity} shows the result per seed. Without verification, 7.2 to 40.5\% of all
+billing (mean 29.7\%) paid for work that was never done. With verification, both dishonest nodes were caught in every
+seed after a mean of 15 minutes (10 to 25 minutes), and the fake share fell to 0.07 to 0.47\% (mean 0.29\%), at a cost
+of 678 to 1,690 challenges per day. Quarantine also removes the cheaters' capacity, so completed jobs fell from 1,124
+to 1,008; this is the true capacity of the honest pool rather than a loss caused by verification.
+
+\begin{figure}[htbp]
+\centerline{\includegraphics[width=\columnwidth]{figures/fig6_twin_integrity.pdf}}
+\caption{Simulated share of billing that paid for work not done when 2 of 8 nodes cheat, with and without
+verification. Labels give the fake share and the mean time until both cheaters were quarantined.}
+\label{fig:integrity}
+\end{figure}
+
+\subsection{Software Validation}
+The backend has 710 automated tests (700 passing and 10 skipped in continuous integration on Python 3.12; the skips
+are opt in PostgreSQL tests and one test that needs PyTorch), and the console has 57 unit tests. Continuous
+integration runs the suite on every pushed commit. Tests of verification and metering use the same functions that run
+in production, including real Ed25519 receipts and the exact L2 arithmetic. During this work, the suite exposed a
+timing dependent test of per process accounting that failed in about 30\% of runs because telemetry is persisted in
+whole 10 s buckets; the test was corrected to start on a bucket boundary, and the fix was confirmed by forcing the
+failing case.
+
+\section{Comparative Analysis and Discussion}
+\subsection{Positioning against Related Systems}
+Table~\ref{tab:compare} compares PACT-Compute with the main families of related systems. Enterprise GPU schedulers provide quotas,
+borrowing and GPU sharing but trust their nodes. Volunteer computing accepts untrusted hosts and validates results by
+redundancy, but it does not schedule interactive or training work under quotas and does not test the device itself.
+Proof of Learning verifies a training run after the fact but does not allocate GPUs. PACT-Compute combines quota
+aware scheduling with layered evidence that gates billing per 10 s interval, at the cost of trusting a central
+operator.
+
+\begin{table}[htbp]
+\caption{COMPARISON WITH RELATED APPROACHES}
+\begin{center}
+\footnotesize
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{|P{2.0cm}|C{1.15cm}|C{1.75cm}|C{1.4cm}|C{1.1cm}|}
+\hline
+\textbf{Capability} & \textbf{KAI} & \textbf{BOINC} & \textbf{PoL} & \textbf{Ours} \\
+\hline
+Hierarchical quotas, reclaim & Yes & No & No & Yes \\
+\hline
+Fractional GPUs, MIG & Yes & No & No & Yes \\
+\hline
+Untrusted consumer nodes & No & Yes & Yes & Yes \\
+\hline
+Device possession test & No & No & No & L2 \\
+\hline
+Result verification & No & Redundancy & Re run segments & L6 sampled \\
+\hline
+Billing gated by evidence & No & Credit & No & Per 10 s \\
+\hline
+Health states, draining & External & No & No & Yes \\
+\hline
+\end{tabular}
+\label{tab:compare}
+\end{center}
+\end{table}
+
+\subsection{What Each Layer Can and Cannot Prove}
+The evaluation supports a clear division of labour. L1, L3, L4 and L5 are inexpensive and stop careless or naive
+cheating, but a producer who modifies the agent can satisfy all four, so they must not be presented as adversarial
+proofs. L2 is the only layer that tests the device itself and reliably separates a GPU from a CPU, but its deadline is
+dominated by overhead allowances and cannot separate neighbouring GPU classes. L6 is the only layer that catches an
+adaptive producer who does not do the work, and its cost is bounded by the sampling rate, which falls as reputation
+grows. Thermal throttling is the main source of false accusations, and the platform's health checks already provide
+the signal needed to suppress them. Finally, the receipt replay vulnerability found by this evaluation shows the value
+of testing a verification stack adversarially rather than only on honest traces.
+
+\section{Future Research Directions}
+The extensions below have not been evaluated in this work, and the effects stated for them are expected rather than
+measured.
+
+\textit{Compute Bound Challenges:} Chaining several multiplications before hashing, or hashing on the GPU, would make
+the L2 challenge compute bound, so that the deadline could separate GPU classes and not only GPUs from CPUs. Measured
+per device overheads would allow the allowance term in (\ref{eq:deadline}) to shrink.
+
+\textit{Real Telemetry at Scale:} Refitting the L4 centroids and re running the adversarial study on real telemetry
+from several GPU models, rather than modelled telemetry, would turn the false alarm rates of L3 and L4 into measured
+results.
+
+\textit{Throttling Aware Passports:} Re benchmarking automatically when the G2 thermal check is active would remove
+the dominant source of false L1 accusations.
+
+\textit{Multi Site Federation and Hardware Roots of Trust:} Running several control planes that exchange capacity, and
+using GPU confidential computing attestation where available, would extend the trust model beyond a single operator.
+
+\textit{Linux Fraction Enforcement:} CUDA MPS active thread percentages and memory limits on native Linux nodes would
+enforce GPU fractions in hardware rather than by memory share alone.
+
+\section{Conclusion}
+This paper presented PACT-Compute, a verifiable multi tenant GPU allocation platform for pooling heterogeneous
+consumer GPUs. The platform schedules work with KAI Scheduler semantics, including hierarchical quotas, over quota
+borrowing, reclaim, gang placement, GPU fractions and MIG profiles, and it charges each 10 s interval only when a six
+layer verification stack finds evidence that the GPU time was real. A real GTX 1650 node ran three verified GEMM
+workloads with consistent throughput, power and energy per unit of work, and answered the timed challenge warm in
+18\% of its deadline. A seeded study of 1,600 workloads found no false alarm on honest work, rejected every CPU only
+impostor at L2, caught every naive replay, and caught a persistent adaptive cheater through sampled re execution with
+95\% probability within 5 jobs on a new node. In trace driven simulation, quota reclaim cut the 95th percentile inference wait by 71\%, and sampled verification reduced billing for fake work from 29.7\% to 0.29\% of the total. The same study identified the limits that matter in
+practice, namely adaptive near neighbour GPU claims and throttling induced passport failures, and it uncovered and
+fixed a receipt replay vulnerability. These findings show that a pooled campus GPU service can combine the
+allocation guarantees of an enterprise scheduler with evidence based billing on untrusted consumer hardware. Future
+work will focus on compute bound challenges, real telemetry at scale, throttling aware passports and multi site
+federation.
+
+\begin{thebibliography}{00}
+\bibitem{b1} W. Xiao, R. Bhardwaj, R. Ramjee, M. Sivathanu, N. Kwatra, Z. Han, P. Patel, X. Peng, H. Zhao, Q. Zhang,
+F. Yang, and L. Zhou, ``Gandiva: Introspective cluster scheduling for deep learning,'' in \textit{Proc. 13th USENIX
+Symp. Operating Systems Design and Implementation (OSDI)}, Carlsbad, CA, USA, Oct. 2018, pp. 595--610.
+\bibitem{b2} J. Gu, M. Chowdhury, K. G. Shin, Y. Zhu, M. Jeon, J. Qian, H. Liu, and C. Guo, ``Tiresias: A GPU cluster
+manager for distributed deep learning,'' in \textit{Proc. 16th USENIX Symp. Networked Systems Design and
+Implementation (NSDI)}, Boston, MA, USA, Feb. 2019, pp. 485--500.
+\bibitem{b3} K. Mahajan, A. Balasubramanian, A. Singhvi, S. Venkataraman, A. Akella, A. Phanishayee, and S. Chawla,
+``Themis: Fair and efficient GPU cluster scheduling,'' in \textit{Proc. 17th USENIX Symp. Networked Systems Design and
+Implementation (NSDI)}, Santa Clara, CA, USA, Feb. 2020, pp. 289--304.
+\bibitem{b4} D. Narayanan, K. Santhanam, F. Kazhamiaka, A. Phanishayee, and M. Zaharia, ``Heterogeneity-aware cluster
+scheduling policies for deep learning workloads,'' in \textit{Proc. 14th USENIX Symp. Operating Systems Design and
+Implementation (OSDI)}, Nov. 2020, pp. 481--498.
+\bibitem{b5} M. Jeon, S. Venkataraman, A. Phanishayee, J. Qian, W. Xiao, and F. Yang, ``Analysis of large-scale
+multi-tenant GPU clusters for DNN training workloads,'' in \textit{Proc. USENIX Annual Technical Conf. (ATC)},
+Renton, WA, USA, Jul. 2019, pp. 947--960.
+\bibitem{b6} Q. Weng, W. Xiao, Y. Yu, W. Wang, C. Wang, J. He, Y. Li, L. Zhang, W. Lin, and Y. Ding, ``MLaaS in the
+wild: Workload analysis and scheduling in large-scale heterogeneous GPU clusters,'' in \textit{Proc. 19th USENIX Symp.
+Networked Systems Design and Implementation (NSDI)}, Renton, WA, USA, Apr. 2022, pp. 945--960.
+\bibitem{b7} Q. Weng, L. Yang, Y. Yu, W. Wang, X. Tang, G. Yang, and L. Zhang, ``Beware of fragmentation: Scheduling
+GPU-sharing workloads with fragmentation gradient descent,'' in \textit{Proc. USENIX Annual Technical Conf. (ATC)},
+Boston, MA, USA, Jul. 2023, pp. 995--1008.
+\bibitem{b8} A. Ghodsi, M. Zaharia, B. Hindman, A. Konwinski, S. Shenker, and I. Stoica, ``Dominant resource fairness:
+Fair allocation of multiple resource types,'' in \textit{Proc. 8th USENIX Symp. Networked Systems Design and
+Implementation (NSDI)}, Boston, MA, USA, Mar. 2011, pp. 323--336.
+\bibitem{b9} D. P. Anderson, ``BOINC: A system for public-resource computing and storage,'' in \textit{Proc. 5th
+IEEE/ACM Int. Workshop Grid Computing}, Pittsburgh, PA, USA, Nov. 2004, pp. 4--10, doi: 10.1109/GRID.2004.14.
+\bibitem{b10} L. F. G. Sarmenta, ``Sabotage-tolerance mechanisms for volunteer computing systems,'' \textit{Future
+Gener. Comput. Syst.}, vol. 18, no. 4, pp. 561--572, Mar. 2002, doi: 10.1016/S0167-739X(01)00077-2.
+\bibitem{b11} R. Freivalds, ``Probabilistic machines can use less running time,'' in \textit{Proc. IFIP Congress},
+Toronto, ON, Canada, 1977, pp. 839--842.
+\bibitem{b12} R. C. Merkle, ``A digital signature based on a conventional encryption function,'' in \textit{Advances
+in Cryptology (CRYPTO '87)}, Lecture Notes in Computer Science, vol. 293. Berlin, Germany: Springer, 1988,
+pp. 369--378, doi: 10.1007/3-540-48184-2\_32.
+\bibitem{b13} H. Jia, M. Yaghini, C. A. Choquette-Choo, N. Dullerud, A. Thudi, V. Chandrasekaran, and N. Papernot,
+``Proof-of-learning: Definitions and practice,'' in \textit{Proc. IEEE Symp. Security and Privacy (SP)}, San
+Francisco, CA, USA, May 2021, pp. 1039--1056, doi: 10.1109/SP40001.2021.00106.
+\bibitem{b14} R. Gennaro, C. Gentry, and B. Parno, ``Non-interactive verifiable computing: Outsourcing computation to
+untrusted workers,'' in \textit{Advances in Cryptology (CRYPTO 2010)}, Lecture Notes in Computer Science, vol. 6223.
+Berlin, Germany: Springer, 2010, pp. 465--482, doi: 10.1007/978-3-642-14623-7\_25.
+\bibitem{b15} J. Teutsch and C. Reitwie{\ss}ner, ``A scalable verification solution for blockchains,'' 2019,
+arXiv:1908.04756.
+\bibitem{b16} J. R. Douceur, ``The Sybil attack,'' in \textit{Proc. 1st Int. Workshop Peer-to-Peer Systems (IPTPS)},
+Lecture Notes in Computer Science, vol. 2429. Berlin, Germany: Springer, 2002, pp. 251--260, doi:
+10.1007/3-540-45748-8\_24.
+\bibitem{b17} A. J{\o}sang and R. Ismail, ``The beta reputation system,'' in \textit{Proc. 15th Bled Electronic
+Commerce Conf.}, Bled, Slovenia, Jun. 2002, pp. 324--337.
+\bibitem{b18} D. J. Bernstein, N. Duif, T. Lange, P. Schwabe, and B.-Y. Yang, ``High-speed high-security
+signatures,'' \textit{J. Cryptographic Eng.}, vol. 2, no. 2, pp. 77--89, Sep. 2012, doi: 10.1007/s13389-012-0027-1.
+\bibitem{b19} M. Alshiekh, R. Bloem, R. Ehlers, B. K{\"o}nighofer, S. Niekum, and U. Topcu, ``Safe reinforcement
+learning via shielding,'' in \textit{Proc. 32nd AAAI Conf. Artificial Intelligence}, New Orleans, LA, USA, Feb. 2018,
+pp. 2669--2678.
+\bibitem{b20} G. De Giacomo and M. Y. Vardi, ``Linear temporal logic and linear dynamic logic on finite traces,'' in
+\textit{Proc. 23rd Int. Joint Conf. Artificial Intelligence (IJCAI)}, Beijing, China, Aug. 2013, pp. 854--860.
+\bibitem{b21} Nagios Enterprises, ``Nagios Core 4 documentation: State types, flapping detection and service
+checks,'' 2024. [Online]. Available: \url{https://assets.nagios.com/downloads/nagioscore/docs/nagioscore/4/en/}
+\bibitem{b22} A. Radovanovi{\'c}, R. Koningstein, I. Schneider, B. Chen, A. Duarte, B. Roy, D. Xiao, M. Haridasan,
+P. Hung, N. Care, S. Talukdar, E. Mullen, K. Smith, M. Cottman, and W. Cirne, ``Carbon-aware computing for
+datacenters,'' \textit{IEEE Trans. Power Syst.}, vol. 38, no. 2, pp. 1270--1280, Mar. 2023, doi:
+10.1109/TPWRS.2022.3173250.
+\bibitem{b23} E. B. Wilson, ``Probable inference, the law of succession, and statistical inference,'' \textit{J.
+Amer. Statist. Assoc.}, vol. 22, no. 158, pp. 209--212, Jun. 1927, doi: 10.1080/01621459.1927.10502953.
+\bibitem{b24} B. Burns, B. Grant, D. Oppenheimer, E. Brewer, and J. Wilkes, ``Borg, Omega, and Kubernetes,''
+\textit{Commun. ACM}, vol. 59, no. 5, pp. 50--57, May 2016, doi: 10.1145/2890784.
+\bibitem{b25} J. A. Donenfeld, ``WireGuard: Next generation kernel network tunnel,'' in \textit{Proc. Network and
+Distributed System Security Symp. (NDSS)}, San Diego, CA, USA, Feb. 2017, doi: 10.14722/ndss.2017.23160.
+\bibitem{b26} R. Jain, D.-M. Chiu, and W. R. Hawe, ``A quantitative measure of fairness and discrimination for
+resource allocation in shared computer systems,'' Digital Equipment Corp., Hudson, MA, USA, Tech. Rep. DEC-TR-301,
+Sep. 1984.
+\end{thebibliography}
+
+\end{document}

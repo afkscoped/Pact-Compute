@@ -1,0 +1,4665 @@
+{
+ "base": {
+  "trace": "openb",
+  "nodes": 8,
+  "hours": 24.0,
+  "carbon": "recorded"
+ },
+ "seeds": [
+  1,
+  2,
+  3,
+  4,
+  5
+ ],
+ "configs": {
+  "binpack_reclaim": {},
+  "spread_reclaim": {
+   "strategy": "spread"
+  },
+  "binpack_no_reclaim": {
+   "reclaim": false
+  },
+  "dishonest_verified": {
+   "dishonest_fraction": 0.25
+  },
+  "dishonest_unverified": {
+   "dishonest_fraction": 0.25,
+   "verification": false
+  },
+  "carbon_aware": {
+   "carbon_aware": true
+  },
+  "failures_ckpt10": {
+   "mtbf_hours": 300.0,
+   "checkpoint_minutes": 10.0
+  },
+  "failures_ckpt60": {
+   "mtbf_hours": 300.0,
+   "checkpoint_minutes": 60.0
+  }
+ },
+ "results": {
+  "binpack_reclaim": {
+   "2": {
+    "config": {
+     "trace": "openb",
+     "nodes": 8,
+     "hours": 24.0,
+     "strategy": "binpack",
+     "reclaim": true,
+     "tenants": 4,
+     "quota_fraction": 0.8,
+     "cycle_s": 30.0,
+     "checkpoint_minutes": 10.0,
+     "mtbf_hours": 0.0,
+     "repair_hours": 4.0,
+     "dishonest_fraction": 0.0,
+     "verification": true,
+     "min_runtime_s": 120.0,
+     "seed": 2,
+     "max_jobs": 20000,
+     "synthetic_load": 0.85,
+     "cents_per_ref_hour": 100.0,
+     "carbon": "recorded",
+     "carbon_aware": false,
+     "carbon_defer_hours": 6.0
+    },
+    "trace": {
+     "trace": "Alibaba openb (ATC 2023 GPU-sharing trace), replayed in creation order",
+     "pods_replayed": 1325,
+     "first_pod": "openb-pod-3524",
+     "arrivals": "compressed linearly to offer 85% of sampled capacity over 24 h",
+     "kept_from_trace": [
+      "gpu count",
+      "fractional gpu request",
+      "qos class",
+      "duration"
+     ],
+     "model_mapping": {
+      "P100": "v100-16",
+      "V100M16": "v100-16",
+      "V100M32": "v100-32",
+      "T4": "tesla-t4",
+      "A10": "rtx-a6000",
+      "G2": "v100-32",
+      "G3": "v100-32"
+     },
+     "sampled_nodes": 8,
+     "sampled_gpus": 45
+    },
+    "capacity_gpus": 45.0,
+    "tenant_quota_gpus": 9.0,
+    "provenance": "simulated",
+    "runtime_s": 11.46,
+    "summary": {
+     "jobs_arrived": 1325,
+     "jobs_completed": 1246,
+     "jobs_waiting_at_end": 19,
+     "allocation_rate": 0.804,
+     "busy_rate": 0.5009,
+     "mean_fragmentation": 0.6821,
+     "preemptions": 2164,
+     "gpu_failures": 0,
+     "lost_gpu_hours": 68.86,
+     "energy_kwh": 141.2,
+     "carbon_kg": 21.3,
+     "mean_power_kw": 5.88,
+     "jain_fairness": 0.9961,
+     "scheduling_cycles": 2206,
+     "mean_carbon_g_kwh": 150.6,
+     "carbon_deferred_jobs": 0,
+     "longest_deferral_h": 0.0
+    },
+    "wait_seconds": {
+     "batch": {
+      "p50": 23.7,
+      "p95": 5933.6,
+      "n": 471
+     },
+     "inference": {
+      "p50": 23.5,
+      "p95": 4644.9,
+      "n": 815
+     },
+     "train": {
+      "p50": 29.4,
+      "p95": 1788.7,
+      "n": 20
+     }
+    },
+    "tenants": [
+     {
+      "tenant": "t0",
+      "gpu_hours": 218.17,
+      "share_of_quota": 1.01
+     },
+     {
+      "tenant": "t1",
+      "gpu_hours": 213.93,
+      "share_of_quota": 0.99
+     },
+     {
+      "tenant": "t2",
+      "gpu_hours": 199.11,
+      "share_of_quota": 0.922
+     },
+     {
+      "tenant": "t3",
+      "gpu_hours": 237.1,
+      "share_of_quota": 1.098
+     }
+    ],
+    "carbon_deferred_kinds": [],
+    "carbon_source": "recorded"
+   },
+   "4": {
+    "config": {
+     "trace": "openb",
+     "nodes": 8,
+     "hours": 24.0,
+     "strategy": "binpack",
+     "reclaim": true,
+     "tenants": 4,
+     "quota_fraction": 0.8,
+     "cycle_s": 30.0,
+     "checkpoint_minutes": 10.0,
+     "mtbf_hours": 0.0,
+     "repair_hours": 4.0,
+     "dishonest_fraction": 0.0,
+     "verification": true,
+     "min_runtime_s": 120.0,
+     "seed": 4,
+     "max_jobs": 20000,
+     "synthetic_load": 0.85,
+     "cents_per_ref_hour": 100.0,
+     "carbon": "recorded",
+     "carbon_aware": false,
+     "carbon_defer_hours": 6.0
+    },
+    "trace": {
+     "trace": "Alibaba openb (ATC 2023 GPU-sharing trace), replayed in creation order",
+     "pods_replayed": 1114,
+     "first_pod": "openb-pod-7870",
+     "arrivals": "compressed linearly to offer 85% of sampled capacity over 24 h",
+     "kept_from_trace": [
+      "gpu count",
+      "fractional gpu request",
+      "qos class",
+      "duration"
+     ],
+     "model_mapping": {
+      "P100": "v100-16",
+      "V100M16": "v100-16",
+      "V100M32": "v100-32",
+      "T4": "tesla-t4",
+      "A10": "rtx-a6000",
+      "G2": "v100-32",
+      "G3": "v100-32"
+     },
+     "sampled_nodes": 8,
+     "sampled_gpus": 39
+    },
+    "capacity_gpus": 39.0,
+    "tenant_quota_gpus": 7.8,
+    "provenance": "simulated",
+    "runtime_s": 15.76,
+    "summary": {
+     "jobs_arrived": 1114,
+     "jobs_completed": 403,
+     "jobs_waiting_at_end": 621,
+     "allocation_rate": 0.3548,
+     "busy_rate": 0.1943,
+     "mean_fragmentation": 0.8056,
+     "preemptions": 410,
+     "gpu_failures": 0,
+     "lost_gpu_hours": 9.46,
+     "energy_kwh": 59.6,
+     "carbon_kg": 8.3,
+     "mean_power_kw": 2.48,
+     "jain_fairness": 0.9624,
+     "scheduling_cycles": 390,
+     "mean_carbon_g_kwh": 138.8,
+     "carbon_deferred_jobs": 0,
+     "longest_deferral_h": 0.0
+    },
+    "wait_seconds": {
+     "batch": {
+      "p50": 498.2,
+      "p95": 3617.6,
+      "n": 283
+     },
+     "inference": {
+      "p50": 263.0,
+      "p95": 2350.3,
+      "n": 203
+     },
+     "train": {
+      "p50": 243.6,
+      "p95": 3990.3,
+      "n": 7
+     }
+    },
+    "tenants": [
+     {
+      "tenant": "t0",
+      "gpu_hours": 104.02,
+      "share_of_quota": 0.556
+     },
+     {
+      "tenant": "t1",
+      "gpu_hours": 70.07,
+      "share_of_quota": 0.374
+     },
+     {
+      "tenant": "t2",
+      "gpu_hours": 93.79,
+      "share_of_quota": 0.501
+     },
+     {
+      "tenant": "t3",
+      "gpu_hours": 64.21,
+      "share_of_quota": 0.343
+     }
+    ],
+    "carbon_deferred_kinds": [],
+    "carbon_source": "recorded"
+   },
+   "3": {
+    "config": {
+     "trace": "openb",
+     "nodes": 8,
+     "hours": 24.0,
+     "strategy": "binpack",
+     "reclaim": true,
+     "tenants": 4,
+     "quota_fraction": 0.8,
+     "cycle_s": 30.0,
+     "checkpoint_minutes": 10.0,
+     "mtbf_hours": 0.0,
+     "repair_hours": 4.0,
+     "dishonest_fraction": 0.0,
+     "verification": true,
+     "min_runtime_s": 120.0,
+     "seed": 3,
+     "max_jobs": 20000,
+     "synthetic_load": 0.85,
+     "cents_per_ref_hour": 100.0,
+     "carbon": "recorded",
+     "carbon_aware": false,
+     "carbon_defer_hours": 6.0
+    },
+    "trace": {
+     "trace": "Alibaba openb (ATC 2023 GPU-sharing trace), replayed in creation order",
+     "pods_replayed": 1609,
+     "first_pod": "openb-pod-5017",
+     "arrivals": "compressed linearly to offer 85% of sampled capacity over 24 h",
+     "kept_from_trace": [
+      "gpu count",
+      "fractional gpu request",
+      "qos class",
+      "duration"
+     ],
+     "model_mapping": {
+      "P100": "v100-16",
+      "V100M16": "v100-16",
+      "V100M32": "v100-32",
+      "T4": "tesla-t4",
+      "A10": "rtx-a6000",
+      "G2": "v100-32",
+      "G3": "v100-32"
+     },
+     "sampled_nodes": 8,
+     "sampled_gpus": 47
+    },
+    "capacity_gpus": 47.0,
+    "tenant_quota_gpus": 9.4,
+    "provenance": "simulated",
+    "runtime_s": 20.09,
+    "summary": {
+     "jobs_arrived": 1609,
+     "jobs_completed": 1431,
+     "jobs_waiting_at_end": 112,
+     "allocation_rate": 0.9108,
+     "busy_rate": 0.5454,
+     "mean_fragmentation": 0.7904,
+     "preemptions": 3221,
+     "gpu_failures": 0,
+     "lost_gpu_hours": 119.99,
+     "energy_kwh": 169.9,
+     "carbon_kg": 25.5,
+     "mean_power_kw": 7.08,
+     "jain_fairness": 0.9926,
+     "scheduling_cycles": 2667,
+     "mean_carbon_g_kwh": 150.4,
+     "carbon_deferred_jobs": 0,
+     "longest_deferral_h": 0.0
+    },
+    "wait_seconds": {
+     "batch": {
+      "p50": 28.6,
+      "p95": 8103.0,
+      "n": 378
+     },
+     "inference": {
+      "p50": 29.6,
+      "p95": 8375.2,
+      "n": 1093
+     },
+     "train": {
+      "p50": 93.0,
+      "p95": 3674.9,
+      "n": 26
+     }
+    },
+    "tenants": [
+     {
+      "tenant": "t0",
+      "gpu_hours": 254.86,
+      "share_of_quota": 1.13
+     },
+     {
+      "tenant": "t1",
+      "gpu_hours": 221.4,
+      "share_of_quota": 0.981
+     },
+     {
+      "tenant": "t2",
+      "gpu_hours": 275.5,
+      "share_of_quota": 1.221
+     },
+     {
+      "tenant": "t3",
+      "gpu_hours": 275.58,
+      "share_of_quota": 1.222
+     }
+    ],
+    "carbon_deferred_kinds": [],
+    "carbon_source": "recorded"
+   },
+   "1": {
+    "config": {
+     "trace": "openb",
+     "nodes": 8,
+     "hours": 24.0,
+     "strategy": "binpack",
+     "reclaim": true,
+     "tenants": 4,
+     "quota_fraction": 0.8,
+     "cycle_s": 30.0,
+     "checkpoint_minutes": 10.0,
+     "mtbf_hours": 0.0,
+     "repair_hours": 4.0,
+     "dishonest_fraction": 0.0,
+     "verification": true,
+     "min_runtime_s": 120.0,
+     "seed": 1,
+     "max_jobs": 20000,
+     "synthetic_load": 0.85,
+     "cents_per_ref_hour": 100.0,
+     "carbon": "recorded",
+     "carbon_aware": false,
+     "carbon_defer_hours": 6.0
+    },
+    "trace": {
+     "trace": "Alibaba openb (ATC 2023 GPU-sharing trace), replayed in creation order",
+     "pods_replayed": 1847,
+     "first_pod": "openb-pod-3090",
+     "arrivals": "compressed linearly to offer 85% of sampled capacity over 24 h",
+     "kept_from_trace": [
+      "gpu count",
+      "fractional gpu request",
+      "qos class",
+      "duration"
+     ],
+     "model_mapping": {
+      "P100": "v100-16",
+      "V100M16": "v100-16",
+      "V100M32": "v100-32",
+      "T4": "tesla-t4",
+      "A10": "rtx-a6000",
+      "G2": "v100-32",
+      "G3": "v100-32"
+     },
+     "sampled_nodes": 8,
+     "sampled_gpus": 58
+    },
+    "capacity_gpus": 58.0,
+    "tenant_quota_gpus": 11.6,
+    "provenance": "simulated",
+    "runtime_s": 23.35,
+    "summary": {
+     "jobs_arrived": 1847,
+     "jobs_completed": 1662,
+     "jobs_waiting_at_end": 116,
+     "allocation_rate": 0.8994,
+     "busy_rate": 0.5611,
+     "mean_fragmentation": 0.7827,
+     "preemptions": 3285,
+     "gpu_failures": 0,
+     "lost_gpu_hours": 131.2,
+     "energy_kwh": 208.8,
+     "carbon_kg": 31.3,
+     "mean_power_kw": 8.7,
+     "jain_fairness": 0.9944,
+     "scheduling_cycles": 2659,
+     "mean_carbon_g_kwh": 149.7,
+     "carbon_deferred_jobs": 0,
+     "longest_deferral_h": 0.0
+    },
+    "wait_seconds": {
+     "batch": {
+      "p50": 25.2,
+      "p95": 6624.6,
+      "n": 723
+     },
+     "inference": {
+      "p50": 23.0,
+      "p95": 3483.6,
+      "n": 982
+     },
+     "train": {
+      "p50": 25.2,
+      "p95": 1388.7,
+      "n": 26
+     }
+    },
+    "tenants": [
+     {
+      "tenant": "t0",
+      "gpu_hours": 311.68,
+      "share_of_quota": 1.12
+     },
+     {
+      "tenant": "t1",
+      "gpu_hours": 315.73,
+      "share_of_quota": 1.134
+     },
+     {
+      "tenant": "t2",
+      "gpu_hours": 279.03,
+      "share_of_quota": 1.002
+     },
+     {
+      "tenant": "t3",
+      "gpu_hours": 345.58,
+      "share_of_quota": 1.241
+     }
+    ],
+    "carbon_deferred_kinds": [],
+    "carbon_source": "recorded"
+   },
+   "5": {
+    "config": {
+     "trace": "openb",
+     "nodes": 8,
+     "hours": 24.0,
+     "strategy": "binpack",
+     "reclaim": true,
+     "tenants": 4,
+     "quota_fraction": 0.8,
+     "cycle_s": 30.0,
+     "checkpoint_minutes": 10.0,
+     "mtbf_hours": 0.0,
+     "repair_hours": 4.0,
+     "dishonest_fraction": 0.0,
+     "verification": true,
+     "min_runtime_s": 120.0,
+     "seed": 5,
+     "max_jobs": 20000,
+     "synthetic_load": 0.85,
+     "cents_per_ref_hour": 100.0,
+     "carbon": "recorded",
+     "carbon_aware": false,
+     "carbon_defer_hours": 6.0
+    },
+    "trace": {
+     "trace": "Alibaba openb (ATC 2023 GPU-sharing trace), replayed in creation order",
+     "pods_replayed": 1448,
+     "first_pod": "openb-pod-7341",
+     "arrivals": "compressed linearly to offer 85% of sampled capacity over 24 h",
+     "kept_from_trace": [
+      "gpu count",
+      "fractional gpu request",
+      "qos class",
+      "duration"
+     ],
+     "model_mapping": {
+      "P100": "v100-16",
+      "V100M16": "v100-16",
+      "V100M32": "v100-32",
+      "T4": "tesla-t4",
+      "A10": "rtx-a6000",
+      "G2": "v100-32",
+      "G3": "v100-32"
+     },
+     "sampled_nodes": 8,
+     "sampled_gpus": 37
+    },
+    "capacity_gpus": 37.0,
+    "tenant_quota_gpus": 7.4,
+    "provenance": "simulated",
+    "runtime_s": 32.08,
+    "summary": {
+     "jobs_arrived": 1448,
+     "jobs_completed": 879,
+     "jobs_waiting_at_end": 487,
+     "allocation_rate": 0.5795,
+     "busy_rate": 0.3525,
+     "mean_fragmentation": 0.75,
+     "preemptions": 2042,
+     "gpu_failures": 0,
+     "lost_gpu_hours": 40.84,
+     "energy_kwh": 87.6,
+     "carbon_kg": 12.7,
+     "mean_power_kw": 3.65,
+     "jain_fairness": 0.9791,
+     "scheduling_cycles": 814,
+     "mean_carbon_g_kwh": 145.1,
+     "carbon_deferred_jobs": 0,
+     "longest_deferral_h": 0.0
+    },
+    "wait_seconds": {
+     "batch": {
+      "p50": 3272.0,
+      "p95": 16018.7,
+      "n": 405
+     },
+     "inference": {
+      "p50": 5140.2,
+      "p95": 11264.8,
+      "n": 543
+     },
+     "train": {
+      "p50": 367.7,
+      "p95": 16531.6,
+      "n": 13
+     }
+    },
+    "tenants": [
+     {
+      "tenant": "t0",
+      "gpu_hours": 136.14,
+      "share_of_quota": 0.767
+     },
+     {
+      "tenant": "t1",
+      "gpu_hours": 102.97,
+      "share_of_quota": 0.58
+     },
+     {
+      "tenant": "t2",
+      "gpu_hours": 121.44,
+      "share_of_quota": 0.684
+     },
+     {
+      "tenant": "t3",
+      "gpu_hours": 154.05,
+      "share_of_quota": 0.867
+     }
+    ],
+    "carbon_deferred_kinds": [],
+    "carbon_source": "recorded"
+   }
+  },
+  "spread_reclaim": {
+   "2": {
+    "config": {
+     "trace": "openb",
+     "nodes": 8,
+     "hours": 24.0,
+     "strategy": "spread",
+     "reclaim": true,
+     "tenants": 4,
+     "quota_fraction": 0.8,
+     "cycle_s": 30.0,
+     "checkpoint_minutes": 10.0,
+     "mtbf_hours": 0.0,
+     "repair_hours": 4.0,
+     "dishonest_fraction": 0.0,
+     "verification": true,
+     "min_runtime_s": 120.0,
+     "seed": 2,
+     "max_jobs": 20000,
+     "synthetic_load": 0.85,
+     "cents_per_ref_hour": 100.0,
+     "carbon": "recorded",
+     "carbon_aware": false,
+     "carbon_defer_hours": 6.0
+    },
+    "trace": {
+     "trace": "Alibaba openb (ATC 2023 GPU-sharing trace), replayed in creation order",
+     "pods_replayed": 1325,
+     "first_pod": "openb-pod-3524",
+     "arrivals": "compressed linearly to offer 85% of sampled capacity over 24 h",
+     "kept_from_trace": [
+      "gpu count",
+      "fractional gpu request",
+      "qos class",
+      "duration"
+     ],
+     "model_mapping": {
+      "P100": "v100-16",
+      "V100M16": "v100-16",
+      "V100M32": "v100-32",
+      "T4": "tesla-t4",
+      "A10": "rtx-a6000",
+      "G2": "v100-32",
+      "G3": "v100-32"
+     },
+     "sampled_nodes": 8,
+     "sampled_gpus": 45
+    },
+    "capacity_gpus": 45.0,
+    "tenant_quota_gpus": 9.0,
+    "provenance": "simulated",
+    "runtime_s": 11.57,
+    "summary": {
+     "jobs_arrived": 1325,
+     "jobs_completed": 1256,
+     "jobs_waiting_at_end": 18,
+     "allocation_rate": 0.7936,
+     "busy_rate": 0.4916,
+     "mean_fragmentation": 0.8259,
+     "preemptions": 1842,
+     "gpu_failures": 0,
+     "lost_gpu_hours": 61.12,
+     "energy_kwh": 140.2,
+     "carbon_kg": 21.1,
+     "mean_power_kw": 5.84,
+     "jain_fairness": 0.9965,
+     "scheduling_cycles": 2235,
+     "mean_carbon_g_kwh": 150.5,
+     "carbon_deferred_jobs": 0,
+     "longest_deferral_h": 0.0
+    },
+    "wait_seconds": {
+     "batch": {
+      "p50": 28.0,
+      "p95": 8877.0,
+      "n": 472
+     },
+     "inference": {
+      "p50": 23.3,
+      "p95": 4522.8,
+      "n": 815
+     },
+     "train": {
+      "p50": 23.5,
+      "p95": 961.4,
+      "n": 20
+     }
+    },
+    "tenants": [
+     {
+      "tenant": "t0",
+      "gpu_hours": 215.52,
+      "share_of_quota": 0.998
+     },
+     {
+      "tenant": "t1",
+      "gpu_hours": 211.91,
+      "share_of_quota": 0.981
+     },
+     {
+      "tenant": "t2",
+      "gpu_hours": 196.96,
+      "share_of_quota": 0.912
+     },
+     {
+      "tenant": "t3",
+      "gpu_hours": 232.69,
+      "share_of_quota": 1.077
+     }
+    ],
+    "carbon_deferred_kinds": [],
+    "carbon_source": "recorded"
+   },
+   "4": {
+    "config": {
+     "trace": "openb",
+     "nodes": 8,
+     "hours": 24.0,
+     "strategy": "spread",
+     "reclaim": true,
+     "tenants": 4,
+     "quota_fraction": 0.8,
+     "cycle_s": 30.0,
+     "checkpoint_minutes": 10.0,
+     "mtbf_hours": 0.0,
+     "repair_hours": 4.0,
+     "dishonest_fraction": 0.0,
+     "verification": true,
+     "min_runtime_s": 120.0,
+     "seed": 4,
+     "max_jobs": 20000,
+     "synthetic_load": 0.85,
+     "cents_per_ref_hour": 100.0,
+     "carbon": "recorded",
+     "carbon_aware": false,
+     "carbon_defer_hours": 6.0
+    },
+    "trace": {
+     "trace": "Alibaba openb (ATC 2023 GPU-sharing trace), replayed in creation order",
+     "pods_replayed": 1114,
+     "first_pod": "openb-pod-7870",
+     "arrivals": "compressed linearly to offer 85% of sampled capacity over 24 h",
+     "kept_from_trace": [
+      "gpu count",
+      "fractional gpu request",
+      "qos class",
+      "duration"
+     ],
+     "model_mapping": {
+      "P100": "v100-16",
+      "V100M16": "v100-16",
+      "V100M32": "v100-32",
+      "T4": "tesla-t4",
+      "A10": "rtx-a6000",
+      "G2": "v100-32",
+      "G3": "v100-32"
+     },
+     "sampled_nodes": 8,
+     "sampled_gpus": 39
+    },
+    "capacity_gpus": 39.0,
+    "tenant_quota_gpus": 7.8,
+    "provenance": "simulated",
+    "runtime_s": 15.7,
+    "summary": {
+     "jobs_arrived": 1114,
+     "jobs_completed": 408,
+     "jobs_waiting_at_end": 613,
+     "allocation_rate": 0.3546,
+     "busy_rate": 0.1941,
+     "mean_fragmentation": 0.8489,
+     "preemptions": 527,
+     "gpu_failures": 0,
+     "lost_gpu_hours": 10.6,
+     "energy_kwh": 63.9,
+     "carbon_kg": 9.0,
+     "mean_power_kw": 2.66,
+     "jain_fairness": 0.964,
+     "scheduling_cycles": 397,
+     "mean_carbon_g_kwh": 140.3,
+     "carbon_deferred_jobs": 0,
+     "longest_deferral_h": 0.0
+    },
+    "wait_seconds": {
+     "batch": {
+      "p50": 323.7,
+      "p95": 3870.0,
+      "n": 289
+     },
+     "inference": {
+      "p50": 284.5,
+      "p95": 2620.5,
+      "n": 206
+     },
+     "train": {
+      "p50": 4400.3,
+      "p95": 4967.6,
+      "n": 6
+     }
+    },
+    "tenants": [
+     {
+      "tenant": "t0",
+      "gpu_hours": 103.26,
+      "share_of_quota": 0.552
+     },
+     {
+      "tenant": "t1",
+      "gpu_hours": 70.67,
+      "share_of_quota": 0.377
+     },
+     {
+      "tenant": "t2",
+      "gpu_hours": 93.71,
+      "share_of_quota": 0.501
+     },
+     {
+      "tenant": "t3",
+      "gpu_hours": 64.26,
+      "share_of_quota": 0.343
+     }
+    ],
+    "carbon_deferred_kinds": [],
+    "carbon_source": "recorded"
+   },
+   "3": {
+    "config": {
+     "trace": "openb",
+     "nodes": 8,
+     "hours": 24.0,
+     "strategy": "spread",
+     "reclaim": true,
+     "tenants": 4,
+     "quota_fraction": 0.8,
+     "cycle_s": 30.0,
+     "checkpoint_minutes": 10.0,
+     "mtbf_hours": 0.0,
+     "repair_hours": 4.0,
+     "dishonest_fraction": 0.0,
+     "verification": true,
+     "min_runtime_s": 120.0,
+     "seed": 3,
+     "max_jobs": 20000,
+     "synthetic_load": 0.85,
+     "cents_per_ref_hour": 100.0,
+     "carbon": "recorded",
+     "carbon_aware": false,
+     "carbon_defer_hours": 6.0
+    },
+    "trace": {
+     "trace": "Alibaba openb (ATC 2023 GPU-sharing trace), replayed in creation order",
+     "pods_replayed": 1609,
+     "first_pod": "openb-pod-5017",
+     "arrivals": "compressed linearly to offer 85% of sampled capacity over 24 h",
+     "kept_from_trace": [
+      "gpu count",
+      "fractional gpu request",
+      "qos class",
+      "duration"
+     ],
+     "model_mapping": {
+      "P100": "v100-16",
+      "V100M16": "v100-16",
+      "V100M32": "v100-32",
+      "T4": "tesla-t4",
+      "A10": "rtx-a6000",
+      "G2": "v100-32",
+      "G3": "v100-32"
+     },
+     "sampled_nodes": 8,
+     "sampled_gpus": 47
+    },
+    "capacity_gpus": 47.0,
+    "tenant_quota_gpus": 9.4,
+    "provenance": "simulated",
+    "runtime_s": 23.27,
+    "summary": {
+     "jobs_arrived": 1609,
+     "jobs_completed": 1424,
+     "jobs_waiting_at_end": 118,
+     "allocation_rate": 0.8901,
+     "busy_rate": 0.527,
+     "mean_fragmentation": 0.8484,
+     "preemptions": 2902,
+     "gpu_failures": 0,
+     "lost_gpu_hours": 105.02,
+     "energy_kwh": 165.3,
+     "carbon_kg": 24.8,
+     "mean_power_kw": 6.89,
+     "jain_fairness": 0.9946,
+     "scheduling_cycles": 2621,
+     "mean_carbon_g_kwh": 150.2,
+     "carbon_deferred_jobs": 0,
+     "longest_deferral_h": 0.0
+    },
+    "wait_seconds": {
+     "batch": {
+      "p50": 27.9,
+      "p95": 13972.6,
+      "n": 371
+     },
+     "inference": {
+      "p50": 29.1,
+      "p95": 8387.8,
+      "n": 1095
+     },
+     "train": {
+      "p50": 110.1,
+      "p95": 1118.3,
+      "n": 25
+     }
+    },
+    "tenants": [
+     {
+      "tenant": "t0",
+      "gpu_hours": 248.85,
+      "share_of_quota": 1.103
+     },
+     {
+      "tenant": "t1",
+      "gpu_hours": 221.65,
+      "share_of_quota": 0.983
+     },
+     {
+      "tenant": "t2",
+      "gpu_hours": 263.92,
+      "share_of_quota": 1.17
+     },
+     {
+      "tenant": "t3",
+      "gpu_hours": 269.57,
+      "share_of_quota": 1.195
+     }
+    ],
+    "carbon_deferred_kinds": [],
+    "carbon_source": "recorded"
+   },
+   "1": {
+    "config": {
+     "trace": "openb",
+     "nodes": 8,
+     "hours": 24.0,
+     "strategy": "spread",
+     "reclaim": true,
+     "tenants": 4,
+     "quota_fraction": 0.8,
+     "cycle_s": 30.0,
+     "checkpoint_minutes": 10.0,
+     "mtbf_hours": 0.0,
+     "repair_hours": 4.0,
+     "dishonest_fraction": 0.0,
+     "verification": true,
+     "min_runtime_s": 120.0,
+     "seed": 1,
+     "max_jobs": 20000,
+     "synthetic_load": 0.85,
+     "cents_per_ref_hour": 100.0,
+     "carbon": "recorded",
+     "carbon_aware": false,
+     "carbon_defer_hours": 6.0
+    },
+    "trace": {
+     "trace": "Alibaba openb (ATC 2023 GPU-sharing trace), replayed in creation order",
+     "pods_replayed": 1847,
+     "first_pod": "openb-pod-3090",
+     "arrivals": "compressed linearly to offer 85% of sampled capacity over 24 h",
+     "kept_from_trace": [
+      "gpu count",
+      "fractional gpu request",
+      "qos class",
+      "duration"
+     ],
+     "model_mapping": {
+      "P100": "v100-16",
+      "V100M16": "v100-16",
+      "V100M32": "v100-32",
+      "T4": "tesla-t4",
+      "A10": "rtx-a6000",
+      "G2": "v100-32",
+      "G3": "v100-32"
+     },
+     "sampled_nodes": 8,
+     "sampled_gpus": 58
+    },
+    "capacity_gpus": 58.0,
+    "tenant_quota_gpus": 11.6,
+    "provenance": "simulated",
+    "runtime_s": 30.93,
+    "summary": {
+     "jobs_arrived": 1847,
+     "jobs_completed": 1644,
+     "jobs_waiting_at_end": 134,
+     "allocation_rate": 0.8749,
+     "busy_rate": 0.5393,
+     "mean_fragmentation": 0.8726,
+     "preemptions": 2701,
+     "gpu_failures": 0,
+     "lost_gpu_hours": 106.61,
+     "energy_kwh": 202.1,
+     "carbon_kg": 30.2,
+     "mean_power_kw": 8.42,
+     "jain_fairness": 0.9964,
+     "scheduling_cycles": 2648,
+     "mean_carbon_g_kwh": 149.6,
+     "carbon_deferred_jobs": 0,
+     "longest_deferral_h": 0.0
+    },
+    "wait_seconds": {
+     "batch": {
+      "p50": 25.0,
+      "p95": 12674.9,
+      "n": 701
+     },
+     "inference": {
+      "p50": 24.0,
+      "p95": 3246.8,
+      "n": 986
+     },
+     "train": {
+      "p50": 24.8,
+      "p95": 374.1,
+      "n": 26
+     }
+    },
+    "tenants": [
+     {
+      "tenant": "t0",
+      "gpu_hours": 302.14,
+      "share_of_quota": 1.085
+     },
+     {
+      "tenant": "t1",
+      "gpu_hours": 310.26,
+      "share_of_quota": 1.114
+     },
+     {
+      "tenant": "t2",
+      "gpu_hours": 277.28,
+      "share_of_quota": 0.996
+     },
+     {
+      "tenant": "t3",
+      "gpu_hours": 328.2,
+      "share_of_quota": 1.179
+     }
+    ],
+    "carbon_deferred_kinds": [],
+    "carbon_source": "recorded"
+   },
+   "5": {
+    "config": {
+     "trace": "openb",
+     "nodes": 8,
+     "hours": 24.0,
+     "strategy": "spread",
+     "reclaim": true,
+     "tenants": 4,
+     "quota_fraction": 0.8,
+     "cycle_s": 30.0,
+     "checkpoint_minutes": 10.0,
+     "mtbf_hours": 0.0,
+     "repair_hours": 4.0,
+     "dishonest_fraction": 0.0,
+     "verification": true,
+     "min_runtime_s": 120.0,
+     "seed": 5,
+     "max_jobs": 20000,
+     "synthetic_load": 0.85,
+     "cents_per_ref_hour": 100.0,
+     "carbon": "recorded",
+     "carbon_aware": false,
+     "carbon_defer_hours": 6.0
+    },
+    "trace": {
+     "trace": "Alibaba openb (ATC 2023 GPU-sharing trace), replayed in creation order",
+     "pods_replayed": 1448,
+     "first_pod": "openb-pod-7341",
+     "arrivals": "compressed linearly to offer 85% of sampled capacity over 24 h",
+     "kept_from_trace": [
+      "gpu count",
+      "fractional gpu request",
+      "qos class",
+      "duration"
+     ],
+     "model_mapping": {
+      "P100": "v100-16",
+      "V100M16": "v100-16",
+      "V100M32": "v100-32",
+      "T4": "tesla-t4",
+      "A10": "rtx-a6000",
+      "G2": "v100-32",
+      "G3": "v100-32"
+     },
+     "sampled_nodes": 8,
+     "sampled_gpus": 37
+    },
+    "capacity_gpus": 37.0,
+    "tenant_quota_gpus": 7.4,
+    "provenance": "simulated",
+    "runtime_s": 32.81,
+    "summary": {
+     "jobs_arrived": 1448,
+     "jobs_completed": 903,
+     "jobs_waiting_at_end": 459,
+     "allocation_rate": 0.5729,
+     "busy_rate": 0.3471,
+     "mean_fragmentation": 0.7851,
+     "preemptions": 1995,
+     "gpu_failures": 0,
+     "lost_gpu_hours": 36.32,
+     "energy_kwh": 87.6,
+     "carbon_kg": 12.7,
+     "mean_power_kw": 3.65,
+     "jain_fairness": 0.9777,
+     "scheduling_cycles": 833,
+     "mean_carbon_g_kwh": 145.2,
+     "carbon_deferred_jobs": 0,
+     "longest_deferral_h": 0.0
+    },
+    "wait_seconds": {
+     "batch": {
+      "p50": 3963.7,
+      "p95": 15767.3,
+      "n": 431
+     },
+     "inference": {
+      "p50": 5058.1,
+      "p95": 11185.4,
+      "n": 548
+     },
+     "train": {
+      "p50": 570.9,
+      "p95": 19114.4,
+      "n": 10
+     }
+    },
+    "tenants": [
+     {
+      "tenant": "t0",
+      "gpu_hours": 135.18,
+      "share_of_quota": 0.761
+     },
+     {
+      "tenant": "t1",
+      "gpu_hours": 100.52,
+      "share_of_quota": 0.566
+     },
+     {
+      "tenant": "t2",
+      "gpu_hours": 120.34,
+      "share_of_quota": 0.678
+     },
+     {
+      "tenant": "t3",
+      "gpu_hours": 152.73,
+      "share_of_quota": 0.86
+     }
+    ],
+    "carbon_deferred_kinds": [],
+    "carbon_source": "recorded"
+   }
+  },
+  "binpack_no_reclaim": {
+   "2": {
+    "config": {
+     "trace": "openb",
+     "nodes": 8,
+     "hours": 24.0,
+     "strategy": "binpack",
+     "reclaim": false,
+     "tenants": 4,
+     "quota_fraction": 0.8,
+     "cycle_s": 30.0,
+     "checkpoint_minutes": 10.0,
+     "mtbf_hours": 0.0,
+     "repair_hours": 4.0,
+     "dishonest_fraction": 0.0,
+     "verification": true,
+     "min_runtime_s": 120.0,
+     "seed": 2,
+     "max_jobs": 20000,
+     "synthetic_load": 0.85,
+     "cents_per_ref_hour": 100.0,
+     "carbon": "recorded",
+     "carbon_aware": false,
+     "carbon_defer_hours": 6.0
+    },
+    "trace": {
+     "trace": "Alibaba openb (ATC 2023 GPU-sharing trace), replayed in creation order",
+     "pods_replayed": 1325,
+     "first_pod": "openb-pod-3524",
+     "arrivals": "compressed linearly to offer 85% of sampled capacity over 24 h",
+     "kept_from_trace": [
+      "gpu count",
+      "fractional gpu request",
+      "qos class",
+      "duration"
+     ],
+     "model_mapping": {
+      "P100": "v100-16",
+      "V100M16": "v100-16",
+      "V100M32": "v100-32",
+      "T4": "tesla-t4",
+      "A10": "rtx-a6000",
+      "G2": "v100-32",
+      "G3": "v100-32"
+     },
+     "sampled_nodes": 8,
+     "sampled_gpus": 45
+    },
+    "capacity_gpus": 45.0,
+    "tenant_quota_gpus": 9.0,
+    "provenance": "simulated",
+    "runtime_s": 3.68,
+    "summary": {
+     "jobs_arrived": 1325,
+     "jobs_completed": 1128,
+     "jobs_waiting_at_end": 154,
+     "allocation_rate": 0.7202,
+     "busy_rate": 0.4564,
+     "mean_fragmentation": 0.4118,
+     "preemptions": 0,
+     "gpu_failures": 0,
+     "lost_gpu_hours": 0.0,
+     "energy_kwh": 132.0,
+     "carbon_kg": 19.9,
+     "mean_power_kw": 5.5,
+     "jain_fairness": 0.997,
+     "scheduling_cycles": 1982,
+     "mean_carbon_g_kwh": 151.1,
+     "carbon_deferred_jobs": 0,
+     "longest_deferral_h": 0.0
+    },
+    "wait_seconds": {
+     "batch": {
+      "p50": 13.2,
+      "p95": 29.5,
+      "n": 484
+     },
+     "inference": {
+      "p50": 1179.0,
+      "p95": 13357.4,
+      "n": 666
+     },
+     "train": {
+      "p50": 12.7,
+      "p95": 3382.2,
+      "n": 21
+     }
+    },
+    "tenants": [
+     {
+      "tenant": "t0",
+      "gpu_hours": 200.86,
+      "share_of_quota": 0.93
+     },
+     {
+      "tenant": "t1",
+      "gpu_hours": 192.76,
+      "share_of_quota": 0.892
+     },
+     {
+      "tenant": "t2",
+      "gpu_hours": 177.83,
+      "share_of_quota": 0.823
+     },
+     {
+      "tenant": "t3",
+      "gpu_hours": 206.4,
+      "share_of_quota": 0.956
+     }
+    ],
+    "carbon_deferred_kinds": [],
+    "carbon_source": "recorded"
+   },
+   "1": {
+    "config": {
+     "trace": "openb",
+     "nodes": 8,
+     "hours": 24.0,
+     "strategy": "binpack",
+     "reclaim": false,
+     "tenants": 4,
+     "quota_fraction": 0.8,
+     "cycle_s": 30.0,
+     "checkpoint_minutes": 10.0,
+     "mtbf_hours": 0.0,
+     "repair_hours": 4.0,
+     "dishonest_fraction": 0.0,
+     "verification": true,
+     "min_runtime_s": 120.0,
+     "seed": 1,
+     "max_jobs": 20000,
+     "synthetic_load": 0.85,
+     "cents_per_ref_hour": 100.0,
+     "carbon": "recorded",
+     "carbon_aware": false,
+     "carbon_defer_hours": 6.0
+    },
+    "trace": {
+     "trace": "Alibaba openb (ATC 2023 GPU-sharing trace), replayed in creation order",
+     "pods_replayed": 1847,
+     "first_pod": "openb-pod-3090",
+     "arrivals": "compressed linearly to offer 85% of sampled capacity over 24 h",
+     "kept_from_trace": [
+      "gpu count",
+      "fractional gpu request",
+      "qos class",
+      "duration"
+     ],
+     "model_mapping": {
+      "P100": "v100-16",
+      "V100M16": "v100-16",
+      "V100M32": "v100-32",
+      "T4": "tesla-t4",
+      "A10": "rtx-a6000",
+      "G2": "v100-32",
+      "G3": "v100-32"
+     },
+     "sampled_nodes": 8,
+     "sampled_gpus": 58
+    },
+    "capacity_gpus": 58.0,
+    "tenant_quota_gpus": 11.6,
+    "provenance": "simulated",
+    "runtime_s": 8.98,
+    "summary": {
+     "jobs_arrived": 1847,
+     "jobs_completed": 1426,
+     "jobs_waiting_at_end": 379,
+     "allocation_rate": 0.7907,
+     "busy_rate": 0.5401,
+     "mean_fragmentation": 0.4508,
+     "preemptions": 0,
+     "gpu_failures": 0,
+     "lost_gpu_hours": 0.0,
+     "energy_kwh": 202.0,
+     "carbon_kg": 30.2,
+     "mean_power_kw": 8.42,
+     "jain_fairness": 0.9919,
+     "scheduling_cycles": 2215,
+     "mean_carbon_g_kwh": 149.5,
+     "carbon_deferred_jobs": 0,
+     "longest_deferral_h": 0.0
+    },
+    "wait_seconds": {
+     "batch": {
+      "p50": 14.1,
+      "p95": 165.3,
+      "n": 739
+     },
+     "inference": {
+      "p50": 2065.9,
+      "p95": 45181.2,
+      "n": 700
+     },
+     "train": {
+      "p50": 19.9,
+      "p95": 1084.7,
+      "n": 29
+     }
+    },
+    "tenants": [
+     {
+      "tenant": "t0",
+      "gpu_hours": 271.74,
+      "share_of_quota": 0.976
+     },
+     {
+      "tenant": "t1",
+      "gpu_hours": 273.25,
+      "share_of_quota": 0.982
+     },
+     {
+      "tenant": "t2",
+      "gpu_hours": 242.83,
+      "share_of_quota": 0.872
+     },
+     {
+      "tenant": "t3",
+      "gpu_hours": 312.85,
+      "share_of_quota": 1.124
+     }
+    ],
+    "carbon_deferred_kinds": [],
+    "carbon_source": "recorded"
+   },
+   "3": {
+    "config": {
+     "trace": "openb",
+     "nodes": 8,
+     "hours": 24.0,
+     "strategy": "binpack",
+     "reclaim": false,
+     "tenants": 4,
+     "quota_fraction": 0.8,
+     "cycle_s": 30.0,
+     "checkpoint_minutes": 10.0,
+     "mtbf_hours": 0.0,
+     "repair_hours": 4.0,
+     "dishonest_fraction": 0.0,
+     "verification": true,
+     "min_runtime_s": 120.0,
+     "seed": 3,
+     "max_jobs": 20000,
+     "synthetic_load": 0.85,
+     "cents_per_ref_hour": 100.0,
+     "carbon": "recorded",
+     "carbon_aware": false,
+     "carbon_defer_hours": 6.0
+    },
+    "trace": {
+     "trace": "Alibaba openb (ATC 2023 GPU-sharing trace), replayed in creation order",
+     "pods_replayed": 1609,
+     "first_pod": "openb-pod-5017",
+     "arrivals": "compressed linearly to offer 85% of sampled capacity over 24 h",
+     "kept_from_trace": [
+      "gpu count",
+      "fractional gpu request",
+      "qos class",
+      "duration"
+     ],
+     "model_mapping": {
+      "P100": "v100-16",
+      "V100M16": "v100-16",
+      "V100M32": "v100-32",
+      "T4": "tesla-t4",
+      "A10": "rtx-a6000",
+      "G2": "v100-32",
+      "G3": "v100-32"
+     },
+     "sampled_nodes": 8,
+     "sampled_gpus": 47
+    },
+    "capacity_gpus": 47.0,
+    "tenant_quota_gpus": 9.4,
+    "provenance": "simulated",
+    "runtime_s": 12.39,
+    "summary": {
+     "jobs_arrived": 1609,
+     "jobs_completed": 1003,
+     "jobs_waiting_at_end": 571,
+     "allocation_rate": 0.8108,
+     "busy_rate": 0.5788,
+     "mean_fragmentation": 0.4355,
+     "preemptions": 0,
+     "gpu_failures": 0,
+     "lost_gpu_hours": 0.0,
+     "energy_kwh": 178.1,
+     "carbon_kg": 26.9,
+     "mean_power_kw": 7.42,
+     "jain_fairness": 0.9894,
+     "scheduling_cycles": 2068,
+     "mean_carbon_g_kwh": 150.8,
+     "carbon_deferred_jobs": 0,
+     "longest_deferral_h": 0.0
+    },
+    "wait_seconds": {
+     "batch": {
+      "p50": 15.3,
+      "p95": 489.7,
+      "n": 424
+     },
+     "inference": {
+      "p50": 1381.6,
+      "p95": 26567.1,
+      "n": 586
+     },
+     "train": {
+      "p50": 18.3,
+      "p95": 909.7,
+      "n": 28
+     }
+    },
+    "tenants": [
+     {
+      "tenant": "t0",
+      "gpu_hours": 216.47,
+      "share_of_quota": 0.96
+     },
+     {
+      "tenant": "t1",
+      "gpu_hours": 202.7,
+      "share_of_quota": 0.898
+     },
+     {
+      "tenant": "t2",
+      "gpu_hours": 229.13,
+      "share_of_quota": 1.016
+     },
+     {
+      "tenant": "t3",
+      "gpu_hours": 266.29,
+      "share_of_quota": 1.18
+     }
+    ],
+    "carbon_deferred_kinds": [],
+    "carbon_source": "recorded"
+   },
+   "4": {
+    "config": {
+     "trace": "openb",
+     "nodes": 8,
+     "hours": 24.0,
+     "strategy": "binpack",
+     "reclaim": false,
+     "tenants": 4,
+     "quota_fraction": 0.8,
+     "cycle_s": 30.0,
+     "checkpoint_minutes": 10.0,
+     "mtbf_hours": 0.0,
+     "repair_hours": 4.0,
+     "dishonest_fraction": 0.0,
+     "verification": true,
+     "min_runtime_s": 120.0,
+     "seed": 4,
+     "max_jobs": 20000,
+     "synthetic_load": 0.85,
+     "cents_per_ref_hour": 100.0,
+     "carbon": "recorded",
+     "carbon_aware": false,
+     "carbon_defer_hours": 6.0
+    },
+    "trace": {
+     "trace": "Alibaba openb (ATC 2023 GPU-sharing trace), replayed in creation order",
+     "pods_replayed": 1114,
+     "first_pod": "openb-pod-7870",
+     "arrivals": "compressed linearly to offer 85% of sampled capacity over 24 h",
+     "kept_from_trace": [
+      "gpu count",
+      "fractional gpu request",
+      "qos class",
+      "duration"
+     ],
+     "model_mapping": {
+      "P100": "v100-16",
+      "V100M16": "v100-16",
+      "V100M32": "v100-32",
+      "T4": "tesla-t4",
+      "A10": "rtx-a6000",
+      "G2": "v100-32",
+      "G3": "v100-32"
+     },
+     "sampled_nodes": 8,
+     "sampled_gpus": 39
+    },
+    "capacity_gpus": 39.0,
+    "tenant_quota_gpus": 7.8,
+    "provenance": "simulated",
+    "runtime_s": 10.06,
+    "summary": {
+     "jobs_arrived": 1114,
+     "jobs_completed": 386,
+     "jobs_waiting_at_end": 666,
+     "allocation_rate": 0.3507,
+     "busy_rate": 0.1982,
+     "mean_fragmentation": 0.7618,
+     "preemptions": 0,
+     "gpu_failures": 0,
+     "lost_gpu_hours": 0.0,
+     "energy_kwh": 61.2,
+     "carbon_kg": 8.4,
+     "mean_power_kw": 2.55,
+     "jain_fairness": 0.9457,
+     "scheduling_cycles": 325,
+     "mean_carbon_g_kwh": 137.5,
+     "carbon_deferred_jobs": 0,
+     "longest_deferral_h": 0.0
+    },
+    "wait_seconds": {
+     "batch": {
+      "p50": 391.0,
+      "p95": 3652.5,
+      "n": 280
+     },
+     "inference": {
+      "p50": 454.6,
+      "p95": 3216.1,
+      "n": 165
+     },
+     "train": {
+      "p50": 3097.3,
+      "p95": 3741.3,
+      "n": 3
+     }
+    },
+    "tenants": [
+     {
+      "tenant": "t0",
+      "gpu_hours": 109.49,
+      "share_of_quota": 0.585
+     },
+     {
+      "tenant": "t1",
+      "gpu_hours": 66.69,
+      "share_of_quota": 0.356
+     },
+     {
+      "tenant": "t2",
+      "gpu_hours": 91.67,
+      "share_of_quota": 0.49
+     },
+     {
+      "tenant": "t3",
+      "gpu_hours": 60.44,
+      "share_of_quota": 0.323
+     }
+    ],
+    "carbon_deferred_kinds": [],
+    "carbon_source": "recorded"
+   },
+   "5": {
+    "config": {
+     "trace": "openb",
+     "nodes": 8,
+     "hours": 24.0,
+     "strategy": "binpack",
+     "reclaim": false,
+     "tenants": 4,
+     "quota_fraction": 0.8,
+     "cycle_s": 30.0,
+     "checkpoint_minutes": 10.0,
+     "mtbf_hours": 0.0,
+     "repair_hours": 4.0,
+     "dishonest_fraction": 0.0,
+     "verification": true,
+     "min_runtime_s": 120.0,
+     "seed": 5,
+     "max_jobs": 20000,
+     "synthetic_load": 0.85,
+     "cents_per_ref_hour": 100.0,
+     "carbon": "recorded",
+     "carbon_aware": false,
+     "carbon_defer_hours": 6.0
+    },
+    "trace": {
+     "trace": "Alibaba openb (ATC 2023 GPU-sharing trace), replayed in creation order",
+     "pods_replayed": 1448,
+     "first_pod": "openb-pod-7341",
+     "arrivals": "compressed linearly to offer 85% of sampled capacity over 24 h",
+     "kept_from_trace": [
+      "gpu count",
+      "fractional gpu request",
+      "qos class",
+      "duration"
+     ],
+     "model_mapping": {
+      "P100": "v100-16",
+      "V100M16": "v100-16",
+      "V100M32": "v100-32",
+      "T4": "tesla-t4",
+      "A10": "rtx-a6000",
+      "G2": "v100-32",
+      "G3": "v100-32"
+     },
+     "sampled_nodes": 8,
+     "sampled_gpus": 37
+    },
+    "capacity_gpus": 37.0,
+    "tenant_quota_gpus": 7.4,
+    "provenance": "simulated",
+    "runtime_s": 12.53,
+    "summary": {
+     "jobs_arrived": 1448,
+     "jobs_completed": 869,
+     "jobs_waiting_at_end": 520,
+     "allocation_rate": 0.5279,
+     "busy_rate": 0.3183,
+     "mean_fragmentation": 0.6035,
+     "preemptions": 0,
+     "gpu_failures": 0,
+     "lost_gpu_hours": 0.0,
+     "energy_kwh": 79.9,
+     "carbon_kg": 11.4,
+     "mean_power_kw": 3.33,
+     "jain_fairness": 0.9773,
+     "scheduling_cycles": 888,
+     "mean_carbon_g_kwh": 142.9,
+     "carbon_deferred_jobs": 0,
+     "longest_deferral_h": 0.0
+    },
+    "wait_seconds": {
+     "batch": {
+      "p50": 715.3,
+      "p95": 5857.1,
+      "n": 412
+     },
+     "inference": {
+      "p50": 10506.0,
+      "p95": 16741.3,
+      "n": 511
+     },
+     "train": {
+      "p50": 45.3,
+      "p95": 19039.4,
+      "n": 5
+     }
+    },
+    "tenants": [
+     {
+      "tenant": "t0",
+      "gpu_hours": 132.8,
+      "share_of_quota": 0.748
+     },
+     {
+      "tenant": "t1",
+      "gpu_hours": 91.25,
+      "share_of_quota": 0.514
+     },
+     {
+      "tenant": "t2",
+      "gpu_hours": 110.02,
+      "share_of_quota": 0.619
+     },
+     {
+      "tenant": "t3",
+      "gpu_hours": 134.67,
+      "share_of_quota": 0.758
+     }
+    ],
+    "carbon_deferred_kinds": [],
+    "carbon_source": "recorded"
+   }
+  },
+  "dishonest_verified": {
+   "2": {
+    "config": {
+     "trace": "openb",
+     "nodes": 8,
+     "hours": 24.0,
+     "strategy": "binpack",
+     "reclaim": true,
+     "tenants": 4,
+     "quota_fraction": 0.8,
+     "cycle_s": 30.0,
+     "checkpoint_minutes": 10.0,
+     "mtbf_hours": 0.0,
+     "repair_hours": 4.0,
+     "dishonest_fraction": 0.25,
+     "verification": true,
+     "min_runtime_s": 120.0,
+     "seed": 2,
+     "max_jobs": 20000,
+     "synthetic_load": 0.85,
+     "cents_per_ref_hour": 100.0,
+     "carbon": "recorded",
+     "carbon_aware": false,
+     "carbon_defer_hours": 6.0
+    },
+    "trace": {
+     "trace": "Alibaba openb (ATC 2023 GPU-sharing trace), replayed in creation order",
+     "pods_replayed": 1325,
+     "first_pod": "openb-pod-3524",
+     "arrivals": "compressed linearly to offer 85% of sampled capacity over 24 h",
+     "kept_from_trace": [
+      "gpu count",
+      "fractional gpu request",
+      "qos class",
+      "duration"
+     ],
+     "model_mapping": {
+      "P100": "v100-16",
+      "V100M16": "v100-16",
+      "V100M32": "v100-32",
+      "T4": "tesla-t4",
+      "A10": "rtx-a6000",
+      "G2": "v100-32",
+      "G3": "v100-32"
+     },
+     "sampled_nodes": 8,
+     "sampled_gpus": 45
+    },
+    "capacity_gpus": 45.0,
+    "tenant_quota_gpus": 9.0,
+    "provenance": "simulated",
+    "runtime_s": 14.53,
+    "summary": {
+     "jobs_arrived": 1325,
+     "jobs_completed": 1219,
+     "jobs_waiting_at_end": 43,
+     "allocation_rate": 0.7818,
+     "busy_rate": 0.4812,
+     "mean_fragmentation": 0.7254,
+     "preemptions": 2214,
+     "gpu_failures": 0,
+     "lost_gpu_hours": 65.83,
+     "energy_kwh": 139.9,
+     "carbon_kg": 21.1,
+     "mean_power_kw": 5.83,
+     "jain_fairness": 0.9966,
+     "scheduling_cycles": 2302,
+     "mean_carbon_g_kwh": 150.6,
+     "carbon_deferred_jobs": 0,
+     "longest_deferral_h": 0.0
+    },
+    "wait_seconds": {
+     "batch": {
+      "p50": 27.2,
+      "p95": 4044.7,
+      "n": 447
+     },
+     "inference": {
+      "p50": 23.1,
+      "p95": 4535.5,
+      "n": 815
+     },
+     "train": {
+      "p50": 72.7,
+      "p95": 1786.6,
+      "n": 20
+     }
+    },
+    "tenants": [
+     {
+      "tenant": "t0",
+      "gpu_hours": 210.6,
+      "share_of_quota": 0.975
+     },
+     {
+      "tenant": "t1",
+      "gpu_hours": 209.8,
+      "share_of_quota": 0.971
+     },
+     {
+      "tenant": "t2",
+      "gpu_hours": 194.56,
+      "share_of_quota": 0.901
+     },
+     {
+      "tenant": "t3",
+      "gpu_hours": 229.4,
+      "share_of_quota": 1.062
+     }
+    ],
+    "carbon_deferred_kinds": [],
+    "integrity": {
+     "dishonest_nodes": 2,
+     "verification": true,
+     "challenges": 1573,
+     "detections": 3,
+     "nodes_caught": 2,
+     "mean_hours_to_catch": 0.17,
+     "honest_gpu_hours_billed": 843.74,
+     "fake_gpu_hours_billed": 0.61,
+     "fake_share_of_billing": 0.0007
+    },
+    "carbon_source": "recorded"
+   },
+   "4": {
+    "config": {
+     "trace": "openb",
+     "nodes": 8,
+     "hours": 24.0,
+     "strategy": "binpack",
+     "reclaim": true,
+     "tenants": 4,
+     "quota_fraction": 0.8,
+     "cycle_s": 30.0,
+     "checkpoint_minutes": 10.0,
+     "mtbf_hours": 0.0,
+     "repair_hours": 4.0,
+     "dishonest_fraction": 0.25,
+     "verification": true,
+     "min_runtime_s": 120.0,
+     "seed": 4,
+     "max_jobs": 20000,
+     "synthetic_load": 0.85,
+     "cents_per_ref_hour": 100.0,
+     "carbon": "recorded",
+     "carbon_aware": false,
+     "carbon_defer_hours": 6.0
+    },
+    "trace": {
+     "trace": "Alibaba openb (ATC 2023 GPU-sharing trace), replayed in creation order",
+     "pods_replayed": 1114,
+     "first_pod": "openb-pod-7870",
+     "arrivals": "compressed linearly to offer 85% of sampled capacity over 24 h",
+     "kept_from_trace": [
+      "gpu count",
+      "fractional gpu request",
+      "qos class",
+      "duration"
+     ],
+     "model_mapping": {
+      "P100": "v100-16",
+      "V100M16": "v100-16",
+      "V100M32": "v100-32",
+      "T4": "tesla-t4",
+      "A10": "rtx-a6000",
+      "G2": "v100-32",
+      "G3": "v100-32"
+     },
+     "sampled_nodes": 8,
+     "sampled_gpus": 39
+    },
+    "capacity_gpus": 39.0,
+    "tenant_quota_gpus": 7.8,
+    "provenance": "simulated",
+    "runtime_s": 14.76,
+    "summary": {
+     "jobs_arrived": 1114,
+     "jobs_completed": 306,
+     "jobs_waiting_at_end": 762,
+     "allocation_rate": 0.3322,
+     "busy_rate": 0.1766,
+     "mean_fragmentation": 0.8079,
+     "preemptions": 89,
+     "gpu_failures": 0,
+     "lost_gpu_hours": 3.98,
+     "energy_kwh": 59.7,
+     "carbon_kg": 8.5,
+     "mean_power_kw": 2.49,
+     "jain_fairness": 0.9556,
+     "scheduling_cycles": 371,
+     "mean_carbon_g_kwh": 142.4,
+     "carbon_deferred_jobs": 0,
+     "longest_deferral_h": 0.0
+    },
+    "wait_seconds": {
+     "batch": {
+      "p50": 733.9,
+      "p95": 5413.5,
+      "n": 170
+     },
+     "inference": {
+      "p50": 311.2,
+      "p95": 2812.8,
+      "n": 180
+     },
+     "train": {
+      "p50": 6205.3,
+      "p95": 6205.3,
+      "n": 2
+     }
+    },
+    "tenants": [
+     {
+      "tenant": "t0",
+      "gpu_hours": 98.88,
+      "share_of_quota": 0.528
+     },
+     {
+      "tenant": "t1",
+      "gpu_hours": 63.68,
+      "share_of_quota": 0.34
+     },
+     {
+      "tenant": "t2",
+      "gpu_hours": 89.25,
+      "share_of_quota": 0.477
+     },
+     {
+      "tenant": "t3",
+      "gpu_hours": 59.12,
+      "share_of_quota": 0.316
+     }
+    ],
+    "carbon_deferred_kinds": [],
+    "integrity": {
+     "dishonest_nodes": 2,
+     "verification": true,
+     "challenges": 678,
+     "detections": 6,
+     "nodes_caught": 2,
+     "mean_hours_to_catch": 0.17,
+     "honest_gpu_hours_billed": 309.48,
+     "fake_gpu_hours_billed": 1.45,
+     "fake_share_of_billing": 0.0047
+    },
+    "carbon_source": "recorded"
+   },
+   "5": {
+    "config": {
+     "trace": "openb",
+     "nodes": 8,
+     "hours": 24.0,
+     "strategy": "binpack",
+     "reclaim": true,
+     "tenants": 4,
+     "quota_fraction": 0.8,
+     "cycle_s": 30.0,
+     "checkpoint_minutes": 10.0,
+     "mtbf_hours": 0.0,
+     "repair_hours": 4.0,
+     "dishonest_fraction": 0.25,
+     "verification": true,
+     "min_runtime_s": 120.0,
+     "seed": 5,
+     "max_jobs": 20000,
+     "synthetic_load": 0.85,
+     "cents_per_ref_hour": 100.0,
+     "carbon": "recorded",
+     "carbon_aware": false,
+     "carbon_defer_hours": 6.0
+    },
+    "trace": {
+     "trace": "Alibaba openb (ATC 2023 GPU-sharing trace), replayed in creation order",
+     "pods_replayed": 1448,
+     "first_pod": "openb-pod-7341",
+     "arrivals": "compressed linearly to offer 85% of sampled capacity over 24 h",
+     "kept_from_trace": [
+      "gpu count",
+      "fractional gpu request",
+      "qos class",
+      "duration"
+     ],
+     "model_mapping": {
+      "P100": "v100-16",
+      "V100M16": "v100-16",
+      "V100M32": "v100-32",
+      "T4": "tesla-t4",
+      "A10": "rtx-a6000",
+      "G2": "v100-32",
+      "G3": "v100-32"
+     },
+     "sampled_nodes": 8,
+     "sampled_gpus": 37
+    },
+    "capacity_gpus": 37.0,
+    "tenant_quota_gpus": 7.4,
+    "provenance": "simulated",
+    "runtime_s": 51.02,
+    "summary": {
+     "jobs_arrived": 1448,
+     "jobs_completed": 802,
+     "jobs_waiting_at_end": 607,
+     "allocation_rate": 0.5152,
+     "busy_rate": 0.3,
+     "mean_fragmentation": 0.724,
+     "preemptions": 135,
+     "gpu_failures": 0,
+     "lost_gpu_hours": 4.68,
+     "energy_kwh": 76.4,
+     "carbon_kg": 11.3,
+     "mean_power_kw": 3.18,
+     "jain_fairness": 0.9747,
+     "scheduling_cycles": 922,
+     "mean_carbon_g_kwh": 148.0,
+     "carbon_deferred_jobs": 0,
+     "longest_deferral_h": 0.0
+    },
+    "wait_seconds": {
+     "batch": {
+      "p50": 16340.4,
+      "p95": 21166.4,
+      "n": 320
+     },
+     "inference": {
+      "p50": 8730.3,
+      "p95": 13940.9,
+      "n": 516
+     },
+     "train": {
+      "p50": 45.3,
+      "p95": 33798.4,
+      "n": 5
+     }
+    },
+    "tenants": [
+     {
+      "tenant": "t0",
+      "gpu_hours": 119.64,
+      "share_of_quota": 0.674
+     },
+     {
+      "tenant": "t1",
+      "gpu_hours": 88.73,
+      "share_of_quota": 0.5
+     },
+     {
+      "tenant": "t2",
+      "gpu_hours": 109.32,
+      "share_of_quota": 0.616
+     },
+     {
+      "tenant": "t3",
+      "gpu_hours": 139.77,
+      "share_of_quota": 0.787
+     }
+    ],
+    "carbon_deferred_kinds": [],
+    "integrity": {
+     "dishonest_nodes": 2,
+     "verification": true,
+     "challenges": 920,
+     "detections": 6,
+     "nodes_caught": 2,
+     "mean_hours_to_catch": 0.17,
+     "honest_gpu_hours_billed": 455.78,
+     "fake_gpu_hours_billed": 1.67,
+     "fake_share_of_billing": 0.0037
+    },
+    "carbon_source": "recorded"
+   },
+   "3": {
+    "config": {
+     "trace": "openb",
+     "nodes": 8,
+     "hours": 24.0,
+     "strategy": "binpack",
+     "reclaim": true,
+     "tenants": 4,
+     "quota_fraction": 0.8,
+     "cycle_s": 30.0,
+     "checkpoint_minutes": 10.0,
+     "mtbf_hours": 0.0,
+     "repair_hours": 4.0,
+     "dishonest_fraction": 0.25,
+     "verification": true,
+     "min_runtime_s": 120.0,
+     "seed": 3,
+     "max_jobs": 20000,
+     "synthetic_load": 0.85,
+     "cents_per_ref_hour": 100.0,
+     "carbon": "recorded",
+     "carbon_aware": false,
+     "carbon_defer_hours": 6.0
+    },
+    "trace": {
+     "trace": "Alibaba openb (ATC 2023 GPU-sharing trace), replayed in creation order",
+     "pods_replayed": 1609,
+     "first_pod": "openb-pod-5017",
+     "arrivals": "compressed linearly to offer 85% of sampled capacity over 24 h",
+     "kept_from_trace": [
+      "gpu count",
+      "fractional gpu request",
+      "qos class",
+      "duration"
+     ],
+     "model_mapping": {
+      "P100": "v100-16",
+      "V100M16": "v100-16",
+      "V100M32": "v100-32",
+      "T4": "tesla-t4",
+      "A10": "rtx-a6000",
+      "G2": "v100-32",
+      "G3": "v100-32"
+     },
+     "sampled_nodes": 8,
+     "sampled_gpus": 47
+    },
+    "capacity_gpus": 47.0,
+    "tenant_quota_gpus": 9.4,
+    "provenance": "simulated",
+    "runtime_s": 83.47,
+    "summary": {
+     "jobs_arrived": 1609,
+     "jobs_completed": 1232,
+     "jobs_waiting_at_end": 324,
+     "allocation_rate": 0.6366,
+     "busy_rate": 0.3276,
+     "mean_fragmentation": 0.7314,
+     "preemptions": 619,
+     "gpu_failures": 0,
+     "lost_gpu_hours": 30.11,
+     "energy_kwh": 115.9,
+     "carbon_kg": 17.3,
+     "mean_power_kw": 4.83,
+     "jain_fairness": 0.9992,
+     "scheduling_cycles": 2334,
+     "mean_carbon_g_kwh": 149.5,
+     "carbon_deferred_jobs": 0,
+     "longest_deferral_h": 0.0
+    },
+    "wait_seconds": {
+     "batch": {
+      "p50": 1218.1,
+      "p95": 18281.7,
+      "n": 254
+     },
+     "inference": {
+      "p50": 776.3,
+      "p95": 12461.2,
+      "n": 1017
+     },
+     "train": {
+      "p50": 2181.5,
+      "p95": 22080.4,
+      "n": 14
+     }
+    },
+    "tenants": [
+     {
+      "tenant": "t0",
+      "gpu_hours": 177.68,
+      "share_of_quota": 0.788
+     },
+     {
+      "tenant": "t1",
+      "gpu_hours": 173.73,
+      "share_of_quota": 0.77
+     },
+     {
+      "tenant": "t2",
+      "gpu_hours": 179.05,
+      "share_of_quota": 0.794
+     },
+     {
+      "tenant": "t3",
+      "gpu_hours": 187.6,
+      "share_of_quota": 0.832
+     }
+    ],
+    "carbon_deferred_kinds": [],
+    "integrity": {
+     "dishonest_nodes": 2,
+     "verification": true,
+     "challenges": 1231,
+     "detections": 9,
+     "nodes_caught": 2,
+     "mean_hours_to_catch": 0.42,
+     "honest_gpu_hours_billed": 715.2,
+     "fake_gpu_hours_billed": 2.86,
+     "fake_share_of_billing": 0.004
+    },
+    "carbon_source": "recorded"
+   },
+   "1": {
+    "config": {
+     "trace": "openb",
+     "nodes": 8,
+     "hours": 24.0,
+     "strategy": "binpack",
+     "reclaim": true,
+     "tenants": 4,
+     "quota_fraction": 0.8,
+     "cycle_s": 30.0,
+     "checkpoint_minutes": 10.0,
+     "mtbf_hours": 0.0,
+     "repair_hours": 4.0,
+     "dishonest_fraction": 0.25,
+     "verification": true,
+     "min_runtime_s": 120.0,
+     "seed": 1,
+     "max_jobs": 20000,
+     "synthetic_load": 0.85,
+     "cents_per_ref_hour": 100.0,
+     "carbon": "recorded",
+     "carbon_aware": false,
+     "carbon_defer_hours": 6.0
+    },
+    "trace": {
+     "trace": "Alibaba openb (ATC 2023 GPU-sharing trace), replayed in creation order",
+     "pods_replayed": 1847,
+     "first_pod": "openb-pod-3090",
+     "arrivals": "compressed linearly to offer 85% of sampled capacity over 24 h",
+     "kept_from_trace": [
+      "gpu count",
+      "fractional gpu request",
+      "qos class",
+      "duration"
+     ],
+     "model_mapping": {
+      "P100": "v100-16",
+      "V100M16": "v100-16",
+      "V100M32": "v100-32",
+      "T4": "tesla-t4",
+      "A10": "rtx-a6000",
+      "G2": "v100-32",
+      "G3": "v100-32"
+     },
+     "sampled_nodes": 8,
+     "sampled_gpus": 58
+    },
+    "capacity_gpus": 58.0,
+    "tenant_quota_gpus": 11.6,
+    "provenance": "simulated",
+    "runtime_s": 113.57,
+    "summary": {
+     "jobs_arrived": 1847,
+     "jobs_completed": 1480,
+     "jobs_waiting_at_end": 299,
+     "allocation_rate": 0.6875,
+     "busy_rate": 0.3803,
+     "mean_fragmentation": 0.8273,
+     "preemptions": 1159,
+     "gpu_failures": 0,
+     "lost_gpu_hours": 42.54,
+     "energy_kwh": 153.0,
+     "carbon_kg": 22.9,
+     "mean_power_kw": 6.38,
+     "jain_fairness": 0.9995,
+     "scheduling_cycles": 2490,
+     "mean_carbon_g_kwh": 149.8,
+     "carbon_deferred_jobs": 0,
+     "longest_deferral_h": 0.0
+    },
+    "wait_seconds": {
+     "batch": {
+      "p50": 488.9,
+      "p95": 26396.2,
+      "n": 551
+     },
+     "inference": {
+      "p50": 151.6,
+      "p95": 7127.4,
+      "n": 974
+     },
+     "train": {
+      "p50": 175.2,
+      "p95": 16812.0,
+      "n": 23
+     }
+    },
+    "tenants": [
+     {
+      "tenant": "t0",
+      "gpu_hours": 242.09,
+      "share_of_quota": 0.87
+     },
+     {
+      "tenant": "t1",
+      "gpu_hours": 234.99,
+      "share_of_quota": 0.844
+     },
+     {
+      "tenant": "t2",
+      "gpu_hours": 246.18,
+      "share_of_quota": 0.884
+     },
+     {
+      "tenant": "t3",
+      "gpu_hours": 233.75,
+      "share_of_quota": 0.84
+     }
+    ],
+    "carbon_deferred_kinds": [],
+    "integrity": {
+     "dishonest_nodes": 2,
+     "verification": true,
+     "challenges": 1690,
+     "detections": 8,
+     "nodes_caught": 2,
+     "mean_hours_to_catch": 0.33,
+     "honest_gpu_hours_billed": 955.62,
+     "fake_gpu_hours_billed": 1.39,
+     "fake_share_of_billing": 0.0015
+    },
+    "carbon_source": "recorded"
+   }
+  },
+  "dishonest_unverified": {
+   "2": {
+    "config": {
+     "trace": "openb",
+     "nodes": 8,
+     "hours": 24.0,
+     "strategy": "binpack",
+     "reclaim": true,
+     "tenants": 4,
+     "quota_fraction": 0.8,
+     "cycle_s": 30.0,
+     "checkpoint_minutes": 10.0,
+     "mtbf_hours": 0.0,
+     "repair_hours": 4.0,
+     "dishonest_fraction": 0.25,
+     "verification": false,
+     "min_runtime_s": 120.0,
+     "seed": 2,
+     "max_jobs": 20000,
+     "synthetic_load": 0.85,
+     "cents_per_ref_hour": 100.0,
+     "carbon": "recorded",
+     "carbon_aware": false,
+     "carbon_defer_hours": 6.0
+    },
+    "trace": {
+     "trace": "Alibaba openb (ATC 2023 GPU-sharing trace), replayed in creation order",
+     "pods_replayed": 1325,
+     "first_pod": "openb-pod-3524",
+     "arrivals": "compressed linearly to offer 85% of sampled capacity over 24 h",
+     "kept_from_trace": [
+      "gpu count",
+      "fractional gpu request",
+      "qos class",
+      "duration"
+     ],
+     "model_mapping": {
+      "P100": "v100-16",
+      "V100M16": "v100-16",
+      "V100M32": "v100-32",
+      "T4": "tesla-t4",
+      "A10": "rtx-a6000",
+      "G2": "v100-32",
+      "G3": "v100-32"
+     },
+     "sampled_nodes": 8,
+     "sampled_gpus": 45
+    },
+    "capacity_gpus": 45.0,
+    "tenant_quota_gpus": 9.0,
+    "provenance": "simulated",
+    "runtime_s": 10.8,
+    "summary": {
+     "jobs_arrived": 1325,
+     "jobs_completed": 1246,
+     "jobs_waiting_at_end": 19,
+     "allocation_rate": 0.804,
+     "busy_rate": 0.5009,
+     "mean_fragmentation": 0.6821,
+     "preemptions": 2164,
+     "gpu_failures": 0,
+     "lost_gpu_hours": 68.86,
+     "energy_kwh": 141.2,
+     "carbon_kg": 21.3,
+     "mean_power_kw": 5.88,
+     "jain_fairness": 0.9961,
+     "scheduling_cycles": 2206,
+     "mean_carbon_g_kwh": 150.6,
+     "carbon_deferred_jobs": 0,
+     "longest_deferral_h": 0.0
+    },
+    "wait_seconds": {
+     "batch": {
+      "p50": 23.7,
+      "p95": 5933.6,
+      "n": 471
+     },
+     "inference": {
+      "p50": 23.5,
+      "p95": 4644.9,
+      "n": 815
+     },
+     "train": {
+      "p50": 29.4,
+      "p95": 1788.7,
+      "n": 20
+     }
+    },
+    "tenants": [
+     {
+      "tenant": "t0",
+      "gpu_hours": 218.17,
+      "share_of_quota": 1.01
+     },
+     {
+      "tenant": "t1",
+      "gpu_hours": 213.93,
+      "share_of_quota": 0.99
+     },
+     {
+      "tenant": "t2",
+      "gpu_hours": 199.11,
+      "share_of_quota": 0.922
+     },
+     {
+      "tenant": "t3",
+      "gpu_hours": 237.1,
+      "share_of_quota": 1.098
+     }
+    ],
+    "carbon_deferred_kinds": [],
+    "integrity": {
+     "dishonest_nodes": 2,
+     "verification": false,
+     "challenges": 0,
+     "detections": 0,
+     "nodes_caught": 0,
+     "mean_hours_to_catch": null,
+     "honest_gpu_hours_billed": 805.69,
+     "fake_gpu_hours_billed": 62.62,
+     "fake_share_of_billing": 0.0721
+    },
+    "carbon_source": "recorded"
+   },
+   "4": {
+    "config": {
+     "trace": "openb",
+     "nodes": 8,
+     "hours": 24.0,
+     "strategy": "binpack",
+     "reclaim": true,
+     "tenants": 4,
+     "quota_fraction": 0.8,
+     "cycle_s": 30.0,
+     "checkpoint_minutes": 10.0,
+     "mtbf_hours": 0.0,
+     "repair_hours": 4.0,
+     "dishonest_fraction": 0.25,
+     "verification": false,
+     "min_runtime_s": 120.0,
+     "seed": 4,
+     "max_jobs": 20000,
+     "synthetic_load": 0.85,
+     "cents_per_ref_hour": 100.0,
+     "carbon": "recorded",
+     "carbon_aware": false,
+     "carbon_defer_hours": 6.0
+    },
+    "trace": {
+     "trace": "Alibaba openb (ATC 2023 GPU-sharing trace), replayed in creation order",
+     "pods_replayed": 1114,
+     "first_pod": "openb-pod-7870",
+     "arrivals": "compressed linearly to offer 85% of sampled capacity over 24 h",
+     "kept_from_trace": [
+      "gpu count",
+      "fractional gpu request",
+      "qos class",
+      "duration"
+     ],
+     "model_mapping": {
+      "P100": "v100-16",
+      "V100M16": "v100-16",
+      "V100M32": "v100-32",
+      "T4": "tesla-t4",
+      "A10": "rtx-a6000",
+      "G2": "v100-32",
+      "G3": "v100-32"
+     },
+     "sampled_nodes": 8,
+     "sampled_gpus": 39
+    },
+    "capacity_gpus": 39.0,
+    "tenant_quota_gpus": 7.8,
+    "provenance": "simulated",
+    "runtime_s": 15.04,
+    "summary": {
+     "jobs_arrived": 1114,
+     "jobs_completed": 403,
+     "jobs_waiting_at_end": 621,
+     "allocation_rate": 0.3548,
+     "busy_rate": 0.1943,
+     "mean_fragmentation": 0.8056,
+     "preemptions": 410,
+     "gpu_failures": 0,
+     "lost_gpu_hours": 9.46,
+     "energy_kwh": 59.6,
+     "carbon_kg": 8.3,
+     "mean_power_kw": 2.48,
+     "jain_fairness": 0.9624,
+     "scheduling_cycles": 390,
+     "mean_carbon_g_kwh": 138.8,
+     "carbon_deferred_jobs": 0,
+     "longest_deferral_h": 0.0
+    },
+    "wait_seconds": {
+     "batch": {
+      "p50": 498.2,
+      "p95": 3617.6,
+      "n": 283
+     },
+     "inference": {
+      "p50": 263.0,
+      "p95": 2350.3,
+      "n": 203
+     },
+     "train": {
+      "p50": 243.6,
+      "p95": 3990.3,
+      "n": 7
+     }
+    },
+    "tenants": [
+     {
+      "tenant": "t0",
+      "gpu_hours": 104.02,
+      "share_of_quota": 0.556
+     },
+     {
+      "tenant": "t1",
+      "gpu_hours": 70.07,
+      "share_of_quota": 0.374
+     },
+     {
+      "tenant": "t2",
+      "gpu_hours": 93.79,
+      "share_of_quota": 0.501
+     },
+     {
+      "tenant": "t3",
+      "gpu_hours": 64.21,
+      "share_of_quota": 0.343
+     }
+    ],
+    "carbon_deferred_kinds": [],
+    "integrity": {
+     "dishonest_nodes": 2,
+     "verification": false,
+     "challenges": 0,
+     "detections": 0,
+     "nodes_caught": 0,
+     "mean_hours_to_catch": null,
+     "honest_gpu_hours_billed": 231.03,
+     "fake_gpu_hours_billed": 101.07,
+     "fake_share_of_billing": 0.3043
+    },
+    "carbon_source": "recorded"
+   },
+   "1": {
+    "config": {
+     "trace": "openb",
+     "nodes": 8,
+     "hours": 24.0,
+     "strategy": "binpack",
+     "reclaim": true,
+     "tenants": 4,
+     "quota_fraction": 0.8,
+     "cycle_s": 30.0,
+     "checkpoint_minutes": 10.0,
+     "mtbf_hours": 0.0,
+     "repair_hours": 4.0,
+     "dishonest_fraction": 0.25,
+     "verification": false,
+     "min_runtime_s": 120.0,
+     "seed": 1,
+     "max_jobs": 20000,
+     "synthetic_load": 0.85,
+     "cents_per_ref_hour": 100.0,
+     "carbon": "recorded",
+     "carbon_aware": false,
+     "carbon_defer_hours": 6.0
+    },
+    "trace": {
+     "trace": "Alibaba openb (ATC 2023 GPU-sharing trace), replayed in creation order",
+     "pods_replayed": 1847,
+     "first_pod": "openb-pod-3090",
+     "arrivals": "compressed linearly to offer 85% of sampled capacity over 24 h",
+     "kept_from_trace": [
+      "gpu count",
+      "fractional gpu request",
+      "qos class",
+      "duration"
+     ],
+     "model_mapping": {
+      "P100": "v100-16",
+      "V100M16": "v100-16",
+      "V100M32": "v100-32",
+      "T4": "tesla-t4",
+      "A10": "rtx-a6000",
+      "G2": "v100-32",
+      "G3": "v100-32"
+     },
+     "sampled_nodes": 8,
+     "sampled_gpus": 58
+    },
+    "capacity_gpus": 58.0,
+    "tenant_quota_gpus": 11.6,
+    "provenance": "simulated",
+    "runtime_s": 22.33,
+    "summary": {
+     "jobs_arrived": 1847,
+     "jobs_completed": 1662,
+     "jobs_waiting_at_end": 116,
+     "allocation_rate": 0.8994,
+     "busy_rate": 0.5611,
+     "mean_fragmentation": 0.7827,
+     "preemptions": 3285,
+     "gpu_failures": 0,
+     "lost_gpu_hours": 131.2,
+     "energy_kwh": 208.8,
+     "carbon_kg": 31.3,
+     "mean_power_kw": 8.7,
+     "jain_fairness": 0.9944,
+     "scheduling_cycles": 2659,
+     "mean_carbon_g_kwh": 149.7,
+     "carbon_deferred_jobs": 0,
+     "longest_deferral_h": 0.0
+    },
+    "wait_seconds": {
+     "batch": {
+      "p50": 25.2,
+      "p95": 6624.6,
+      "n": 723
+     },
+     "inference": {
+      "p50": 23.0,
+      "p95": 3483.6,
+      "n": 982
+     },
+     "train": {
+      "p50": 25.2,
+      "p95": 1388.7,
+      "n": 26
+     }
+    },
+    "tenants": [
+     {
+      "tenant": "t0",
+      "gpu_hours": 311.68,
+      "share_of_quota": 1.12
+     },
+     {
+      "tenant": "t1",
+      "gpu_hours": 315.73,
+      "share_of_quota": 1.134
+     },
+     {
+      "tenant": "t2",
+      "gpu_hours": 279.03,
+      "share_of_quota": 1.002
+     },
+     {
+      "tenant": "t3",
+      "gpu_hours": 345.58,
+      "share_of_quota": 1.241
+     }
+    ],
+    "carbon_deferred_kinds": [],
+    "integrity": {
+     "dishonest_nodes": 2,
+     "verification": false,
+     "challenges": 0,
+     "detections": 0,
+     "nodes_caught": 0,
+     "mean_hours_to_catch": null,
+     "honest_gpu_hours_billed": 810.7,
+     "fake_gpu_hours_billed": 441.33,
+     "fake_share_of_billing": 0.3525
+    },
+    "carbon_source": "recorded"
+   },
+   "3": {
+    "config": {
+     "trace": "openb",
+     "nodes": 8,
+     "hours": 24.0,
+     "strategy": "binpack",
+     "reclaim": true,
+     "tenants": 4,
+     "quota_fraction": 0.8,
+     "cycle_s": 30.0,
+     "checkpoint_minutes": 10.0,
+     "mtbf_hours": 0.0,
+     "repair_hours": 4.0,
+     "dishonest_fraction": 0.25,
+     "verification": false,
+     "min_runtime_s": 120.0,
+     "seed": 3,
+     "max_jobs": 20000,
+     "synthetic_load": 0.85,
+     "cents_per_ref_hour": 100.0,
+     "carbon": "recorded",
+     "carbon_aware": false,
+     "carbon_defer_hours": 6.0
+    },
+    "trace": {
+     "trace": "Alibaba openb (ATC 2023 GPU-sharing trace), replayed in creation order",
+     "pods_replayed": 1609,
+     "first_pod": "openb-pod-5017",
+     "arrivals": "compressed linearly to offer 85% of sampled capacity over 24 h",
+     "kept_from_trace": [
+      "gpu count",
+      "fractional gpu request",
+      "qos class",
+      "duration"
+     ],
+     "model_mapping": {
+      "P100": "v100-16",
+      "V100M16": "v100-16",
+      "V100M32": "v100-32",
+      "T4": "tesla-t4",
+      "A10": "rtx-a6000",
+      "G2": "v100-32",
+      "G3": "v100-32"
+     },
+     "sampled_nodes": 8,
+     "sampled_gpus": 47
+    },
+    "capacity_gpus": 47.0,
+    "tenant_quota_gpus": 9.4,
+    "provenance": "simulated",
+    "runtime_s": 18.84,
+    "summary": {
+     "jobs_arrived": 1609,
+     "jobs_completed": 1431,
+     "jobs_waiting_at_end": 112,
+     "allocation_rate": 0.9108,
+     "busy_rate": 0.5454,
+     "mean_fragmentation": 0.7904,
+     "preemptions": 3221,
+     "gpu_failures": 0,
+     "lost_gpu_hours": 119.99,
+     "energy_kwh": 169.9,
+     "carbon_kg": 25.5,
+     "mean_power_kw": 7.08,
+     "jain_fairness": 0.9926,
+     "scheduling_cycles": 2667,
+     "mean_carbon_g_kwh": 150.4,
+     "carbon_deferred_jobs": 0,
+     "longest_deferral_h": 0.0
+    },
+    "wait_seconds": {
+     "batch": {
+      "p50": 28.6,
+      "p95": 8103.0,
+      "n": 378
+     },
+     "inference": {
+      "p50": 29.6,
+      "p95": 8375.2,
+      "n": 1093
+     },
+     "train": {
+      "p50": 93.0,
+      "p95": 3674.9,
+      "n": 26
+     }
+    },
+    "tenants": [
+     {
+      "tenant": "t0",
+      "gpu_hours": 254.86,
+      "share_of_quota": 1.13
+     },
+     {
+      "tenant": "t1",
+      "gpu_hours": 221.4,
+      "share_of_quota": 0.981
+     },
+     {
+      "tenant": "t2",
+      "gpu_hours": 275.5,
+      "share_of_quota": 1.221
+     },
+     {
+      "tenant": "t3",
+      "gpu_hours": 275.58,
+      "share_of_quota": 1.222
+     }
+    ],
+    "carbon_deferred_kinds": [],
+    "integrity": {
+     "dishonest_nodes": 2,
+     "verification": false,
+     "challenges": 0,
+     "detections": 0,
+     "nodes_caught": 0,
+     "mean_hours_to_catch": null,
+     "honest_gpu_hours_billed": 664.15,
+     "fake_gpu_hours_billed": 363.19,
+     "fake_share_of_billing": 0.3535
+    },
+    "carbon_source": "recorded"
+   },
+   "5": {
+    "config": {
+     "trace": "openb",
+     "nodes": 8,
+     "hours": 24.0,
+     "strategy": "binpack",
+     "reclaim": true,
+     "tenants": 4,
+     "quota_fraction": 0.8,
+     "cycle_s": 30.0,
+     "checkpoint_minutes": 10.0,
+     "mtbf_hours": 0.0,
+     "repair_hours": 4.0,
+     "dishonest_fraction": 0.25,
+     "verification": false,
+     "min_runtime_s": 120.0,
+     "seed": 5,
+     "max_jobs": 20000,
+     "synthetic_load": 0.85,
+     "cents_per_ref_hour": 100.0,
+     "carbon": "recorded",
+     "carbon_aware": false,
+     "carbon_defer_hours": 6.0
+    },
+    "trace": {
+     "trace": "Alibaba openb (ATC 2023 GPU-sharing trace), replayed in creation order",
+     "pods_replayed": 1448,
+     "first_pod": "openb-pod-7341",
+     "arrivals": "compressed linearly to offer 85% of sampled capacity over 24 h",
+     "kept_from_trace": [
+      "gpu count",
+      "fractional gpu request",
+      "qos class",
+      "duration"
+     ],
+     "model_mapping": {
+      "P100": "v100-16",
+      "V100M16": "v100-16",
+      "V100M32": "v100-32",
+      "T4": "tesla-t4",
+      "A10": "rtx-a6000",
+      "G2": "v100-32",
+      "G3": "v100-32"
+     },
+     "sampled_nodes": 8,
+     "sampled_gpus": 37
+    },
+    "capacity_gpus": 37.0,
+    "tenant_quota_gpus": 7.4,
+    "provenance": "simulated",
+    "runtime_s": 32.37,
+    "summary": {
+     "jobs_arrived": 1448,
+     "jobs_completed": 879,
+     "jobs_waiting_at_end": 487,
+     "allocation_rate": 0.5795,
+     "busy_rate": 0.3525,
+     "mean_fragmentation": 0.75,
+     "preemptions": 2042,
+     "gpu_failures": 0,
+     "lost_gpu_hours": 40.84,
+     "energy_kwh": 87.6,
+     "carbon_kg": 12.7,
+     "mean_power_kw": 3.65,
+     "jain_fairness": 0.9791,
+     "scheduling_cycles": 814,
+     "mean_carbon_g_kwh": 145.1,
+     "carbon_deferred_jobs": 0,
+     "longest_deferral_h": 0.0
+    },
+    "wait_seconds": {
+     "batch": {
+      "p50": 3272.0,
+      "p95": 16018.7,
+      "n": 405
+     },
+     "inference": {
+      "p50": 5140.2,
+      "p95": 11264.8,
+      "n": 543
+     },
+     "train": {
+      "p50": 367.7,
+      "p95": 16531.6,
+      "n": 13
+     }
+    },
+    "tenants": [
+     {
+      "tenant": "t0",
+      "gpu_hours": 136.14,
+      "share_of_quota": 0.767
+     },
+     {
+      "tenant": "t1",
+      "gpu_hours": 102.97,
+      "share_of_quota": 0.58
+     },
+     {
+      "tenant": "t2",
+      "gpu_hours": 121.44,
+      "share_of_quota": 0.684
+     },
+     {
+      "tenant": "t3",
+      "gpu_hours": 154.05,
+      "share_of_quota": 0.867
+     }
+    ],
+    "carbon_deferred_kinds": [],
+    "integrity": {
+     "dishonest_nodes": 2,
+     "verification": false,
+     "challenges": 0,
+     "detections": 0,
+     "nodes_caught": 0,
+     "mean_hours_to_catch": null,
+     "honest_gpu_hours_billed": 306.18,
+     "fake_gpu_hours_billed": 208.41,
+     "fake_share_of_billing": 0.405
+    },
+    "carbon_source": "recorded"
+   }
+  },
+  "carbon_aware": {
+   "2": {
+    "config": {
+     "trace": "openb",
+     "nodes": 8,
+     "hours": 24.0,
+     "strategy": "binpack",
+     "reclaim": true,
+     "tenants": 4,
+     "quota_fraction": 0.8,
+     "cycle_s": 30.0,
+     "checkpoint_minutes": 10.0,
+     "mtbf_hours": 0.0,
+     "repair_hours": 4.0,
+     "dishonest_fraction": 0.0,
+     "verification": true,
+     "min_runtime_s": 120.0,
+     "seed": 2,
+     "max_jobs": 20000,
+     "synthetic_load": 0.85,
+     "cents_per_ref_hour": 100.0,
+     "carbon": "recorded",
+     "carbon_aware": true,
+     "carbon_defer_hours": 6.0
+    },
+    "trace": {
+     "trace": "Alibaba openb (ATC 2023 GPU-sharing trace), replayed in creation order",
+     "pods_replayed": 1325,
+     "first_pod": "openb-pod-3524",
+     "arrivals": "compressed linearly to offer 85% of sampled capacity over 24 h",
+     "kept_from_trace": [
+      "gpu count",
+      "fractional gpu request",
+      "qos class",
+      "duration"
+     ],
+     "model_mapping": {
+      "P100": "v100-16",
+      "V100M16": "v100-16",
+      "V100M32": "v100-32",
+      "T4": "tesla-t4",
+      "A10": "rtx-a6000",
+      "G2": "v100-32",
+      "G3": "v100-32"
+     },
+     "sampled_nodes": 8,
+     "sampled_gpus": 45
+    },
+    "capacity_gpus": 45.0,
+    "tenant_quota_gpus": 9.0,
+    "provenance": "simulated",
+    "runtime_s": 12.76,
+    "summary": {
+     "jobs_arrived": 1325,
+     "jobs_completed": 1203,
+     "jobs_waiting_at_end": 44,
+     "allocation_rate": 0.7395,
+     "busy_rate": 0.4434,
+     "mean_fragmentation": 0.5424,
+     "preemptions": 1461,
+     "gpu_failures": 0,
+     "lost_gpu_hours": 46.55,
+     "energy_kwh": 129.1,
+     "carbon_kg": 19.0,
+     "mean_power_kw": 5.38,
+     "jain_fairness": 0.998,
+     "scheduling_cycles": 2290,
+     "mean_carbon_g_kwh": 147.2,
+     "carbon_deferred_jobs": 364,
+     "longest_deferral_h": 7.889
+    },
+    "wait_seconds": {
+     "batch": {
+      "p50": 11012.2,
+      "p95": 21836.8,
+      "n": 446
+     },
+     "inference": {
+      "p50": 21.7,
+      "p95": 4419.6,
+      "n": 815
+     },
+     "train": {
+      "p50": 9329.2,
+      "p95": 17953.9,
+      "n": 20
+     }
+    },
+    "tenants": [
+     {
+      "tenant": "t0",
+      "gpu_hours": 194.28,
+      "share_of_quota": 0.899
+     },
+     {
+      "tenant": "t1",
+      "gpu_hours": 198.32,
+      "share_of_quota": 0.918
+     },
+     {
+      "tenant": "t2",
+      "gpu_hours": 191.62,
+      "share_of_quota": 0.887
+     },
+     {
+      "tenant": "t3",
+      "gpu_hours": 214.41,
+      "share_of_quota": 0.993
+     }
+    ],
+    "carbon_deferred_kinds": [
+     "batch",
+     "train"
+    ],
+    "carbon_source": "recorded"
+   },
+   "3": {
+    "config": {
+     "trace": "openb",
+     "nodes": 8,
+     "hours": 24.0,
+     "strategy": "binpack",
+     "reclaim": true,
+     "tenants": 4,
+     "quota_fraction": 0.8,
+     "cycle_s": 30.0,
+     "checkpoint_minutes": 10.0,
+     "mtbf_hours": 0.0,
+     "repair_hours": 4.0,
+     "dishonest_fraction": 0.0,
+     "verification": true,
+     "min_runtime_s": 120.0,
+     "seed": 3,
+     "max_jobs": 20000,
+     "synthetic_load": 0.85,
+     "cents_per_ref_hour": 100.0,
+     "carbon": "recorded",
+     "carbon_aware": true,
+     "carbon_defer_hours": 6.0
+    },
+    "trace": {
+     "trace": "Alibaba openb (ATC 2023 GPU-sharing trace), replayed in creation order",
+     "pods_replayed": 1609,
+     "first_pod": "openb-pod-5017",
+     "arrivals": "compressed linearly to offer 85% of sampled capacity over 24 h",
+     "kept_from_trace": [
+      "gpu count",
+      "fractional gpu request",
+      "qos class",
+      "duration"
+     ],
+     "model_mapping": {
+      "P100": "v100-16",
+      "V100M16": "v100-16",
+      "V100M32": "v100-32",
+      "T4": "tesla-t4",
+      "A10": "rtx-a6000",
+      "G2": "v100-32",
+      "G3": "v100-32"
+     },
+     "sampled_nodes": 8,
+     "sampled_gpus": 47
+    },
+    "capacity_gpus": 47.0,
+    "tenant_quota_gpus": 9.4,
+    "provenance": "simulated",
+    "runtime_s": 16.74,
+    "summary": {
+     "jobs_arrived": 1609,
+     "jobs_completed": 1374,
+     "jobs_waiting_at_end": 155,
+     "allocation_rate": 0.881,
+     "busy_rate": 0.5182,
+     "mean_fragmentation": 0.6712,
+     "preemptions": 2330,
+     "gpu_failures": 0,
+     "lost_gpu_hours": 114.07,
+     "energy_kwh": 163.2,
+     "carbon_kg": 24.3,
+     "mean_power_kw": 6.8,
+     "jain_fairness": 0.9887,
+     "scheduling_cycles": 2566,
+     "mean_carbon_g_kwh": 149.1,
+     "carbon_deferred_jobs": 299,
+     "longest_deferral_h": 9.579
+    },
+    "wait_seconds": {
+     "batch": {
+      "p50": 2559.8,
+      "p95": 22426.0,
+      "n": 335
+     },
+     "inference": {
+      "p50": 28.9,
+      "p95": 8546.0,
+      "n": 1093
+     },
+     "train": {
+      "p50": 16457.2,
+      "p95": 22346.6,
+      "n": 26
+     }
+    },
+    "tenants": [
+     {
+      "tenant": "t0",
+      "gpu_hours": 234.37,
+      "share_of_quota": 1.039
+     },
+     {
+      "tenant": "t1",
+      "gpu_hours": 212.01,
+      "share_of_quota": 0.94
+     },
+     {
+      "tenant": "t2",
+      "gpu_hours": 270.94,
+      "share_of_quota": 1.201
+     },
+     {
+      "tenant": "t3",
+      "gpu_hours": 276.45,
+      "share_of_quota": 1.225
+     }
+    ],
+    "carbon_deferred_kinds": [
+     "batch",
+     "train"
+    ],
+    "carbon_source": "recorded"
+   },
+   "4": {
+    "config": {
+     "trace": "openb",
+     "nodes": 8,
+     "hours": 24.0,
+     "strategy": "binpack",
+     "reclaim": true,
+     "tenants": 4,
+     "quota_fraction": 0.8,
+     "cycle_s": 30.0,
+     "checkpoint_minutes": 10.0,
+     "mtbf_hours": 0.0,
+     "repair_hours": 4.0,
+     "dishonest_fraction": 0.0,
+     "verification": true,
+     "min_runtime_s": 120.0,
+     "seed": 4,
+     "max_jobs": 20000,
+     "synthetic_load": 0.85,
+     "cents_per_ref_hour": 100.0,
+     "carbon": "recorded",
+     "carbon_aware": true,
+     "carbon_defer_hours": 6.0
+    },
+    "trace": {
+     "trace": "Alibaba openb (ATC 2023 GPU-sharing trace), replayed in creation order",
+     "pods_replayed": 1114,
+     "first_pod": "openb-pod-7870",
+     "arrivals": "compressed linearly to offer 85% of sampled capacity over 24 h",
+     "kept_from_trace": [
+      "gpu count",
+      "fractional gpu request",
+      "qos class",
+      "duration"
+     ],
+     "model_mapping": {
+      "P100": "v100-16",
+      "V100M16": "v100-16",
+      "V100M32": "v100-32",
+      "T4": "tesla-t4",
+      "A10": "rtx-a6000",
+      "G2": "v100-32",
+      "G3": "v100-32"
+     },
+     "sampled_nodes": 8,
+     "sampled_gpus": 39
+    },
+    "capacity_gpus": 39.0,
+    "tenant_quota_gpus": 7.8,
+    "provenance": "simulated",
+    "runtime_s": 15.5,
+    "summary": {
+     "jobs_arrived": 1114,
+     "jobs_completed": 376,
+     "jobs_waiting_at_end": 650,
+     "allocation_rate": 0.3443,
+     "busy_rate": 0.1851,
+     "mean_fragmentation": 0.7267,
+     "preemptions": 353,
+     "gpu_failures": 0,
+     "lost_gpu_hours": 7.94,
+     "energy_kwh": 57.7,
+     "carbon_kg": 8.0,
+     "mean_power_kw": 2.41,
+     "jain_fairness": 0.971,
+     "scheduling_cycles": 415,
+     "mean_carbon_g_kwh": 139.0,
+     "carbon_deferred_jobs": 19,
+     "longest_deferral_h": 0.712
+    },
+    "wait_seconds": {
+     "batch": {
+      "p50": 484.5,
+      "p95": 3710.7,
+      "n": 249
+     },
+     "inference": {
+      "p50": 333.8,
+      "p95": 2547.5,
+      "n": 206
+     },
+     "train": {
+      "p50": 248.8,
+      "p95": 3990.3,
+      "n": 9
+     }
+    },
+    "tenants": [
+     {
+      "tenant": "t0",
+      "gpu_hours": 94.85,
+      "share_of_quota": 0.507
+     },
+     {
+      "tenant": "t1",
+      "gpu_hours": 68.94,
+      "share_of_quota": 0.368
+     },
+     {
+      "tenant": "t2",
+      "gpu_hours": 93.95,
+      "share_of_quota": 0.502
+     },
+     {
+      "tenant": "t3",
+      "gpu_hours": 64.54,
+      "share_of_quota": 0.345
+     }
+    ],
+    "carbon_deferred_kinds": [
+     "batch",
+     "train"
+    ],
+    "carbon_source": "recorded"
+   },
+   "1": {
+    "config": {
+     "trace": "openb",
+     "nodes": 8,
+     "hours": 24.0,
+     "strategy": "binpack",
+     "reclaim": true,
+     "tenants": 4,
+     "quota_fraction": 0.8,
+     "cycle_s": 30.0,
+     "checkpoint_minutes": 10.0,
+     "mtbf_hours": 0.0,
+     "repair_hours": 4.0,
+     "dishonest_fraction": 0.0,
+     "verification": true,
+     "min_runtime_s": 120.0,
+     "seed": 1,
+     "max_jobs": 20000,
+     "synthetic_load": 0.85,
+     "cents_per_ref_hour": 100.0,
+     "carbon": "recorded",
+     "carbon_aware": true,
+     "carbon_defer_hours": 6.0
+    },
+    "trace": {
+     "trace": "Alibaba openb (ATC 2023 GPU-sharing trace), replayed in creation order",
+     "pods_replayed": 1847,
+     "first_pod": "openb-pod-3090",
+     "arrivals": "compressed linearly to offer 85% of sampled capacity over 24 h",
+     "kept_from_trace": [
+      "gpu count",
+      "fractional gpu request",
+      "qos class",
+      "duration"
+     ],
+     "model_mapping": {
+      "P100": "v100-16",
+      "V100M16": "v100-16",
+      "V100M32": "v100-32",
+      "T4": "tesla-t4",
+      "A10": "rtx-a6000",
+      "G2": "v100-32",
+      "G3": "v100-32"
+     },
+     "sampled_nodes": 8,
+     "sampled_gpus": 58
+    },
+    "capacity_gpus": 58.0,
+    "tenant_quota_gpus": 11.6,
+    "provenance": "simulated",
+    "runtime_s": 30.68,
+    "summary": {
+     "jobs_arrived": 1847,
+     "jobs_completed": 1575,
+     "jobs_waiting_at_end": 176,
+     "allocation_rate": 0.8506,
+     "busy_rate": 0.5167,
+     "mean_fragmentation": 0.6266,
+     "preemptions": 2456,
+     "gpu_failures": 0,
+     "lost_gpu_hours": 125.14,
+     "energy_kwh": 194.9,
+     "carbon_kg": 28.9,
+     "mean_power_kw": 8.12,
+     "jain_fairness": 0.9882,
+     "scheduling_cycles": 2656,
+     "mean_carbon_g_kwh": 148.1,
+     "carbon_deferred_jobs": 481,
+     "longest_deferral_h": 8.016
+    },
+    "wait_seconds": {
+     "batch": {
+      "p50": 7918.5,
+      "p95": 22619.4,
+      "n": 660
+     },
+     "inference": {
+      "p50": 22.9,
+      "p95": 3132.8,
+      "n": 985
+     },
+     "train": {
+      "p50": 6289.4,
+      "p95": 20712.7,
+      "n": 26
+     }
+    },
+    "tenants": [
+     {
+      "tenant": "t0",
+      "gpu_hours": 276.9,
+      "share_of_quota": 0.995
+     },
+     {
+      "tenant": "t1",
+      "gpu_hours": 289.84,
+      "share_of_quota": 1.041
+     },
+     {
+      "tenant": "t2",
+      "gpu_hours": 266.95,
+      "share_of_quota": 0.959
+     },
+     {
+      "tenant": "t3",
+      "gpu_hours": 350.36,
+      "share_of_quota": 1.258
+     }
+    ],
+    "carbon_deferred_kinds": [
+     "batch",
+     "train"
+    ],
+    "carbon_source": "recorded"
+   },
+   "5": {
+    "config": {
+     "trace": "openb",
+     "nodes": 8,
+     "hours": 24.0,
+     "strategy": "binpack",
+     "reclaim": true,
+     "tenants": 4,
+     "quota_fraction": 0.8,
+     "cycle_s": 30.0,
+     "checkpoint_minutes": 10.0,
+     "mtbf_hours": 0.0,
+     "repair_hours": 4.0,
+     "dishonest_fraction": 0.0,
+     "verification": true,
+     "min_runtime_s": 120.0,
+     "seed": 5,
+     "max_jobs": 20000,
+     "synthetic_load": 0.85,
+     "cents_per_ref_hour": 100.0,
+     "carbon": "recorded",
+     "carbon_aware": true,
+     "carbon_defer_hours": 6.0
+    },
+    "trace": {
+     "trace": "Alibaba openb (ATC 2023 GPU-sharing trace), replayed in creation order",
+     "pods_replayed": 1448,
+     "first_pod": "openb-pod-7341",
+     "arrivals": "compressed linearly to offer 85% of sampled capacity over 24 h",
+     "kept_from_trace": [
+      "gpu count",
+      "fractional gpu request",
+      "qos class",
+      "duration"
+     ],
+     "model_mapping": {
+      "P100": "v100-16",
+      "V100M16": "v100-16",
+      "V100M32": "v100-32",
+      "T4": "tesla-t4",
+      "A10": "rtx-a6000",
+      "G2": "v100-32",
+      "G3": "v100-32"
+     },
+     "sampled_nodes": 8,
+     "sampled_gpus": 37
+    },
+    "capacity_gpus": 37.0,
+    "tenant_quota_gpus": 7.4,
+    "provenance": "simulated",
+    "runtime_s": 34.11,
+    "summary": {
+     "jobs_arrived": 1448,
+     "jobs_completed": 879,
+     "jobs_waiting_at_end": 487,
+     "allocation_rate": 0.5699,
+     "busy_rate": 0.3444,
+     "mean_fragmentation": 0.6866,
+     "preemptions": 2042,
+     "gpu_failures": 0,
+     "lost_gpu_hours": 40.46,
+     "energy_kwh": 86.2,
+     "carbon_kg": 12.5,
+     "mean_power_kw": 3.59,
+     "jain_fairness": 0.9796,
+     "scheduling_cycles": 921,
+     "mean_carbon_g_kwh": 144.8,
+     "carbon_deferred_jobs": 3,
+     "longest_deferral_h": 6.007
+    },
+    "wait_seconds": {
+     "batch": {
+      "p50": 3272.0,
+      "p95": 16018.7,
+      "n": 405
+     },
+     "inference": {
+      "p50": 5140.2,
+      "p95": 11264.8,
+      "n": 543
+     },
+     "train": {
+      "p50": 420.4,
+      "p95": 16531.6,
+      "n": 13
+     }
+    },
+    "tenants": [
+     {
+      "tenant": "t0",
+      "gpu_hours": 127.73,
+      "share_of_quota": 0.719
+     },
+     {
+      "tenant": "t1",
+      "gpu_hours": 102.97,
+      "share_of_quota": 0.58
+     },
+     {
+      "tenant": "t2",
+      "gpu_hours": 121.44,
+      "share_of_quota": 0.684
+     },
+     {
+      "tenant": "t3",
+      "gpu_hours": 153.93,
+      "share_of_quota": 0.867
+     }
+    ],
+    "carbon_deferred_kinds": [
+     "batch",
+     "train"
+    ],
+    "carbon_source": "recorded"
+   }
+  },
+  "failures_ckpt10": {
+   "2": {
+    "config": {
+     "trace": "openb",
+     "nodes": 8,
+     "hours": 24.0,
+     "strategy": "binpack",
+     "reclaim": true,
+     "tenants": 4,
+     "quota_fraction": 0.8,
+     "cycle_s": 30.0,
+     "checkpoint_minutes": 10.0,
+     "mtbf_hours": 300.0,
+     "repair_hours": 4.0,
+     "dishonest_fraction": 0.0,
+     "verification": true,
+     "min_runtime_s": 120.0,
+     "seed": 2,
+     "max_jobs": 20000,
+     "synthetic_load": 0.85,
+     "cents_per_ref_hour": 100.0,
+     "carbon": "recorded",
+     "carbon_aware": false,
+     "carbon_defer_hours": 6.0
+    },
+    "trace": {
+     "trace": "Alibaba openb (ATC 2023 GPU-sharing trace), replayed in creation order",
+     "pods_replayed": 1325,
+     "first_pod": "openb-pod-3524",
+     "arrivals": "compressed linearly to offer 85% of sampled capacity over 24 h",
+     "kept_from_trace": [
+      "gpu count",
+      "fractional gpu request",
+      "qos class",
+      "duration"
+     ],
+     "model_mapping": {
+      "P100": "v100-16",
+      "V100M16": "v100-16",
+      "V100M32": "v100-32",
+      "T4": "tesla-t4",
+      "A10": "rtx-a6000",
+      "G2": "v100-32",
+      "G3": "v100-32"
+     },
+     "sampled_nodes": 8,
+     "sampled_gpus": 45
+    },
+    "capacity_gpus": 45.0,
+    "tenant_quota_gpus": 9.0,
+    "provenance": "simulated",
+    "runtime_s": 12.25,
+    "summary": {
+     "jobs_arrived": 1325,
+     "jobs_completed": 1250,
+     "jobs_waiting_at_end": 19,
+     "allocation_rate": 0.7974,
+     "busy_rate": 0.4951,
+     "mean_fragmentation": 0.6995,
+     "preemptions": 2196,
+     "gpu_failures": 4,
+     "lost_gpu_hours": 69.54,
+     "energy_kwh": 140.8,
+     "carbon_kg": 21.2,
+     "mean_power_kw": 5.87,
+     "jain_fairness": 0.9969,
+     "scheduling_cycles": 2236,
+     "mean_carbon_g_kwh": 150.5,
+     "carbon_deferred_jobs": 0,
+     "longest_deferral_h": 0.0
+    },
+    "wait_seconds": {
+     "batch": {
+      "p50": 24.7,
+      "p95": 8621.9,
+      "n": 471
+     },
+     "inference": {
+      "p50": 23.7,
+      "p95": 4645.4,
+      "n": 815
+     },
+     "train": {
+      "p50": 23.2,
+      "p95": 3243.3,
+      "n": 20
+     }
+    },
+    "tenants": [
+     {
+      "tenant": "t0",
+      "gpu_hours": 214.5,
+      "share_of_quota": 0.993
+     },
+     {
+      "tenant": "t1",
+      "gpu_hours": 213.14,
+      "share_of_quota": 0.987
+     },
+     {
+      "tenant": "t2",
+      "gpu_hours": 200.04,
+      "share_of_quota": 0.926
+     },
+     {
+      "tenant": "t3",
+      "gpu_hours": 233.49,
+      "share_of_quota": 1.081
+     }
+    ],
+    "carbon_deferred_kinds": [],
+    "carbon_source": "recorded"
+   },
+   "4": {
+    "config": {
+     "trace": "openb",
+     "nodes": 8,
+     "hours": 24.0,
+     "strategy": "binpack",
+     "reclaim": true,
+     "tenants": 4,
+     "quota_fraction": 0.8,
+     "cycle_s": 30.0,
+     "checkpoint_minutes": 10.0,
+     "mtbf_hours": 300.0,
+     "repair_hours": 4.0,
+     "dishonest_fraction": 0.0,
+     "verification": true,
+     "min_runtime_s": 120.0,
+     "seed": 4,
+     "max_jobs": 20000,
+     "synthetic_load": 0.85,
+     "cents_per_ref_hour": 100.0,
+     "carbon": "recorded",
+     "carbon_aware": false,
+     "carbon_defer_hours": 6.0
+    },
+    "trace": {
+     "trace": "Alibaba openb (ATC 2023 GPU-sharing trace), replayed in creation order",
+     "pods_replayed": 1114,
+     "first_pod": "openb-pod-7870",
+     "arrivals": "compressed linearly to offer 85% of sampled capacity over 24 h",
+     "kept_from_trace": [
+      "gpu count",
+      "fractional gpu request",
+      "qos class",
+      "duration"
+     ],
+     "model_mapping": {
+      "P100": "v100-16",
+      "V100M16": "v100-16",
+      "V100M32": "v100-32",
+      "T4": "tesla-t4",
+      "A10": "rtx-a6000",
+      "G2": "v100-32",
+      "G3": "v100-32"
+     },
+     "sampled_nodes": 8,
+     "sampled_gpus": 39
+    },
+    "capacity_gpus": 39.0,
+    "tenant_quota_gpus": 7.8,
+    "provenance": "simulated",
+    "runtime_s": 15.34,
+    "summary": {
+     "jobs_arrived": 1114,
+     "jobs_completed": 365,
+     "jobs_waiting_at_end": 659,
+     "allocation_rate": 0.3528,
+     "busy_rate": 0.1923,
+     "mean_fragmentation": 0.7933,
+     "preemptions": 360,
+     "gpu_failures": 1,
+     "lost_gpu_hours": 9.38,
+     "energy_kwh": 59.2,
+     "carbon_kg": 8.2,
+     "mean_power_kw": 2.47,
+     "jain_fairness": 0.9606,
+     "scheduling_cycles": 377,
+     "mean_carbon_g_kwh": 139.1,
+     "carbon_deferred_jobs": 0,
+     "longest_deferral_h": 0.0
+    },
+    "wait_seconds": {
+     "batch": {
+      "p50": 498.2,
+      "p95": 3575.7,
+      "n": 237
+     },
+     "inference": {
+      "p50": 326.2,
+      "p95": 2943.9,
+      "n": 208
+     },
+     "train": {
+      "p50": 453.6,
+      "p95": 3990.3,
+      "n": 10
+     }
+    },
+    "tenants": [
+     {
+      "tenant": "t0",
+      "gpu_hours": 103.89,
+      "share_of_quota": 0.555
+     },
+     {
+      "tenant": "t1",
+      "gpu_hours": 68.38,
+      "share_of_quota": 0.365
+     },
+     {
+      "tenant": "t2",
+      "gpu_hours": 93.76,
+      "share_of_quota": 0.501
+     },
+     {
+      "tenant": "t3",
+      "gpu_hours": 64.23,
+      "share_of_quota": 0.343
+     }
+    ],
+    "carbon_deferred_kinds": [],
+    "carbon_source": "recorded"
+   },
+   "3": {
+    "config": {
+     "trace": "openb",
+     "nodes": 8,
+     "hours": 24.0,
+     "strategy": "binpack",
+     "reclaim": true,
+     "tenants": 4,
+     "quota_fraction": 0.8,
+     "cycle_s": 30.0,
+     "checkpoint_minutes": 10.0,
+     "mtbf_hours": 300.0,
+     "repair_hours": 4.0,
+     "dishonest_fraction": 0.0,
+     "verification": true,
+     "min_runtime_s": 120.0,
+     "seed": 3,
+     "max_jobs": 20000,
+     "synthetic_load": 0.85,
+     "cents_per_ref_hour": 100.0,
+     "carbon": "recorded",
+     "carbon_aware": false,
+     "carbon_defer_hours": 6.0
+    },
+    "trace": {
+     "trace": "Alibaba openb (ATC 2023 GPU-sharing trace), replayed in creation order",
+     "pods_replayed": 1609,
+     "first_pod": "openb-pod-5017",
+     "arrivals": "compressed linearly to offer 85% of sampled capacity over 24 h",
+     "kept_from_trace": [
+      "gpu count",
+      "fractional gpu request",
+      "qos class",
+      "duration"
+     ],
+     "model_mapping": {
+      "P100": "v100-16",
+      "V100M16": "v100-16",
+      "V100M32": "v100-32",
+      "T4": "tesla-t4",
+      "A10": "rtx-a6000",
+      "G2": "v100-32",
+      "G3": "v100-32"
+     },
+     "sampled_nodes": 8,
+     "sampled_gpus": 47
+    },
+    "capacity_gpus": 47.0,
+    "tenant_quota_gpus": 9.4,
+    "provenance": "simulated",
+    "runtime_s": 23.19,
+    "summary": {
+     "jobs_arrived": 1609,
+     "jobs_completed": 1423,
+     "jobs_waiting_at_end": 116,
+     "allocation_rate": 0.9023,
+     "busy_rate": 0.5379,
+     "mean_fragmentation": 0.7866,
+     "preemptions": 3375,
+     "gpu_failures": 4,
+     "lost_gpu_hours": 119.54,
+     "energy_kwh": 168.0,
+     "carbon_kg": 25.3,
+     "mean_power_kw": 7.0,
+     "jain_fairness": 0.9929,
+     "scheduling_cycles": 2674,
+     "mean_carbon_g_kwh": 150.6,
+     "carbon_deferred_jobs": 0,
+     "longest_deferral_h": 0.0
+    },
+    "wait_seconds": {
+     "batch": {
+      "p50": 40.6,
+      "p95": 10246.0,
+      "n": 375
+     },
+     "inference": {
+      "p50": 29.6,
+      "p95": 8508.4,
+      "n": 1093
+     },
+     "train": {
+      "p50": 154.3,
+      "p95": 1300.3,
+      "n": 25
+     }
+    },
+    "tenants": [
+     {
+      "tenant": "t0",
+      "gpu_hours": 250.17,
+      "share_of_quota": 1.109
+     },
+     {
+      "tenant": "t1",
+      "gpu_hours": 221.05,
+      "share_of_quota": 0.98
+     },
+     {
+      "tenant": "t2",
+      "gpu_hours": 275.37,
+      "share_of_quota": 1.221
+     },
+     {
+      "tenant": "t3",
+      "gpu_hours": 271.26,
+      "share_of_quota": 1.202
+     }
+    ],
+    "carbon_deferred_kinds": [],
+    "carbon_source": "recorded"
+   },
+   "1": {
+    "config": {
+     "trace": "openb",
+     "nodes": 8,
+     "hours": 24.0,
+     "strategy": "binpack",
+     "reclaim": true,
+     "tenants": 4,
+     "quota_fraction": 0.8,
+     "cycle_s": 30.0,
+     "checkpoint_minutes": 10.0,
+     "mtbf_hours": 300.0,
+     "repair_hours": 4.0,
+     "dishonest_fraction": 0.0,
+     "verification": true,
+     "min_runtime_s": 120.0,
+     "seed": 1,
+     "max_jobs": 20000,
+     "synthetic_load": 0.85,
+     "cents_per_ref_hour": 100.0,
+     "carbon": "recorded",
+     "carbon_aware": false,
+     "carbon_defer_hours": 6.0
+    },
+    "trace": {
+     "trace": "Alibaba openb (ATC 2023 GPU-sharing trace), replayed in creation order",
+     "pods_replayed": 1847,
+     "first_pod": "openb-pod-3090",
+     "arrivals": "compressed linearly to offer 85% of sampled capacity over 24 h",
+     "kept_from_trace": [
+      "gpu count",
+      "fractional gpu request",
+      "qos class",
+      "duration"
+     ],
+     "model_mapping": {
+      "P100": "v100-16",
+      "V100M16": "v100-16",
+      "V100M32": "v100-32",
+      "T4": "tesla-t4",
+      "A10": "rtx-a6000",
+      "G2": "v100-32",
+      "G3": "v100-32"
+     },
+     "sampled_nodes": 8,
+     "sampled_gpus": 58
+    },
+    "capacity_gpus": 58.0,
+    "tenant_quota_gpus": 11.6,
+    "provenance": "simulated",
+    "runtime_s": 30.25,
+    "summary": {
+     "jobs_arrived": 1847,
+     "jobs_completed": 1649,
+     "jobs_waiting_at_end": 133,
+     "allocation_rate": 0.887,
+     "busy_rate": 0.55,
+     "mean_fragmentation": 0.8191,
+     "preemptions": 3400,
+     "gpu_failures": 8,
+     "lost_gpu_hours": 127.15,
+     "energy_kwh": 205.1,
+     "carbon_kg": 30.7,
+     "mean_power_kw": 8.55,
+     "jain_fairness": 0.995,
+     "scheduling_cycles": 2687,
+     "mean_carbon_g_kwh": 149.9,
+     "carbon_deferred_jobs": 0,
+     "longest_deferral_h": 0.0
+    },
+    "wait_seconds": {
+     "batch": {
+      "p50": 26.6,
+      "p95": 13190.8,
+      "n": 710
+     },
+     "inference": {
+      "p50": 23.1,
+      "p95": 3045.2,
+      "n": 978
+     },
+     "train": {
+      "p50": 22.6,
+      "p95": 1079.2,
+      "n": 26
+     }
+    },
+    "tenants": [
+     {
+      "tenant": "t0",
+      "gpu_hours": 305.66,
+      "share_of_quota": 1.098
+     },
+     {
+      "tenant": "t1",
+      "gpu_hours": 310.98,
+      "share_of_quota": 1.117
+     },
+     {
+      "tenant": "t2",
+      "gpu_hours": 278.33,
+      "share_of_quota": 1.0
+     },
+     {
+      "tenant": "t3",
+      "gpu_hours": 339.7,
+      "share_of_quota": 1.22
+     }
+    ],
+    "carbon_deferred_kinds": [],
+    "carbon_source": "recorded"
+   },
+   "5": {
+    "config": {
+     "trace": "openb",
+     "nodes": 8,
+     "hours": 24.0,
+     "strategy": "binpack",
+     "reclaim": true,
+     "tenants": 4,
+     "quota_fraction": 0.8,
+     "cycle_s": 30.0,
+     "checkpoint_minutes": 10.0,
+     "mtbf_hours": 300.0,
+     "repair_hours": 4.0,
+     "dishonest_fraction": 0.0,
+     "verification": true,
+     "min_runtime_s": 120.0,
+     "seed": 5,
+     "max_jobs": 20000,
+     "synthetic_load": 0.85,
+     "cents_per_ref_hour": 100.0,
+     "carbon": "recorded",
+     "carbon_aware": false,
+     "carbon_defer_hours": 6.0
+    },
+    "trace": {
+     "trace": "Alibaba openb (ATC 2023 GPU-sharing trace), replayed in creation order",
+     "pods_replayed": 1448,
+     "first_pod": "openb-pod-7341",
+     "arrivals": "compressed linearly to offer 85% of sampled capacity over 24 h",
+     "kept_from_trace": [
+      "gpu count",
+      "fractional gpu request",
+      "qos class",
+      "duration"
+     ],
+     "model_mapping": {
+      "P100": "v100-16",
+      "V100M16": "v100-16",
+      "V100M32": "v100-32",
+      "T4": "tesla-t4",
+      "A10": "rtx-a6000",
+      "G2": "v100-32",
+      "G3": "v100-32"
+     },
+     "sampled_nodes": 8,
+     "sampled_gpus": 37
+    },
+    "capacity_gpus": 37.0,
+    "tenant_quota_gpus": 7.4,
+    "provenance": "simulated",
+    "runtime_s": 32.03,
+    "summary": {
+     "jobs_arrived": 1448,
+     "jobs_completed": 888,
+     "jobs_waiting_at_end": 482,
+     "allocation_rate": 0.5744,
+     "busy_rate": 0.3481,
+     "mean_fragmentation": 0.7433,
+     "preemptions": 1988,
+     "gpu_failures": 4,
+     "lost_gpu_hours": 37.99,
+     "energy_kwh": 87.1,
+     "carbon_kg": 12.6,
+     "mean_power_kw": 3.63,
+     "jain_fairness": 0.9774,
+     "scheduling_cycles": 837,
+     "mean_carbon_g_kwh": 145.2,
+     "carbon_deferred_jobs": 0,
+     "longest_deferral_h": 0.0
+    },
+    "wait_seconds": {
+     "batch": {
+      "p50": 3291.8,
+      "p95": 16272.6,
+      "n": 413
+     },
+     "inference": {
+      "p50": 5101.5,
+      "p95": 11136.0,
+      "n": 544
+     },
+     "train": {
+      "p50": 1588.0,
+      "p95": 19573.4,
+      "n": 9
+     }
+    },
+    "tenants": [
+     {
+      "tenant": "t0",
+      "gpu_hours": 135.67,
+      "share_of_quota": 0.764
+     },
+     {
+      "tenant": "t1",
+      "gpu_hours": 100.54,
+      "share_of_quota": 0.566
+     },
+     {
+      "tenant": "t2",
+      "gpu_hours": 120.64,
+      "share_of_quota": 0.679
+     },
+     {
+      "tenant": "t3",
+      "gpu_hours": 153.21,
+      "share_of_quota": 0.863
+     }
+    ],
+    "carbon_deferred_kinds": [],
+    "carbon_source": "recorded"
+   }
+  },
+  "failures_ckpt60": {
+   "2": {
+    "config": {
+     "trace": "openb",
+     "nodes": 8,
+     "hours": 24.0,
+     "strategy": "binpack",
+     "reclaim": true,
+     "tenants": 4,
+     "quota_fraction": 0.8,
+     "cycle_s": 30.0,
+     "checkpoint_minutes": 60.0,
+     "mtbf_hours": 300.0,
+     "repair_hours": 4.0,
+     "dishonest_fraction": 0.0,
+     "verification": true,
+     "min_runtime_s": 120.0,
+     "seed": 2,
+     "max_jobs": 20000,
+     "synthetic_load": 0.85,
+     "cents_per_ref_hour": 100.0,
+     "carbon": "recorded",
+     "carbon_aware": false,
+     "carbon_defer_hours": 6.0
+    },
+    "trace": {
+     "trace": "Alibaba openb (ATC 2023 GPU-sharing trace), replayed in creation order",
+     "pods_replayed": 1325,
+     "first_pod": "openb-pod-3524",
+     "arrivals": "compressed linearly to offer 85% of sampled capacity over 24 h",
+     "kept_from_trace": [
+      "gpu count",
+      "fractional gpu request",
+      "qos class",
+      "duration"
+     ],
+     "model_mapping": {
+      "P100": "v100-16",
+      "V100M16": "v100-16",
+      "V100M32": "v100-32",
+      "T4": "tesla-t4",
+      "A10": "rtx-a6000",
+      "G2": "v100-32",
+      "G3": "v100-32"
+     },
+     "sampled_nodes": 8,
+     "sampled_gpus": 45
+    },
+    "capacity_gpus": 45.0,
+    "tenant_quota_gpus": 9.0,
+    "provenance": "simulated",
+    "runtime_s": 15.37,
+    "summary": {
+     "jobs_arrived": 1325,
+     "jobs_completed": 1216,
+     "jobs_waiting_at_end": 33,
+     "allocation_rate": 0.8293,
+     "busy_rate": 0.5237,
+     "mean_fragmentation": 0.7415,
+     "preemptions": 2723,
+     "gpu_failures": 4,
+     "lost_gpu_hours": 148.42,
+     "energy_kwh": 147.7,
+     "carbon_kg": 22.2,
+     "mean_power_kw": 6.15,
+     "jain_fairness": 0.9956,
+     "scheduling_cycles": 2379,
+     "mean_carbon_g_kwh": 150.2,
+     "carbon_deferred_jobs": 0,
+     "longest_deferral_h": 0.0
+    },
+    "wait_seconds": {
+     "batch": {
+      "p50": 29.6,
+      "p95": 7250.0,
+      "n": 457
+     },
+     "inference": {
+      "p50": 23.1,
+      "p95": 4606.2,
+      "n": 815
+     },
+     "train": {
+      "p50": 82.4,
+      "p95": 1805.8,
+      "n": 20
+     }
+    },
+    "tenants": [
+     {
+      "tenant": "t0",
+      "gpu_hours": 221.18,
+      "share_of_quota": 1.024
+     },
+     {
+      "tenant": "t1",
+      "gpu_hours": 223.4,
+      "share_of_quota": 1.034
+     },
+     {
+      "tenant": "t2",
+      "gpu_hours": 204.54,
+      "share_of_quota": 0.947
+     },
+     {
+      "tenant": "t3",
+      "gpu_hours": 246.47,
+      "share_of_quota": 1.141
+     }
+    ],
+    "carbon_deferred_kinds": [],
+    "carbon_source": "recorded"
+   },
+   "4": {
+    "config": {
+     "trace": "openb",
+     "nodes": 8,
+     "hours": 24.0,
+     "strategy": "binpack",
+     "reclaim": true,
+     "tenants": 4,
+     "quota_fraction": 0.8,
+     "cycle_s": 30.0,
+     "checkpoint_minutes": 60.0,
+     "mtbf_hours": 300.0,
+     "repair_hours": 4.0,
+     "dishonest_fraction": 0.0,
+     "verification": true,
+     "min_runtime_s": 120.0,
+     "seed": 4,
+     "max_jobs": 20000,
+     "synthetic_load": 0.85,
+     "cents_per_ref_hour": 100.0,
+     "carbon": "recorded",
+     "carbon_aware": false,
+     "carbon_defer_hours": 6.0
+    },
+    "trace": {
+     "trace": "Alibaba openb (ATC 2023 GPU-sharing trace), replayed in creation order",
+     "pods_replayed": 1114,
+     "first_pod": "openb-pod-7870",
+     "arrivals": "compressed linearly to offer 85% of sampled capacity over 24 h",
+     "kept_from_trace": [
+      "gpu count",
+      "fractional gpu request",
+      "qos class",
+      "duration"
+     ],
+     "model_mapping": {
+      "P100": "v100-16",
+      "V100M16": "v100-16",
+      "V100M32": "v100-32",
+      "T4": "tesla-t4",
+      "A10": "rtx-a6000",
+      "G2": "v100-32",
+      "G3": "v100-32"
+     },
+     "sampled_nodes": 8,
+     "sampled_gpus": 39
+    },
+    "capacity_gpus": 39.0,
+    "tenant_quota_gpus": 7.8,
+    "provenance": "simulated",
+    "runtime_s": 14.17,
+    "summary": {
+     "jobs_arrived": 1114,
+     "jobs_completed": 364,
+     "jobs_waiting_at_end": 658,
+     "allocation_rate": 0.3561,
+     "busy_rate": 0.1951,
+     "mean_fragmentation": 0.7907,
+     "preemptions": 358,
+     "gpu_failures": 1,
+     "lost_gpu_hours": 14.9,
+     "energy_kwh": 60.5,
+     "carbon_kg": 8.4,
+     "mean_power_kw": 2.52,
+     "jain_fairness": 0.9599,
+     "scheduling_cycles": 375,
+     "mean_carbon_g_kwh": 139.0,
+     "carbon_deferred_jobs": 0,
+     "longest_deferral_h": 0.0
+    },
+    "wait_seconds": {
+     "batch": {
+      "p50": 505.6,
+      "p95": 3596.7,
+      "n": 238
+     },
+     "inference": {
+      "p50": 326.2,
+      "p95": 2943.9,
+      "n": 208
+     },
+     "train": {
+      "p50": 453.6,
+      "p95": 3990.3,
+      "n": 10
+     }
+    },
+    "tenants": [
+     {
+      "tenant": "t0",
+      "gpu_hours": 103.93,
+      "share_of_quota": 0.555
+     },
+     {
+      "tenant": "t1",
+      "gpu_hours": 68.47,
+      "share_of_quota": 0.366
+     },
+     {
+      "tenant": "t2",
+      "gpu_hours": 96.22,
+      "share_of_quota": 0.514
+     },
+     {
+      "tenant": "t3",
+      "gpu_hours": 64.64,
+      "share_of_quota": 0.345
+     }
+    ],
+    "carbon_deferred_kinds": [],
+    "carbon_source": "recorded"
+   },
+   "5": {
+    "config": {
+     "trace": "openb",
+     "nodes": 8,
+     "hours": 24.0,
+     "strategy": "binpack",
+     "reclaim": true,
+     "tenants": 4,
+     "quota_fraction": 0.8,
+     "cycle_s": 30.0,
+     "checkpoint_minutes": 60.0,
+     "mtbf_hours": 300.0,
+     "repair_hours": 4.0,
+     "dishonest_fraction": 0.0,
+     "verification": true,
+     "min_runtime_s": 120.0,
+     "seed": 5,
+     "max_jobs": 20000,
+     "synthetic_load": 0.85,
+     "cents_per_ref_hour": 100.0,
+     "carbon": "recorded",
+     "carbon_aware": false,
+     "carbon_defer_hours": 6.0
+    },
+    "trace": {
+     "trace": "Alibaba openb (ATC 2023 GPU-sharing trace), replayed in creation order",
+     "pods_replayed": 1448,
+     "first_pod": "openb-pod-7341",
+     "arrivals": "compressed linearly to offer 85% of sampled capacity over 24 h",
+     "kept_from_trace": [
+      "gpu count",
+      "fractional gpu request",
+      "qos class",
+      "duration"
+     ],
+     "model_mapping": {
+      "P100": "v100-16",
+      "V100M16": "v100-16",
+      "V100M32": "v100-32",
+      "T4": "tesla-t4",
+      "A10": "rtx-a6000",
+      "G2": "v100-32",
+      "G3": "v100-32"
+     },
+     "sampled_nodes": 8,
+     "sampled_gpus": 37
+    },
+    "capacity_gpus": 37.0,
+    "tenant_quota_gpus": 7.4,
+    "provenance": "simulated",
+    "runtime_s": 30.19,
+    "summary": {
+     "jobs_arrived": 1448,
+     "jobs_completed": 883,
+     "jobs_waiting_at_end": 481,
+     "allocation_rate": 0.607,
+     "busy_rate": 0.3758,
+     "mean_fragmentation": 0.7326,
+     "preemptions": 2099,
+     "gpu_failures": 3,
+     "lost_gpu_hours": 69.68,
+     "energy_kwh": 90.9,
+     "carbon_kg": 13.2,
+     "mean_power_kw": 3.79,
+     "jain_fairness": 0.9667,
+     "scheduling_cycles": 847,
+     "mean_carbon_g_kwh": 144.9,
+     "carbon_deferred_jobs": 0,
+     "longest_deferral_h": 0.0
+    },
+    "wait_seconds": {
+     "batch": {
+      "p50": 3469.7,
+      "p95": 16620.9,
+      "n": 410
+     },
+     "inference": {
+      "p50": 5132.5,
+      "p95": 11430.1,
+      "n": 544
+     },
+     "train": {
+      "p50": 367.7,
+      "p95": 17234.6,
+      "n": 13
+     }
+    },
+    "tenants": [
+     {
+      "tenant": "t0",
+      "gpu_hours": 137.2,
+      "share_of_quota": 0.773
+     },
+     {
+      "tenant": "t1",
+      "gpu_hours": 101.27,
+      "share_of_quota": 0.57
+     },
+     {
+      "tenant": "t2",
+      "gpu_hours": 129.15,
+      "share_of_quota": 0.727
+     },
+     {
+      "tenant": "t3",
+      "gpu_hours": 171.39,
+      "share_of_quota": 0.965
+     }
+    ],
+    "carbon_deferred_kinds": [],
+    "carbon_source": "recorded"
+   },
+   "3": {
+    "config": {
+     "trace": "openb",
+     "nodes": 8,
+     "hours": 24.0,
+     "strategy": "binpack",
+     "reclaim": true,
+     "tenants": 4,
+     "quota_fraction": 0.8,
+     "cycle_s": 30.0,
+     "checkpoint_minutes": 60.0,
+     "mtbf_hours": 300.0,
+     "repair_hours": 4.0,
+     "dishonest_fraction": 0.0,
+     "verification": true,
+     "min_runtime_s": 120.0,
+     "seed": 3,
+     "max_jobs": 20000,
+     "synthetic_load": 0.85,
+     "cents_per_ref_hour": 100.0,
+     "carbon": "recorded",
+     "carbon_aware": false,
+     "carbon_defer_hours": 6.0
+    },
+    "trace": {
+     "trace": "Alibaba openb (ATC 2023 GPU-sharing trace), replayed in creation order",
+     "pods_replayed": 1609,
+     "first_pod": "openb-pod-5017",
+     "arrivals": "compressed linearly to offer 85% of sampled capacity over 24 h",
+     "kept_from_trace": [
+      "gpu count",
+      "fractional gpu request",
+      "qos class",
+      "duration"
+     ],
+     "model_mapping": {
+      "P100": "v100-16",
+      "V100M16": "v100-16",
+      "V100M32": "v100-32",
+      "T4": "tesla-t4",
+      "A10": "rtx-a6000",
+      "G2": "v100-32",
+      "G3": "v100-32"
+     },
+     "sampled_nodes": 8,
+     "sampled_gpus": 47
+    },
+    "capacity_gpus": 47.0,
+    "tenant_quota_gpus": 9.4,
+    "provenance": "simulated",
+    "runtime_s": 38.45,
+    "summary": {
+     "jobs_arrived": 1609,
+     "jobs_completed": 1324,
+     "jobs_waiting_at_end": 166,
+     "allocation_rate": 0.9075,
+     "busy_rate": 0.5422,
+     "mean_fragmentation": 0.7752,
+     "preemptions": 4640,
+     "gpu_failures": 5,
+     "lost_gpu_hours": 243.29,
+     "energy_kwh": 169.2,
+     "carbon_kg": 25.4,
+     "mean_power_kw": 7.05,
+     "jain_fairness": 0.9963,
+     "scheduling_cycles": 2719,
+     "mean_carbon_g_kwh": 150.4,
+     "carbon_deferred_jobs": 0,
+     "longest_deferral_h": 0.0
+    },
+    "wait_seconds": {
+     "batch": {
+      "p50": 56.7,
+      "p95": 11236.9,
+      "n": 323
+     },
+     "inference": {
+      "p50": 32.2,
+      "p95": 8463.6,
+      "n": 1094
+     },
+     "train": {
+      "p50": 489.2,
+      "p95": 7357.5,
+      "n": 26
+     }
+    },
+    "tenants": [
+     {
+      "tenant": "t0",
+      "gpu_hours": 254.54,
+      "share_of_quota": 1.128
+     },
+     {
+      "tenant": "t1",
+      "gpu_hours": 232.53,
+      "share_of_quota": 1.031
+     },
+     {
+      "tenant": "t2",
+      "gpu_hours": 260.31,
+      "share_of_quota": 1.154
+     },
+     {
+      "tenant": "t3",
+      "gpu_hours": 276.32,
+      "share_of_quota": 1.225
+     }
+    ],
+    "carbon_deferred_kinds": [],
+    "carbon_source": "recorded"
+   },
+   "1": {
+    "config": {
+     "trace": "openb",
+     "nodes": 8,
+     "hours": 24.0,
+     "strategy": "binpack",
+     "reclaim": true,
+     "tenants": 4,
+     "quota_fraction": 0.8,
+     "cycle_s": 30.0,
+     "checkpoint_minutes": 60.0,
+     "mtbf_hours": 300.0,
+     "repair_hours": 4.0,
+     "dishonest_fraction": 0.0,
+     "verification": true,
+     "min_runtime_s": 120.0,
+     "seed": 1,
+     "max_jobs": 20000,
+     "synthetic_load": 0.85,
+     "cents_per_ref_hour": 100.0,
+     "carbon": "recorded",
+     "carbon_aware": false,
+     "carbon_defer_hours": 6.0
+    },
+    "trace": {
+     "trace": "Alibaba openb (ATC 2023 GPU-sharing trace), replayed in creation order",
+     "pods_replayed": 1847,
+     "first_pod": "openb-pod-3090",
+     "arrivals": "compressed linearly to offer 85% of sampled capacity over 24 h",
+     "kept_from_trace": [
+      "gpu count",
+      "fractional gpu request",
+      "qos class",
+      "duration"
+     ],
+     "model_mapping": {
+      "P100": "v100-16",
+      "V100M16": "v100-16",
+      "V100M32": "v100-32",
+      "T4": "tesla-t4",
+      "A10": "rtx-a6000",
+      "G2": "v100-32",
+      "G3": "v100-32"
+     },
+     "sampled_nodes": 8,
+     "sampled_gpus": 58
+    },
+    "capacity_gpus": 58.0,
+    "tenant_quota_gpus": 11.6,
+    "provenance": "simulated",
+    "runtime_s": 49.86,
+    "summary": {
+     "jobs_arrived": 1847,
+     "jobs_completed": 1559,
+     "jobs_waiting_at_end": 194,
+     "allocation_rate": 0.8997,
+     "busy_rate": 0.5609,
+     "mean_fragmentation": 0.8477,
+     "preemptions": 4048,
+     "gpu_failures": 8,
+     "lost_gpu_hours": 247.97,
+     "energy_kwh": 208.0,
+     "carbon_kg": 31.2,
+     "mean_power_kw": 8.67,
+     "jain_fairness": 0.9975,
+     "scheduling_cycles": 2733,
+     "mean_carbon_g_kwh": 149.8,
+     "carbon_deferred_jobs": 0,
+     "longest_deferral_h": 0.0
+    },
+    "wait_seconds": {
+     "batch": {
+      "p50": 27.8,
+      "p95": 17837.1,
+      "n": 644
+     },
+     "inference": {
+      "p50": 24.8,
+      "p95": 3323.6,
+      "n": 983
+     },
+     "train": {
+      "p50": 27.9,
+      "p95": 5979.4,
+      "n": 26
+     }
+    },
+    "tenants": [
+     {
+      "tenant": "t0",
+      "gpu_hours": 308.11,
+      "share_of_quota": 1.107
+     },
+     {
+      "tenant": "t1",
+      "gpu_hours": 330.98,
+      "share_of_quota": 1.189
+     },
+     {
+      "tenant": "t2",
+      "gpu_hours": 290.24,
+      "share_of_quota": 1.043
+     },
+     {
+      "tenant": "t3",
+      "gpu_hours": 322.99,
+      "share_of_quota": 1.16
+     }
+    ],
+    "carbon_deferred_kinds": [],
+    "carbon_source": "recorded"
+   }
+  }
+ }
+}
