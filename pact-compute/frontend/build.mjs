@@ -1,8 +1,9 @@
-import { mkdir, readFile, rm, writeFile } from 'node:fs/promises';
+import { copyFile, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { build } from 'esbuild-wasm';
 
 await rm('dist', { recursive: true, force: true });
 await mkdir('dist/assets', { recursive: true });
+await copyFile('physical-study.html', 'dist/assets/physical-study.html');
 const result = await build({
   entryPoints: { console: 'src/main.tsx' },
   bundle: true,
