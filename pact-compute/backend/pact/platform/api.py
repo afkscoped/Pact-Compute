@@ -717,7 +717,8 @@ def verify_workload(workload_id: str, p: P):
             verdict = 'simulated'  # twin capacity: modelled telemetry, nothing to prove
         elif not by_gpu or chain.get('ok') is not True:
             verdict = 'unverified'
-        return {'workload': allocation.workload_view(db, w), 'verdict': verdict, 'provenance': w.provenance, 'node_public_keys': node_keys,
+        from .work_tariff import shadow
+        return {'shadow': shadow(w, chain, statuses), 'workload': allocation.workload_view(db, w), 'verdict': verdict, 'provenance': w.provenance, 'node_public_keys': node_keys,
                 'receipts': {'count': len(receipts), **chain, 'last': receipts[-1]['payload'] if receipts else None},
                 'statement': metering.statement(db, w),
                 'sample_count': sum(len(rows) for rows in by_gpu.values()),
@@ -1869,7 +1870,8 @@ def results_registry(_p: P):
     """Every headline result with its source file, SHA-256, command, provenance and interval (pact.platform.evidence).
     Research results from committed files, the same for every tenant; no database session."""
     from . import evidence
-    return evidence.registry()
+    from .work_tariff import example
+    return {**evidence.registry(), 'tariff_example': example()}
 
 
 # ---------------------------------------------------------------- Integrity scan

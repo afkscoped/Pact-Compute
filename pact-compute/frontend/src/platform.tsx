@@ -289,7 +289,7 @@ function StatementView({ bill }: { bill: Statement }) {
   </details>;
 }
 
-type Verify = { statement?: Statement; sample_count: number; verdict: string; provenance: string; receipts: { count: number; ok: boolean | null; detail?: string }; challenges: { id: string; status: string; size: number; deadline_ms: number; issued_at: number; detail: string }[];
+type Verify = { shadow?: {status: string; reason: string; net_mc?: number}; statement?: Statement; sample_count: number; verdict: string; provenance: string; receipts: { count: number; ok: boolean | null; detail?: string }; challenges: { id: string; status: string; size: number; deadline_ms: number; issued_at: number; detail: string }[];
   physics: { status: string; findings?: string[] }; fingerprint: { status: string; label?: string; expected?: string }; intervals: Record<string, number>;
   process?: { status: string; detail: string; shared_gpu: boolean };
   reexecution?: { status: string; node?: string; rel_diff?: number; reason?: string };
@@ -336,6 +336,8 @@ export function WorkloadDetail({ id, role }: { id: string; role: string }) {
           <div><dt>10 s intervals</dt><dd>{Object.entries(verify.intervals).map(([k, v]) => `${v} ${k}`).join(' · ') || '—'}</dd></div>
           <div><dt>GPU trust</dt><dd>{verify.gpus.map(g => `${g.model} ${num(g.reputation * 100, 0)}%`).join(', ') || '—'}</dd></div>
         </dl>}
+        {verify?.shadow && <p className="mt-2 text-sm"><strong>Experimental work price · {verify.shadow.status}</strong> {verify.shadow.reason}
+          {verify.shadow.net_mc != null && <> {verify.shadow.net_mc} millicents at 0.10 credits per accepted row.</>} No wallet posting.</p>}
         {verify?.statement && <StatementView bill={verify.statement} />}
         {verify?.provenance === 'simulated' && <p className="muted mt-2">This workload ran on simulated capacity: its telemetry is modelled, so these checks exercise the pipeline but prove nothing about real hardware.</p>}
         {role === 'admin' && <details className="mt-2"><summary>Admin CLI · inspect this job</summary>

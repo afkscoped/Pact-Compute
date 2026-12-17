@@ -43,6 +43,10 @@ The authenticated job verification view now includes the submission quote, ledge
 
 In Request a GPU preview row ranges and combined holds. The API rolls back all holds on partial failure and refuses repeated group IDs. Physical workers require local opt-in and a thermal guard. See DEMO_MASTER_GUIDE.md. Run pytest tests/test_platform_estimate.py. T23 remains open for signed aggregate outputs and measured overlap. No physical placement was attempted.
 
+### 17 Dec 2026 - Non-posting accepted-row tariff
+
+Work tariff replay uses integer millicents and a versioned quote, deduplicates ranges and linked refund rows, and reports unbalanced inputs as errors. The results page shows the 120-row fixture and verification shows eligibility. Test with pytest tests/test_work_tariff.py. T01-T04 and T26 remain open for persistent signed contracts, fault injection and concurrent posting. Live wallet settlement remains time-based.
+
 ## Handoff status (branch `sasha/batch-1`, updated 12 Dec 2026)
 
 Everything below is on `sasha/batch-1`, which is not merged yet. A single pull request to `main` is planned.

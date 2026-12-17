@@ -14,7 +14,8 @@ type Entry = {
   id: string; objective: string; objective_title: string; claim: string; value: number; unit: string; ci95: [number, number] | null;
   n: number | null; provenance: Provenance; source: string; sha256: string; command: string; note: string | null;
 };
-type Registry = { entries: Entry[]; missing: { source: string; reason: string }[]; objectives: Record<string, string> };
+type Registry = { tariff_example?: { accepted: number; refunded: number; held_mc: number; released_mc: number; net_mc: number;
+  journal: {kind: string; project: number; producer: number; platform: number}[] }; entries: Entry[]; missing: { source: string; reason: string }[]; objectives: Record<string, string> };
 
 type Objective = {
   key: string; question: string; how: string; demo: { to: string; label: string }[]; tests: string[]; limit: string; cites: string[];
@@ -100,6 +101,14 @@ export function EvidencePage() {
   const entries = data?.entries ?? [];
   return <Page title="Four objectives and results" subtitle="Each objective: the question it answers, how PACT does it, a live demo, the numbers that back it and their limits.">
     <ArchiveReplay />
+    {data?.tariff_example && <details className="rounded-lg border border-border p-4">
+      <summary>Work billing example · simulated, no wallet postings</summary>
+      <p>120 requested rows at 0.10 credits each. Ten rejected and twenty missing. The provider receives 80% and the platform keeps the remainder.</p>
+      <p>Reserved {data.tariff_example.held_mc/100000} credits · accepted {data.tariff_example.accepted} · released {data.tariff_example.released_mc/100000} credits.</p>
+      <table><caption>Signed changes in credits</caption><thead><tr><th>Event</th><th>Buyer</th><th>Owner</th><th>Platform</th></tr></thead>
+        <tbody>{data.tariff_example.journal.map(r => <tr key={r.kind}><td>{r.kind}</td><td>{r.project/100000}</td><td>{r.producer/100000}</td><td>{r.platform/100000}</td></tr>)}</tbody></table>
+      <p>Refunded {data.tariff_example.refunded} rows. A repeated refund adds zero. Net cost {data.tariff_example.net_mc/100000} credits.</p>
+    </details>}
     <Card className="p-4">
       <a className="font-semibold text-primary underline" href="/assets/physical-study.html" target="_blank" rel="noopener noreferrer">Open the GPU field report and billing tables (new tab)</a>
       <p className="text-sm text-muted">17 December 2026 snapshot · Physical jobs, scheduler replays and simulated studies are shown separately. Compare execution, signed evidence and credits.</p>
