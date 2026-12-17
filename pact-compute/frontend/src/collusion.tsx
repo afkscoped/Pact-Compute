@@ -6,6 +6,7 @@ import { CircleCheck, CircleDashed, CircleX, Pause, Play, RotateCcw, ShieldAlert
 import { Empty, Loading, message, Notice, Page, Panel } from './shared';
 import { Info, OriginBadge, Term, Th } from './help/kit';
 import { Badge } from './ui/kit';
+import { Formula, Glossary, ProvenanceChip, Repro } from './help/xai';
 import { READ_ALL, send, useV2 } from './v2';
 import { baselineWhy, CASTS, falseAlarms, layout, STRATEGIES, verdictSteps, type Detector, type Row, type WatchView } from './collusion-explain';
 
@@ -131,7 +132,7 @@ function SimulatedWatch() {
         <button type="button" className="button secondary" onClick={() => void control({ producer: 1, strategy: 'competitive' })}>Switch B to competitive</button>
         <button type="button" className="button secondary" onClick={() => void control({ producer: 2, strategy: 'scarcity' })}>Show a false alarm (C prices by scarcity)</button>
       </div>
-      <p className="mt-2 flex flex-wrap items-center gap-2 text-[12.5px] text-muted"><OriginBadge origin="modelled" /> Simulated pricing agents{view.demand === 'trace' && <> on <OriginBadge origin="real" /> real Alibaba GPU demand (arrival timing and job lengths, load-matched)</>}.
+      <p className="mt-2 flex flex-wrap items-center gap-2 text-[12.5px] text-muted"><ProvenanceChip kind="simulated" detail="Scripted and Q-learning pricing bots in the seeded campus market." /> Simulated pricing agents{view.demand === 'trace' && <> on <ProvenanceChip kind="real-trace" detail="Alibaba GPU pod arrivals and lifetimes, load-matched." /> real Alibaba GPU demand (arrival timing and job lengths, load-matched)</>}.
         Hour {view.hour} of {view.max_hours} · {view.served} of {view.jobs} student jobs served · {view.blocked} actions blocked by the shield.</p>
       {view.cast === 'q_learning_pair' && <Notice type="info">High prices, no confirmed punishment: the threshold's false alarm. These Q-learners were trained in self-play (seed 113, 300 episodes, as in the Simulation lab).
         Measured on 17 Dec 2026: their L* motif scores are 0.17 and 0.25; over 10 more training seeds the highest was 0.38, and 1000-episode training gave 0.0 to 0.33 (the rule needs 0.5). They raise prices, but they do not learn punishment, which matches RQ3. So the threshold flags them and the automaton does not.</Notice>}
@@ -178,6 +179,10 @@ function SimulatedWatch() {
               <span className="tabular-nums">{det.baselines[m].value === null ? '—' : det.baselines[m].value!.toFixed(2)}</span><br /><small className="muted">{baselineWhy(m, det.baselines[m])}</small></td>)}
             <td>{passive ? <><Badge tone={passive.status === 'review' ? 'red' : 'slate'}>{passive.status.replace('_', ' ')}</Badge><br /><small className="muted">{passive.exposures} rival undercuts seen, {passive.responses} cut-and-recover responses</small></> : '—'}</td></tr>;
         })}</tbody></table></div>
+      <div className="mt-3 grid gap-2 md:grid-cols-2">
+        <Formula symbolic="markup index = (mean price over 24 h − competitive) / (monopoly − competitive)" filled={`(mean − ${view.benchmarks.competitive}) / (${view.benchmarks.monopoly} − ${view.benchmarks.competitive})`} note={`Flags at ${view.thresholds.markup} or more (Calvano et al. 2020 price index; threshold calibrated in RQ3).`} />
+        <Formula symbolic="impulse = mean over 3 h of (untouched copy price − probed copy price)" note={`Flags at ${view.thresholds.impulse} credits or more (RQ3). A follower that copies a cut also drops, so it can be fooled.`} />
+      </div>
       <p className="mt-3 text-[13px]"><ShieldAlert size={15} className="mr-1 inline text-warning" /><strong>False alarms so far</strong> (producer-hours flagged on a strategy that is legitimate by design, of {alarms.legitimateHours}):
         markup threshold <strong>{alarms.markup}</strong> · impulse response <strong>{alarms.impulse}</strong> · automaton motif <strong>{alarms.motif}</strong>.
         {view.tally.markup.unknown > 0 && ` On strategies not known in advance (Q-learning) the threshold flagged ${view.tally.markup.unknown} producer-hours, the impulse test ${view.tally.impulse.unknown} and the automaton motif ${view.tally.motif.unknown}.`}
@@ -293,5 +298,10 @@ function Sources() {
       <li>Muškardin, Aichernig, Pill, Pferscher and Tappler (2021), "AALpy: An Active Automata Learning Library", ATVA 2021: the library that runs L* and RPNI here.</li>
       <li>Thresholds of the two baselines and the 0.5 motif rule: RQ3 of the campus study (<a href="#/campus/results" className="text-primary">Study results</a>), reproduced on 17 Dec 2026.</li>
     </ul>
+    <div className="mt-3 grid gap-2 md:grid-cols-2">
+      <Glossary words={['Automaton', 'L*', 'Punishment motif', 'RPNI', 'AALpy', 'Reward-punishment', 'Counterfactual probe', 'Markup threshold', 'Impulse response', 'Price signalling', 'Rule shield']} />
+      <Repro command="pytest tests/test_collusion_watch.py (from pact-compute, PYTHONPATH=backend)" seeds="market seed 1 (default); Q-learning tables: self-play seed 113, 300 episodes"
+        data="Modelled campus demand, or the SHA-256-checked Alibaba GPU pod trace" generated="17 Dec 2026" />
+    </div>
   </Panel>;
 }

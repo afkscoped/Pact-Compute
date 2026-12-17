@@ -89,13 +89,14 @@ def test_an_auditor_changes_nothing_even_as_project_lead(lab):
 
 def test_the_monitoring_token_reads_metrics_and_writes_nothing(lab):
     auditor = lab.login('auditor')
-    for scopes in (['read'], ['read', 'workloads:write', 'allocations:write']):
-        made = auditor.post('/api/v2/me/tokens', json={'name': 'prometheus', 'scopes': scopes, 'days': 1})
-        assert made.status_code == 200
-        prometheus = TestClient(app, headers={'Authorization': 'Bearer ' + made.json()['token']})
-        r = prometheus.get('/api/v2/metrics')
-        assert r.status_code == 200 and f'Hostname="{lab.pool.replace("pool", "n")}"' in r.text
-        assert all(prometheus.request(m, p, json=b).status_code == 403 for m, p, b in lab.writes())
+    refused = auditor.post('/api/v2/me/tokens', json={'name': 'prometheus', 'scopes': ['read', 'workloads:write', 'allocations:write'], 'days': 1})
+    assert refused.status_code == 403 and refused.json()['code'] == 'cli_admin_only'  # write tokens are for administrators only
+    made = auditor.post('/api/v2/me/tokens', json={'name': 'prometheus', 'scopes': ['read'], 'days': 1})
+    assert made.status_code == 200
+    prometheus = TestClient(app, headers={'Authorization': 'Bearer ' + made.json()['token']})
+    r = prometheus.get('/api/v2/metrics')
+    assert r.status_code == 200 and f'Hostname="{lab.pool.replace("pool", "n")}"' in r.text
+    assert all(prometheus.request(m, p, json=b).status_code == 403 for m, p, b in lab.writes())
 
 
 def test_accounts_with_another_role_keep_its_access(lab):

@@ -62,6 +62,18 @@ TEMPLATES = {
         'description': 'A JupyterLab session on the allocated GPU. Idle sessions are flagged and can be reclaimed.',
         'model': {'util': 0.15, 'power': 0.25, 'mem': 0.3, 'class': 'inference'},
     },
+    'memory-stream': {
+        'title': 'Memory bandwidth probe', 'kind': 'batch', 'module': 'pact.platform.workloads.load_probe',
+        'min_vram_mib': 512, 'minutes': (1, 1), 'metric': 'GB/s', 'params': {'mode': 'stream'},
+        'description': 'Copy two 64 MiB buffers for 12 seconds to measure device memory bandwidth.',
+        'model': {'util': 0.8, 'power': 0.6, 'mem': 0.1, 'class': 'burn'},
+    },
+    'idle-hold': {
+        'title': 'Idle allocation probe', 'kind': 'batch', 'module': 'pact.platform.workloads.load_probe',
+        'min_vram_mib': 512, 'minutes': (1, 1), 'metric': 'copies', 'params': {'mode': 'idle'},
+        'description': 'Hold allocated memory without computing for 12 seconds to demonstrate idle detection.',
+        'model': {'util': 0.0, 'power': 0.12, 'mem': 0.1, 'class': 'idle'},
+    },
     'trace-job': {
         'title': 'Trace replay job (simulation only)', 'kind': 'train', 'module': None, 'simulated_only': True,
         'min_vram_mib': 0, 'minutes': (1, 10000), 'metric': 'progress', 'params': {},

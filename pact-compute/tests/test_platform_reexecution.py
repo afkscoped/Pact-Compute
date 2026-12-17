@@ -277,3 +277,66 @@ def test_third_node_tie_break(world, third_agrees_with, pooled):
             assert state['majority'] == 'reexecutors' and producer.rep_beta > beta
             assert dispute.status == 'open'  # an admin decides whether to refund
             assert original.verification['reexecution_finding']['kind'] == 'reexecution_mismatch'
+
+def test_pinning_is_enforced_and_does_not_follow_l6(world):
+    import time
+    from pact.db import session
+    from pact.platform import allocation, reexecution
+    with session(write=True) as db:
+        args = (db, world['asha'], world['vision'], 'gemm-burn')
+        pin = world['real']
+        pool = world['rpool']
+        for fn in (allocation.estimate, allocation.submit):
+            with pytest.raises(allocation.AllocationError):
+                fn(*args, pool=pool, node_id='missing')
+            with pytest.raises(allocation.AllocationError):
+                fn(*args, pool='wrong', node_id=pin)
+        job = allocation.submit(*args, pool=pool, node_id=pin)
+        job.provenance = 'real'
+        replay = reexecution._create(db, job, {pin})
+        assert 'node_id' not in replay.spec
+        _, _, _, pending, nodes = allocation.build_state(db, job.org_id, time.time())
+        requests = {r.id: r for r in pending}
+        from pact.platform.scheduler import Cluster, GpuState
+        cluster = Cluster([], [])
+        local = GpuState('a', pin, pool, None, labels={'provenance': 'real'})
+        other = GpuState('b', 'other', pool, None, labels={'provenance': 'real'})
+        assert cluster.fits(local, requests[job.id])
+        assert not cluster.fits(other, requests[job.id])
+        assert not cluster.fits(local, requests[replay.id])
+        assert cluster.fits(other, requests[replay.id])
+        other.labels['provenance'] = 'simulated'
+        assert not cluster.fits(other, requests[replay.id])
+        assert pin in requests[replay.id].exclude_nodes
+        db.rollback()
+
+
+def test_embedding_summary_cannot_replace_small_norms_with_zeros():
+    from pact.platform.verification import compare_results
+    real = result([1e-8] * 64 + [0.95] * 8)
+    fake = result([0.0] * 64 + [0.95] * 8)
+    assert compare_results(real, fake)['status'] == 'mismatch'
+
+
+def test_targeted_l6_is_admin_only_and_does_not_pin_tiebreak(world):
+    import time
+    from pact.db import session
+    from pact.platform import allocation, reexecution
+    from pact.platform.models import Workload
+    with session(write=True) as db:
+        pool = world['rpool']
+        second = _real_node(db, world['admin'], pool, f'target{time.time_ns() % 10**9}')
+        kwargs = dict(pool=pool, node_id=world['real'], verify_on=second.id)
+        with pytest.raises(allocation.AllocationError):
+            allocation.submit(db, world['asha'], world['vision'], 'gemm-burn', **kwargs)
+        original = allocation.submit(db, world['admin'], world['vision'], 'gemm-burn', **kwargs)
+        original.placement = [{'node_id': world['real'], 'gpu_id': world['real'] + ':0', 'units': 1}]
+        original.status = 'succeeded'
+        original.provenance = 'real'
+        original.verification = {'result': result([1.0])}
+        reexecution.completed(db, original, base=0)
+        rerun = db.get(Workload, original.verification['reexecution']['workload_id'])
+        assert rerun.spec['node_id'] == second.id and 'verify_on' not in rerun.spec
+        tie = reexecution._create(db, original, {world['real'], second.id})
+        assert 'node_id' not in tie.spec
+        db.rollback()
