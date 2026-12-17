@@ -245,6 +245,9 @@ Until the server is hosted (task H2), this only works on the same machine or LAN
 
 ### 4. Task board
 
+- [x] Specify the Cluster and slicing lab and record the offline OpenB admission comparison in EL_VALIDATION_ROADMAP.md §12.
+- [ ] Implement and verify T21–T27 before offering physical sharing or hybrid execution.
+
 - [x] Add the [teacher validation roadmap](EL_VALIDATION_ROADMAP.md), meter explanation, admin command examples and embedding search.
 - [ ] Execute remaining roadmap gates, starting with offline idle attribution, settlement and replay controls before changing production billing.
 
@@ -406,6 +409,8 @@ Legend:
 * `/api/v2/stream` limits each person to 3 open streams **per API process**; with several API replicas the limit is per replica.
 
 ### 6. Progress log
+
+- 2026-12-17 · Sohan · Added real, simulated and hybrid cluster planning and the slicing test matrix. Embedded scheduler only, 800 OpenB requests, 300 whole versus 382 trace-precision placements. No physical sharing changes.
 
 - 2026-12-17 · Sohan · Added billing rounding and review indicators without changing settlement, admin CLI panels, image similarity and the release roadmap. Local MobileNet CUDA fixture passed. Multi-owner v2 input transfer, unit tariffs, live S2 and the full mixed run remain open.
 

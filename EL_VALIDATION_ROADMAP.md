@@ -1,4 +1,6 @@
 # PACT Compute · implementation and evidence plan
+
+**Added feature proposal** · [Cluster and slicing lab](#12-cluster-and-slicing-lab) covers physical, simulated and hybrid modes, live telemetry, an OpenB placement experiment and T21–T27.
 17 December 2026 · Release scope for the three-laptop lab and the independent scheduler study
 
 **Decision.** Keep the hub usable for bookings. Treat new economic and enforcement rules as experiments until their paired controls pass. A teacher should be able to pick a job, identify the rule and machine that allowed it, see output, recompute the bill and challenge a doubtful decision.
@@ -319,3 +321,126 @@ Targeted primary-source survey, not a systematic meta-analysis. Numeric results 
 - [ ] Each paper figure links a claim ID to code revision, source hashes, transformation, population, units, denominator and limitations. Verify reruns in a clean environment with no private database dependency.
 - [ ] Every demo action works via its intended role. Every financial decision can be traced to immutable evidence and an independently balanced posting. Pending research has visible status. No reviewer needs administrative credentials to read the approved evidence.
 - [ ] Gate automatic work-priced settlement, v2 uploads and enforcement changes separately. Deploy only after paired evidence, review and rollback drills. Leave a plain-language release note listing enabled features and blocked claims.
+
+## 12. Cluster and slicing lab
+
+**Owner and scope.** Sohan owns the web workflow, accounting and host coordination. Nithesh and Sashank review telemetry, thermal safety and admission. Sashank owns the KWOK comparison. Begin with the offline checks below. The feature remains off for physical owners until they opt in and their worker passes the relevant checks.
+
+**Demo question.** Given the same image batch, does the buyer get a better result by using one whole GPU, splitting work between machines or sharing a device with another request? Show the original request, actual work, elapsed time, competing jobs, per-device health and bill. Let the operator replay the same demand against synthetic capacity without affecting the live reservation.
+
+### 12.1 Choose a mode before choosing a machine
+
+Add a dedicated **Cluster and slicing** entry with a builder, live run, comparison view and replay. It should work independently of the general fleet page and link to the existing request, workload, verification and billing screens. Default to a simulated preview. Never enable sharing or launch a live job just because a dashboard opened.
+
+| Mode | Example in this lab | What counts as a result |
+|---|---|---|
+| Physical cluster | Distribute independent image shards between RTX 4050 and RTX 3060, optionally an eligible third GPU | Only signed, accepted outputs from actual workers. A heterogeneous cluster does not create one larger VRAM address space. |
+| Physical sharing | Run two approved small requests on one owner-approved device through batching or alternating work quanta | Actual finished items per request, measured service time, fairness, overhead and owner impact |
+| Hybrid comparison | Run the real batch on one or more RTX cards alongside virtual replicas replaying the same arrival sequence | Real branch alone supplies user outputs, verified units and financial postings. Simulation sees sizes, timing and model metadata only. |
+| Simulated cluster | Build a pool of synthetic RTX-like nodes, add KWOK nodes for scheduler trials, or choose a virtual A100 for partition layouts | Label simulated progress, predicted telemetry, virtual costs and validation error. Never mix them with measured totals. |
+| Real multi-node training, later | Two compatible physical workers, checkpointed training and explicit distributed rendezvous | Count only successful coordinated steps. A gang reservation, local multi-GPU launch or two separate jobs does not demonstrate distributed training. |
+
+Do not connect a synthetic participant to a real collective, replace a failed real shard with a predicted output, or let a simulated receipt settle a real bill. If the user requests three physical workers and only two are eligible, return the reason. Offer a separately labelled two-worker run with a third simulated comparison lane.
+
+### 12.2 Existing code and capability boundary
+
+- [x] Read the scheduler's whole, fractional, time-share and MIG placement branches in backend/pact/platform/scheduler.py and the profile definitions in catalog.py. inventory.set_sharing checks running work and validates supported MIG layouts. The agent executor selects visible devices and can launch several local ranks. These checks establish only their respective scopes.
+- [x] Check tests/test_platform_scheduler.py, test_platform_allocation.py, test_platform_estimate.py and test_platform_k8s.py for existing coverage. Preserve tests for exclusivity, gangs, capacity, pinning and incompatible profiles.
+- [ ] Record capabilities per device and agent version. Distinguish requested mode, scheduled share, observed service and actual enforcement. Record support for cooperative chunking, compatible batch merging, usable VRAM, per-process counters, partition discovery and stable device identity. Mark unknown when a driver cannot supply evidence.
+- [ ] Resolve the physical parent GPU behind every alias. A twin replica, a KWOK representation and two agents pointing at the same hardware cannot increase measured capacity. Tie each holding to one physical parent and lease fence. Prevent simultaneous conflicting bookings through v1 native and v2 agent paths.
+- [ ] Treat RTX 4050, RTX 3060 and GTX 1650 as ineligible for MIG. Start with software scheduling and virtual partitions. Hardware MIG requires a [supported device](https://docs.nvidia.com/datacenter/tesla/mig-user-guide/latest/supported-gpus.html), driver, owner authorization, idle drain and independent confirmation of the resulting instances. Selecting a profile in a database cannot partition a card.
+- [ ] Explain that [time slicing](https://docs.nvidia.com/datacenter/cloud-native/openshift/24.9.0/time-slicing-gpus-in-openshift.html) shares access without MIG's memory and fault isolation. The reference is for GPU Operator environments. Do not assume the same facility exists on the Windows runners. Do not allow untrusted workloads to share a process or a physical device based solely on a fraction label.
+
+### 12.3 Builder, owner control and telemetry
+
+- [ ] **Producer.** Publish a maximum share, eligible templates, trusted tenancy scope, reservation windows, preemption grace, memory reserve and thermal limits. Show the cost of sharing and capability warnings. Make exclusive use the physical default. Show an owner stop control that stops dispatch immediately, drains or cancels safely, and requires explicit re-enable after a thermal incident.
+- [ ] **Consumer.** Pick a task, input manifest, output contract, budget, deadline and strictly real versus comparison mode. Show eligible providers and exclusions, predicted transfer volume, expected queue delay, performance uncertainty and quote per shard. A second owner requires independent data consent. Support a single-machine fallback only when preapproved.
+- [ ] **Admin.** Draw each physical parent once with child reservations and a separate synthetic row. Show requested versus granted share, measured service, unassigned capacity and source. Highlight conflicts such as two jobs that fit the fractional quota but exceed combined memory. Provide events, admission trace, revocation, retry and audited export.
+- [ ] **Live telemetry.** Reuse the existing /api/v2/stream event feed and workload and GPU metrics APIs. Establish whether the stream invalidates a snapshot or carries sample data. Send a versioned event for changed cluster state, fetch scoped snapshots, resume from last sequence or replace from a consistent snapshot after reconnect. Use bounded buffers, deduplication and a labelled polling fallback.
+- [ ] **Per sample.** Record group ID, physical parent pseudonym, logical slice, child job, attempt fence, monotonic sequence, source UTC, server receipt UTC, clock uncertainty and provenance. Separate GPU utilization, VRAM, board watts, temperature, clocks and throttle flags from job-specific completions, tokens/s, accepted rows, queue delay and p95. Mark absent per-process attribution unknown. Do not divide a device reading by the requested percentage and call it measured.
+- [ ] **Graphs.** Align a node-by-node Gantt chart with requesting, admitted, transferring, running, paused, verifying and completed spans. Below it show time-series plots of useful throughput, power, VRAM, temperature and share delivered. Give predicted values a different line pattern and interval band. Annotate release, retries, thermal stops, stale data and every meter decision. A table and keyboard timeline must expose the same information.
+- [ ] **Freshness.** Target one physical sample per second where supported. Display sample age and missed sequences. For the demo, propose a stale badge after three missing periods, and a p95 capture-to-display goal below two seconds on a healthy link. Measure both rather than claiming them. Owner safety and local stop logic operate independently of browser freshness. Freeze stale traces visibly, never interpolate across an outage as measured traffic.
+- [ ] **Actions.** Let an admin replay the run at 1× or 4× with a persistent replay banner. Show a side-by-side whole-card control and export a redacted CSV, receipt references and experiment manifest. Live and replay actions require distinct state stores. Opening a replay cannot resume or cancel a live task.
+
+### 12.4 Slicing methods in implementation order
+
+| Method | First preset | Enforce or simulate | Failure check |
+|---|---|---|---|
+| Exclusive baseline | 1 × 100% | One full lease, no co-resident PACT work | A conflicting request waits. Record outside activity separately. |
+| Fractional admission | 2 × 50%, 4 × 25%, or 50% + 25% + 25% | Use integer milli-GPU accounting. Reserve capacity, then check memory and runtime independently. | Reject totals above 1,000, zero shares, invalid profiles and duplicate aliases. No guaranteed FLOPS from this calculation. |
+| Cooperative time sharing | 1:1 and 3:1 service weights | Alternate bounded minibatches at safe yield points, log actual execution time and repay service debt. Model 100, 250 and 500 ms quanta before testing hardware. | Long kernels cannot be assumed interruptible. Measure overrun, wait, switch cost and starvation. Reject uncooperative templates. |
+| Memory-aware packing | Two small image requests and a larger model | Subtract owner reserve, model weights, working memory, cache and safety margin from observed available memory. Cache accounting must avoid double-counting. | Two nominal halves that each need 4 GiB cannot fit together on a 6 GiB card. Serialize or decline without promising isolation. |
+| Dynamic batching | Merge compatible requests up to 2, 4 or 8 rows | Same owner trust scope, model digest, precision, preprocessing and deadline class. Demultiplex using immutable row IDs. | No data crossover or duplicate billing when a batch contains retries. Bound queue time for the oldest request. |
+| Simulated MIG | A100 80 GB with two 3g.40gb placements | Enforce catalogue slot geometry in the simulator. Show legal start positions, internal fragmentation and rejected placements. | Do not rely on total free bytes alone. Keep all readings simulated. |
+| Real MIG, optional future | A supported physical instance already provisioned by an owner | Discover effective instance IDs and profile sizes, verify visibility and benchmark isolation before admission. | Disable on unsupported or unconfirmed devices. Reconfiguration requires maintenance and restoration evidence. |
+
+### 12.5 Physical orchestration and accounting
+
+1. **Form a group.** Assign a unique group, plan revision, dataset manifest, fixed model revision, provenance, owner approvals and execution policy. The server resolves nodes and reserves budget atomically. Use a group/job mapping rather than treating independent bookings as a distributed training session.
+2. **Start with image inference.** Split a public 12-image fixture into immutable row ranges. First compare a whole 4050 run with a whole 3060 run. Then send six images to each. Next use weights learned from separate calibration runs. Include model load and transfers when comparing elapsed time. Do not assume a speedup on a small batch.
+3. **Recover.** Give each shard one active lease. If the third placement fails, release unrelated reservations and finalize only proven results. If a worker vanishes, expire or fence the attempt before reassignment. Retry only unaccepted row IDs. Merge in original order and retain per-row provider, digest, acceptance decision and latency. Fail the group if mandatory output is missing.
+4. **Protect the hardware.** Use T20 prerequisites for physical participation. Keep the 1650 in monitor-only mode until owner clearance, disk remediation and local thermal validation. Observe previous 3060 thermal events. No automatic load increase. Drain before mode changes and retain the prior layout for rollback.
+5. **Separate the costs.** One parent meter per physical board. No duplicate charging for child reservations or the simulated twin. Reconcile accepted units across attempts before grouping fees. If per-process energy is unavailable, publish board energy and an unattributed remainder. Any optional split is an estimate with method and error. Sum of attributed plus residual energy must equal measured board energy within stated precision.
+6. **Compare.** Report wall time from submission to accepted group output, valid rows/s, p50/p95 per-request latency, completed units, physical overlap, transfer bytes, peak VRAM, board joules per accepted row and posted credits. Speedup = fastest eligible single-GPU baseline time / cluster time on identical input. Report regressions. Compute fairness on delivered service divided by granted weight during jointly backlogged periods. A share of queue capacity is distinct from percentage GPU utilization.
+
+### 12.6 Baseline measured with the existing scheduler
+
+**Scope.** On 17 December 2026, at source revision 90fb92c, the embedded scheduler was called in memory. No GPU mode, owner setting, wallet or active lease changed. This is an admission test, not KWOK execution, a device benchmark or a KAI result.
+
+- [x] On a single virtual A100, whole mode placed one of three whole requests and rejected both fractional requests. Fraction mode placed two of three halves, four of five quarters, and the mixed 50/25/25 set while leaving the extra whole job waiting. Time-share mode admitted two of three halves under the same accounting rule. The MIG model placed two 3g.40gb requests at slots 0 and 4 and left a 1g.10gb request pending.
+- [x] Take the first 800 unrestricted single-GPU requests in stable creation order from the pinned Alibaba OpenB default pod file. Reset three virtual cards between each of 100 batches of eight. Use the same ordering, no prior allocations, one unlimited queue and default bin packing. Round demand up to a multiple of the admission quantum. Each row is a separate run on the same requests.
+
+| Quantum in milli-GPU | Placed / 800 | Placement share | Requested by placed jobs | Reserved | Excess reserved |
+|---|---:|---:|---:|---:|---:|
+| 1,000 (whole) | 300 | 37.50% | 237,010 | 300,000 | 62,990 |
+| 500 (half increments) | 360 | 45.00% | 266,040 | 294,500 | 28,460 |
+| 250 (quarter increments) | 375 | 46.875% | 272,430 | 286,750 | 14,320 |
+| 1 (trace precision) | 382 | 47.75% | 275,450 | 275,450 | 0 |
+
+The last three columns sum milli-GPU requests across independent snapshots. The finest profile placed 82 more requests than whole rounding, a 10.25 percentage-point difference. Zero rounding excess does not imply zero fragmentation. Finer granularity can change which jobs get in. These snapshots ignore job duration, memory, interference, actual computation and queue carryover. Do not infer production throughput, fairness, energy or revenue. Next, run chronological arrivals and releases with per-tenant results and a memory model, then compare against S2.
+
+<details>
+<summary>Reproduce the OpenB admission table from pact-compute with backend on PYTHONPATH</summary>
+
+```python
+import csv, hashlib
+from pathlib import Path
+from pact.platform.scheduler import GpuState, QueueState, Request, schedule
+
+path = Path('../PACT-Compute-data-preflight/openb_pod_list_default.csv')
+assert hashlib.sha256(path.read_bytes()).hexdigest() == '1ee7ed79c27a3b0861cda8ddba86a004c6aba904caafa329a76ae93ca63834a8'
+with path.open() as f:
+    pods = sorted(csv.DictReader(f), key=lambda r: int(r['creation_time']))
+demand = [int(r['gpu_milli']) for r in pods if r['num_gpu'] == '1'
+          and not r['gpu_spec'] and 0 < int(r['gpu_milli']) <= 1000][:800]
+assert len(demand) == 800
+for quantum in (1000, 500, 250, 1):
+    placed = requested = reserved = 0
+    for i in range(0, 800, 8):
+        batch = demand[i:i+8]
+        sizes = [((v + quantum - 1) // quantum) * quantum for v in batch]
+        gpus = [GpuState(f'n{k}:0', f'n{k}', 'lab', 'a100-80-pcie', 'fraction')
+                for k in range(3)]
+        jobs = [Request(str(k), 'q', created_at=k, profile='whole' if m == 1000
+                        else f'fraction-{m / 1000}') for k, m in enumerate(sizes)]
+        result = schedule([QueueState('q', None, quota=-1)], gpus, [], jobs, now=100)
+        placed += len(result.placements)
+        for key in result.placements:
+            requested += batch[int(key)]
+            reserved += sizes[int(key)]
+    print(quantum, placed, requested, reserved, reserved - requested)
+```
+
+</details>
+
+### 12.7 Additional acceptance checks
+
+- [ ] **T21 · Placement and fragmentation.** Run the table above as a regression fixture for the pinned revision. Add seeds from held-out periods, realistic VRAM and active jobs. Compare bin packing and spread. Show blocked large requests and per-queue waits, not just placements.
+- [ ] **T22 · Sharing and isolation.** Test one whole, two halves, four quarters and weighted time sharing with a fixed demand trace. Simulate first. On one cleared RTX, compare sequential versus bounded cooperative execution. Verify no duplicate parent leases, no overlap for exclusive jobs, no unbounded queue delay and no cross-owner artifact exposure.
+- [ ] **T23 · Real sharding.** Compare an identical public batch on each available GPU, two RTX cards together and eventually all three if cleared. Record order, input and output hashes, coverage, timing, stragglers and agreed numerical tolerances. Require one accepted result per input and no duplicate economic units.
+- [ ] **T24 · Hybrid provenance.** Mirror physical arrivals into virtual nodes. Drop a real worker mid-batch in a controlled fixture. The predicted line may continue, but real progress must stop until a valid physical replacement reports. Verify that predicted events cannot change real payouts, trust scores or verification coverage.
+- [ ] **T25 · Streaming and recovery.** Inject out-of-order, repeated and missing events, clock drift, browser refresh and temporary disconnect. Compare the recovered UI with the server event log. Require no stale data shown as live, no double counting and a visible gap in the CSV. Verify scoped access across projects.
+- [ ] **T26 · Shared billing.** Replay one physical interval against two jobs and one shadow run. Confirm exact unit conservation, zero shadow bill, correct hold release and one physical energy total. Test interruption at a meter boundary and reconciliation after retry.
+- [ ] **T27 · Explain and roll back.** For a refused slice show the controlling constraint, input values, owner policy and a feasible alternative. Restore whole mode only after drain, reconcile active bookings and confirm the next exclusive job sees the full eligible device.
+
+**Demo sequence.** Start with one simulated GPU and two half requests. Add a third and show its pending reason. Change to quarters after drain, then try the simulated MIG layout. Switch to the two-RTX image comparison, display real telemetry alongside a predicted lane, inspect one signed output and explain the resulting bill. If live execution is unavailable, replay the archived trace with a visible date and source. Never silently substitute the simulation.
