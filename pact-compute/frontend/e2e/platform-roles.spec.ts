@@ -174,3 +174,21 @@ test('an account keeps its own home after a reload and cannot open another role\
   await expect(page.getByText('Only administrators and operators can build pools.')).toBeVisible();
   await expect(page.getByRole('checkbox')).toHaveCount(0);
 });
+
+test('researcher previews two half shares and reopens the simulated batch', async ({ page }) => {
+  const person = await admin.person('researcher');
+  const project = await admin.project([person]);
+  await admin.post('/nodes/simulated', { node_id: project.node + 'b', pool: project.pool, count: 1, sharing: 'fraction' });
+  await enter(page, person);
+  await nav(page).getByRole('link', { name: 'Cluster and slicing' }).click();
+  await page.getByText('Distribute a synthetic embedding batch').click();
+  await page.getByLabel('Pool', {exact:true}).fill(project.pool);
+  await page.getByLabel('GPU per worker').selectOption('fraction-0.5');
+  await page.getByRole('button', {name:'Preview distribution'}).click();
+  await expect(page.getByText(/rows 8–15/)).toBeVisible();
+  expect(await admin.get('/workloads?project=' + project.id)).toEqual([]);
+  await page.getByRole('button', {name:'Submit simulated batch'}).click();
+  await page.getByRole('link', {name:/^Batch .* rows 0-7/}).click();
+  await expect(page.getByText('Simulation produces no embedding files.')).toBeVisible();
+  await expect(page.getByRole('link', {name:'Rows 8–15'})).toBeVisible();
+});

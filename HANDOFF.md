@@ -59,6 +59,10 @@ Open a shard for ordered ranges, original-job charges and disputed amounts. Comp
 
 Option 9 checks each running independent or replay demo. Both passed on one laptop. Each presenter must still run all three modes and record individual results. Added SQLite test teardown to release pooled files on Windows.
 
+### 17 Dec 2026 - Section 12 cluster workspace
+
+My compute now links to Cluster and slicing with batch activity, quotes, shard links, OpenB scenarios and historical replay. Browser coverage submits two simulated half shares. Physical sharing, coordinated starts and same-demand live comparisons remain open. Rehearse all three modes on each laptop.
+
 ## Handoff status (branch `sasha/batch-1`, updated 12 Dec 2026)
 
 Everything below is on `sasha/batch-1`, which is not merged yet. A single pull request to `main` is planned.

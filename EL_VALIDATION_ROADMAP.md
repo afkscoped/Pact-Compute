@@ -36,6 +36,8 @@ A checked item means the named artifact or observation exists. An unchecked item
 
 - [x] Offline implementation - Local rehearsal checks. Option 9 checks each running independent or replay demo. Both passed on one laptop. Each presenter must still run all three modes and record individual results. Added SQLite test teardown to release pooled files on Windows.
 
+- [x] Offline implementation - Section 12 cluster workspace. My compute now links to Cluster and slicing with batch activity, quotes, shard links, OpenB scenarios and historical replay. Browser coverage submits two simulated half shares. Physical sharing, coordinated starts and same-demand live comparisons remain open. Rehearse all three modes on each laptop.
+
 ## 1. Test register first
 
 ### 1.1 Freeze the reference before changes

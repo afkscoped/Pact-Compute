@@ -128,7 +128,7 @@ export function whyTopic(route: string): WhyTopic | null {
   const map: Record<string, WhyTopic['topic']> = {
     '/control': 'fleet', '/control/timeline': 'quotas', '/control/builder': 'fleet', '/platform/fleet': 'fleet', '/machines': 'fleet',
     '/platform/workloads': 'workloads', '/platform/allocations': 'quotas', '/platform/usage': 'usage', '/platform/health': 'health',
-    '/platform/people': 'people', '/team': 'people', '/compute': 'mine', '/compute/request': 'mine', '/how': 'workloads',
+    '/platform/people': 'people', '/team': 'people', '/compute': 'mine', '/compute/cluster': 'mine', '/compute/request': 'mine', '/how': 'workloads',
     '/lab': 'fleet', '/lab/carbon': 'usage', '/platform/twin': 'fleet', '/platform/integrity': 'workloads',
   };
   if (route.startsWith('/platform/fleet/') || route.startsWith('/machines/')) return { topic: 'fleet' };

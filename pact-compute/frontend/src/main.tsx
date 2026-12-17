@@ -39,6 +39,7 @@ const Credits = lazy(() => import('./credits').then(m => ({ default: m.Credits }
 const PlatformRoute = lazy(() => import('./platform').then(m => ({ default: m.PlatformRoute })));
 const CreditChip = lazy(() => import('./credits').then(m => ({ default: m.CreditChip })));
 const ComputeHome = lazy(() => import('./compute').then(m => ({ default: m.ComputeHome })));
+const ClusterLab = lazy(() => import('./cluster-lab'));
 const RequestWizard = lazy(() => import('./compute').then(m => ({ default: m.RequestWizard })));
 const MachinesHome = lazy(() => import('./machines').then(m => ({ default: m.MachinesHome })));
 const control = () => import('./control');
@@ -369,6 +370,7 @@ function Shell({ user, logout }: { user: User; logout: () => Promise<void> }) {
   let screen = null;
   // The workspace pages read /api/v2 themselves; the classic pages below share the v1 workspace data.
   if (route_ === '/compute') screen = <ComputeHome role={user.role} />;
+  else if (route_ === '/compute/cluster') screen = <ClusterLab />;
   else if (route_ === '/compute/request') screen = <RequestWizard />;
   else if (route_ === '/machines') screen = <MachinesHome role={user.role} />;
   else if (route_ === '/control') screen = <ControlRoom role={user.role} />;
@@ -439,7 +441,7 @@ function Shell({ user, logout }: { user: User; logout: () => Promise<void> }) {
           <UserMenu user={user} theme={theme} onTheme={flipTheme} signOut={() => void signOut()} signingOut={signingOut} />
         </div>
       </header>
-      <main className="main animate-fade-in" id="main-content" tabIndex={-1} ref={mainRef} key={visibleRoute}>{error && !route_.startsWith('/platform') && !['/compute', '/compute/request', '/machines', '/control', '/control/timeline', '/control/builder', '/lab', '/lab/carbon', '/lab/calibration'].includes(route_) && <Notice>{error}</Notice>}<Suspense fallback={<PageSkeleton />}>{screen ?? (!error && <PageSkeleton />)}</Suspense></main>
+      <main className="main animate-fade-in" id="main-content" tabIndex={-1} ref={mainRef} key={visibleRoute}>{error && !route_.startsWith('/platform') && !['/compute', '/compute/cluster', '/compute/request', '/machines', '/control', '/control/timeline', '/control/builder', '/lab', '/lab/carbon', '/lab/calibration'].includes(route_) && <Notice>{error}</Notice>}<Suspense fallback={<PageSkeleton />}>{screen ?? (!error && <PageSkeleton />)}</Suspense></main>
     </div>
     <Toaster theme={theme} position="bottom-right" richColors closeButton toastOptions={{ className: 'font-sans' }} />
   </div></TooltipProvider></HelpProvider>;

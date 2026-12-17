@@ -312,7 +312,7 @@ export function WorkloadDetail({ id, role }: { id: string; role: string }) {
       {['failed', 'cancelled', 'preempted'].includes(w.status) && <Button onClick={() => void act('Resubmitted from the last checkpoint', () => send('POST', `/workloads/${id}/resume`), refresh)}>Resume</Button>}
     </div>}>
     <div className="content-grid">
-      {w.batch && <Panel title={'Batch · ' + w.batch.mode}>
+      {w.batch && <Panel help="Batch coverage" title={'Batch · ' + w.batch.mode}>
         <p role="status">{!w.batch.coverage_valid ? 'Coverage unknown or inconsistent' : w.batch.complete ? 'All shards complete' : 'Incomplete batch'} · {w.batch.rows ?? 'unknown'} rows</p>
         <p>Charged {credits(w.batch.charged)} cr · disputed {credits(w.batch.disputed)} cr across original jobs</p>
         {w.batch.parts.map(p => <p key={p.job}><a className="underline" href={'#/platform/workloads/' + p.job}>Rows {p.start}–{p.end-1}</a> · {p.status}

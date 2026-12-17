@@ -358,6 +358,12 @@ export const PAGE_HELP: Record<string, PageHelp> = {
     read: 'Rings show progress. Green dots run, amber dots wait. Credits are shown after holds: the amount reserved for work that is still running is not counted as available.',
     data: 'The /api/v2 workloads and projects routes, refreshed by live events.',
   },
+  'Cluster and slicing': {
+    what: 'Divide a generated image batch between workers. Sharing changes the capacity reserved on a virtual device. Each device keeps its own memory.',
+    steps: { default: ['Select a funded project and its pool.', 'Preview simulated workers and inspect the row ranges and holds.', 'Submit only when ready. Open any shard to inspect coverage, verification and billing.', 'Compare admission strategies and replay the separate historical recordings.'] },
+    read: 'Simulated jobs cannot produce real embeddings. Physical workers require owner permission and start independently.',
+    data: 'The batch preview uses the embedded scheduler and project wallet. The admission comparison uses archived Alibaba OpenB requests.',
+  },
   'Request a GPU': {
     what: 'A four-step request: what to run, how much GPU, for how long and on which project, then a review. The live quote on the right updates with every change.',
     steps: { default: ['Pick a workload template.', 'Pick a GPU share (whole, half, quarter or a MIG slice) and how many GPUs.', 'Choose the project and a time limit.', 'Check the live quote: whether it starts now, the most it can cost and the credits available. Then submit.'] },
@@ -536,6 +542,7 @@ export const PANEL_HELP: Record<string, PanelHelp> = {
   'Add simulated capacity': { plain: 'Adds modelled GPUs for testing and the twin. They never count as real work.', origin: 'modelled' },
   'Workload list': { plain: 'Your workloads (or everyone\'s, for operators) with status, GPU share, progress and cost.' },
   'Submit a workload': { plain: 'Starts a new GPU job in one of your projects.' },
+  'Batch coverage': { plain: 'Each worker owns a different range of rows. Missing or overlapping ranges prevent a complete manifest. Charges cover original jobs only. A signed file reference still needs independent verification.' },
   'Placement and progress': { plain: 'Where the workload runs, why it waits if it does, how far it got and what it cost so far.' },
   'Verification': { plain: 'Evidence that the GPU really did the work: signed progress receipts, timed matrix challenges, GPU process presence, power physics and a usage fingerprint.', read: 'Only verified 10-second intervals are charged; the rest become disputes. Process unknown means the driver or sampling coverage cannot establish presence. Shared means other processes contributed to device measurements; board power is not exact per-process energy.' },
   'Live metrics': { plain: 'Utilisation, temperature and power of the workload\'s first GPU over the last ten minutes.', origin: 'live' },

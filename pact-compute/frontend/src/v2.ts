@@ -99,7 +99,7 @@ export type NodeRow = { id: string; name: string; kind: string; provenance: stri
   driver_version: string | null; cuda_version: string | null; last_seen: number; rtt_ms: number | null; reclaimed: boolean; gpus: Gpu[] };
 export type Fleet = { nodes: NodeRow[]; summary: { nodes: number; gpus: number; allocated_units: number; online: number; real_gpus: number; simulated_gpus: number } };
 export type Reason = { code: string; message: string } | null;
-export type Workload = { batch?: { mode: string; rows: number | null; complete: boolean; coverage_valid: boolean;
+export type Workload = { batch_id?: string; batch?: { mode: string; rows: number | null; complete: boolean; coverage_valid: boolean;
   charged: number; disputed: number; manifest_sha256: string | null;
   parts: { job: string; start: number; end: number; status: string; complete: boolean; sha256: string | null }[] }; id: string; name: string; template: string; kind: string; status: string; project: string; member: string; profile: string; count: number;
   units: number; preemptible: boolean; placement: { gpu_id: string; node_id: string; units: number }[]; pending_reason: Reason; provenance: string; backend: string;

@@ -16,6 +16,7 @@ export const WORKSPACES: WorkspaceDef[] = [
     roles: ['admin', 'operator', 'researcher', 'consumer', 'submitter', 'producer'],
     items: [
       { path: '/compute', title: 'Overview', icon: 'home', group: 'My compute' },
+      { path: '/compute/cluster', title: 'Cluster and slicing', icon: 'grid', group: 'My compute' },
       { path: '/compute/request', title: 'Request a GPU', icon: 'plus', group: 'My compute' },
       { path: '/platform/workloads', title: 'Workloads', icon: 'boxes', group: 'My compute' },
       { path: '/platform/allocations', title: 'Grants and quotas', icon: 'calendar', group: 'My compute' },

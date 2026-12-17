@@ -32,7 +32,7 @@ export function BatchRequest({project}: {project: string}) {
   }
   return <details className="rounded-lg border border-border p-4">
     <summary className="font-semibold">Distribute a synthetic embedding batch</summary>
-    <p className="my-2 text-sm">Uses the project selected in step 3. Each worker receives distinct generated rows. Jobs start independently. Only physical mode runs kernels. No uploaded files are sent.</p>
+    <p className="my-2 text-sm">Uses the selected project. Each worker receives distinct generated rows. Jobs start independently. Only physical mode runs kernels. No uploaded files are sent.</p>
     <fieldset disabled={busy || submitted} className="grid gap-3 md:grid-cols-3">
       <label>Execution<select value={form.mode} onChange={e => set({mode:e.target.value, pool:e.target.value === 'real' ? 'campus':'twin', profile:'whole'})}>
         <option value="simulated">Simulation</option><option value="real">Physical · owner opt-in</option></select></label>

@@ -55,7 +55,7 @@ Verify heartbeat, temperature freshness, throttle flags, clock offset, free stor
 
 ### Split a batch
 
-In Compute → Request a GPU select the project in step 3 and expand Distribute a synthetic embedding batch. Preview 16 rows on two simulated workers in twin. Check the row ranges, holds and pending reasons before submitting. Follow each link for progress, verification and the posted charge. Use one worker to rehearse half-share placement on the fractional simulated machine. Only capacity is simulated. Reservations use the selected demo wallet.
+Open My compute, choose Cluster and slicing, select Vision lab and expand Distribute a synthetic embedding batch. Reopen the whole batch from any shard in Batch activity. Compare the OpenB snapshots and recorded timelines below the builder. Preview 16 rows on two simulated workers in twin. Check the row ranges, holds and pending reasons before submitting. Follow each link for progress, verification and the posted charge. Use one worker to rehearse half-share placement on the fractional simulated machine. Only capacity is simulated. Reservations use the selected demo wallet.
 
 For physical synthetic batches each cleared owner must explicitly set $env:PACT_ALLOW_EMBEDDING_GROUPS = '1' in the same guarded worker shell before startup. Opt in only after a local stop drill. Each machine must report a unique GPU, whole mode, fresh heartbeat and temperature, no throttling, and free VRAM including reserve. A 1650 is excluded. Select physical and the correct pool, then inspect every selected owner. There is no fallback to simulation. Dispatch may differ in time between machines. This test uses generated data with seeded weights. It cannot classify uploaded files or establish synchronized training.
 

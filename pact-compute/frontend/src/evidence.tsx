@@ -14,13 +14,13 @@ type Entry = {
   id: string; objective: string; objective_title: string; claim: string; value: number; unit: string; ci95: [number, number] | null;
   n: number | null; provenance: Provenance; source: string; sha256: string; command: string; note: string | null;
 };
-type Slices = {
+export type Slices = {
   sha256: string;
   snapshots: {strategy: string; quantum: number; placed: number; requested: number; reserved: number; excess: number}[];
   chronological: {strategy: string; submitted: number; excluded: number; finished: number; running: number; waiting: number;
     large_ever_blocked: number; queues: Record<string, { starts: number; p95_s: number | null }> }[];
 };
-function SliceStudy({study}: {study: Slices}) {
+export function SliceStudy({study}: {study: Slices}) {
   return <details className="rounded-lg border border-border p-4">
     <summary>GPU slicing · simulated OpenB admission</summary>
     <p>Three virtual A100s reset after every eight requests. Smaller increments can reduce rounding waste. These snapshots measure admission only.</p>

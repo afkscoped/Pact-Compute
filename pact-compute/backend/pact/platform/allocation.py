@@ -550,6 +550,8 @@ def workload_view(db, w, now=None, detail=False):
            'runtime_s': ((w.finished_at or now) - w.started_at) if w.started_at else 0, 'progress': finite_metrics(w.progress),
            'hold_cents': w.hold_cents, 'charged_cents': w.charged_cents, 'disputed_cents': w.disputed_cents, 'over_quota': w.over_quota,
            'attempts': w.attempts, 'fence': w.fence, 'message': w.message, 'verification': w.verification, 'last_checkpoint': w.last_checkpoint}
+    if w.spec.get('group_digest') and w.kind != 'verification':
+        out['batch_id'] = w.spec['group_digest']
     if detail:
         out['spec'] = w.spec
         if w.spec.get('group_digest') and w.kind != 'verification':
