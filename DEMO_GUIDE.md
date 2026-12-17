@@ -1,5 +1,7 @@
 # PACT-Compute / PACT-Campus — demo guide
 
+**18 December: the short step-by-step for today is [DEMO_TODAY.md](DEMO_TODAY.md).**
+
 **For the evaluation, start with [DEMO_CHEATSHEET.md](DEMO_CHEATSHEET.md):** logins and the exact values to type on each tab, and how Teammate A adds his GPU.
 
 How to start the project, what every tab does, a role-by-role demo script, and the methodology and novelty to explain to the teacher.
