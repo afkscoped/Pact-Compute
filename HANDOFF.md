@@ -245,6 +245,12 @@ Until the server is hosted (task H2), this only works on the same machine or LAN
 
 ### 4. Task board
 
+- [x] Specify the Cluster and slicing lab and record the offline OpenB admission comparison in EL_VALIDATION_ROADMAP.md §12.
+- [ ] Implement and verify T21–T27 before offering physical sharing or hybrid execution.
+
+- [x] Add the [teacher validation roadmap](EL_VALIDATION_ROADMAP.md), meter explanation, admin command examples and embedding search.
+- [ ] Execute remaining roadmap gates, starting with offline idle attribution, settlement and replay controls before changing production billing.
+
 - [x] Publish the anonymized 17 Dec physical study from the Results page.
 
 Legend:
@@ -405,6 +411,10 @@ Legend:
 ### 6. Progress log
 
 - 2026-12-17 night (owner's agent, branch `sasha/calibration-carbon`): **EL plan §1 and §8.** (A) `platform/calibration.py` fits the simulated GPUs to real telemetry: an anonymised fixture `reports/calibration/real-telemetry.csv` (1,535 10 s NVML aggregates exported read-only from the faculty-demo `p_telemetry`: RTX 4050 idle + light desktop load, GTX 1650 idle + one gemm-burn) gives a zero-inflated AR(1) utilisation per workload, power and clock lines, a first-order thermal model (GTX 1650: tau 111 s; RTX 4050 unidentifiable) and roofline scaling to A100/H100/V100 from the passports. `calibration.json` (deterministic, `scripts/fit_calibration.py`); `simulated.py` and the twin use it; samples carry `source: calibrated:<fit id>`. Leave-one-GPU-out (`reports/calibration/validation.md`): power MAPE 196 % GTX->RTX (MAE 4.3 W) and 51 % RTX->GTX (MAE 2.4 W) vs 411 % / 189 % for the old hand-set model; idle-util KS 0.018 / 0.014; temperature MAPE 21.8 % (2.0 % with the site's own ambient; old model 4.7 %). GTX gemm-burn power on the held-out 13 Dec runs: MAPE 15.7 % (old model 223 %). L4 burn and idle centroids refitted on real windows: 0 false flags before and after on 195 real windows and 3 held-out runs; **the RTX ResNet 2/21 case cannot be re-scored: its telemetry was never kept.** No ResNet/BERT traces exist, so those profiles are tagged summary/modelled. (B) `platform/carbon_aware.py`: energy (metered) x PUE 1.58 (Uptime 2023, modelled) x NESO intensity (India 716 g/kWh offered, marked unverified until checked against CEA) = gCO2 per interval and per job with a run-immediately counterfactual; v2 scheduler defers batch/training jobs submitted with `finish_within_hours` to the cleanest slot before their deadline (interactive/inference never wait; decision + event recorded). Routes `/api/v2/carbon/footprint`, `/carbon/receipts/{id}`, `POST /carbon/plan`, `/calibration` (in `v2_policy.py`); pages `#/lab/carbon` (rebuilt) and `#/lab/calibration`; registry entries. `scripts/carbon_eval.py` (openb + NESO, 8 nodes, 36 h, load 0.5, 20 paired seeds): job CO2 saved 4.65 % (95 % CI 3.57-5.78), p95 delay 2.75 h -> 6.80 h, deadline misses 5.8 % -> 12.3 % (herding into the cleanest slot: a capacity-aware plan is the open next step). Tests: `test_calibration_carbon.py` (10) + registry test; touched files and authz/twin suites pass; frontend build clean, 71 tests pass.
+- 2026-12-17 · Sohan · Added real, simulated and hybrid cluster planning and the slicing test matrix. Embedded scheduler only, 800 OpenB requests, 300 whole versus 382 trace-precision placements. No physical sharing changes.
+
+- 2026-12-17 · Sohan · Added billing rounding and review indicators without changing settlement, admin CLI panels, image similarity and the release roadmap. Local MobileNet CUDA fixture passed. Multi-owner v2 input transfer, unit tariffs, live S2 and the full mixed run remain open.
+
 - 2026-12-17 · Sohan · Physical report in frontend/physical-study.html. Keep the 21 host jobs separate from archived S1, campus, verifier and twin runs. Raw process and device records stay local.
 - 2026-12-17 (Teammate B, branch `sasha/batch-3-round-2`): stopped after Task 8. `TEAMMATE_A_FINISH.md` rewritten as a short record of the state (done, not done, open bugs, team decisions, demo notes). Documentation only, no tests run for this change. Not started: Task 9 (S2). Blocked without an NVIDIA GPU: Tasks 2 and 10.
 - 2026-12-17 (Teammate B, branch `sasha/batch-3-round-2`): **S1 done** with `scripts/replay_openb_k8s.py` and `scripts/replay_report.py`; report, data and charts in `reports/s1/`. SIMULATED nodes and GPUs, REAL KAI v0.19.2. 20 nodes (105 GPUs, 607 jobs, 4× speed, 8 projects): GPU allocation 86.4 % and 86.6 % in two runs. 100 nodes (501 GPUs, 2,681 jobs, 1× speed, 16 projects): 78.9 %. Sizes ran with different settings, so do not read a scaling trend from them. No schema or billing change.

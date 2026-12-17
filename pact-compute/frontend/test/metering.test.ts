@@ -21,3 +21,14 @@ test('the summary separates charged from uncharged work', () => {
   assert.equal(s.unchargedCredits, 0.25);
   assert.equal(meterSummary([]).verifiedShare, null);
 });
+
+test('meter preview separates billable fractions, posted cents and zero activity', () => {
+  const idle = { ...line(0, 'verified', true, 231), active_fraction: 0 };
+  const rows = [idle, line(10, 'suspect', false, 800)];
+  const s = meterSummary(rows);
+  assert.equal(s.expectedCents, 0);
+  assert.equal(s.remainder, 231);
+  assert.equal(s.zeroActivity, 1);
+  assert.equal(meterSummary([...rows, line(20, 'verified', true, 769)]).expectedCents, 1);
+  assert.equal(meterSummary(Array.from({ length: 2000 }, (_, i) => line(i * 10, 'verified', true))).expectedCents, null);
+});

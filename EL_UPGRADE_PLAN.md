@@ -1,5 +1,9 @@
 # PACT-Compute: plan for the teachers' changes (written 17 Dec 2026)
 
+**Cluster and slicing lab** · See [roadmap §12](EL_VALIDATION_ROADMAP.md#12-cluster-and-slicing-lab) for an independent physical, simulated and hybrid workspace with streaming telemetry, software sharing, simulated MIG, a reproducible trace comparison and tests T21–T27.
+
+**Current execution checklist** · [Validation roadmap and teacher gap analysis](EL_VALIDATION_ROADMAP.md) covers T01–T20, billing, file inference, automata, KWOK, the five presentation RQs and evidence gates. The [21-job report](pact-compute/frontend/physical-study.html) is also available from the console results page. Keep the original requirements below for traceability.
+
 ## Release checks following GPU integration on 17 December
 
 The original checklist below is a backlog based on 8432ac2. See [the audit](EL_IMPLEMENTATION_AUDIT.md) for section-by-section evidence and [the team handoff](TEAM_EL_HANDOFF.md) for ownership. Main at 501efe8 includes the GPU tools and local demo updates. These checks take precedence over earlier deadlines, slide numbers and hardware assumptions. Connection work in §20 is deferred. All acceptance criteria below are proposed until reviewed.

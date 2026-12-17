@@ -1,4 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react';
+import { rankImages, type ImageVector } from './similarity';
 import { reasonProblem, segments, valueText } from './inbox';
 import { specRows, stageRows } from './stages';
 import { applyEdits, changeLines, reasonName, verdict, type Counterfactual, type Option } from './counterfactual';
@@ -361,6 +362,7 @@ export function NewJob({ policies, config, onChange, canRevise = false }: { poli
           <label>Workload type<select value={template} onChange={event => { setTemplate(event.target.value as WorkloadTemplate); invalidate(); }}>
             {workloadOptions.map(([value, name]) => <option key={value} value={value}>{name}</option>)}
           </select></label>
+          <small>{template === 'image-classification-v1' ? 'See the five highest-scoring ImageNet labels per image. Scores may be unreliable outside these classes.' : 'Choose at least two images for similarity search, or one to export its feature vector. Comparing results requires no second GPU booking.'}</small>
           <label>Approved agreement<select value={selected} onChange={event => { setPolicy(event.target.value); invalidate(); }} required>
             {!approved.length && <option value="">No approved agreements</option>}{approved.map(item => <option key={item.id} value={item.id}>{item.title} · {item.id.slice(0, 6)}</option>)}
           </select></label>
@@ -392,6 +394,25 @@ export function NewJob({ policies, config, onChange, canRevise = false }: { poli
 
 function observed(value: unknown) {
   return value == null ? '—' : typeof value === 'object' ? JSON.stringify(value) : String(value);
+}
+
+function SimilarImages({ id }: { id: string }) {
+  const { data, error } = useDetail<{ items: ImageVector[] }>('artifacts', id);
+  const [index, choose] = useState(0);
+  if (error) return <Notice>{error}</Notice>;
+  if (!data) return <Loading label="Loading embeddings" />;
+  if (data.items.length < 2) return <p>Submit two or more images together to compare their embeddings.</p>;
+  const ranked = rankImages(data.items, index);
+  return <div className="stack">
+    <label>Find images similar to<select value={index} onChange={e => choose(Number(e.target.value))}>
+      {data.items.map(({ row, name }, i) => <option key={row} value={i}>{i + 1}. {name}</option>)}
+    </select></label>
+    <small>The GPU generated feature vectors. Your browser compares their directions using cosine similarity. A score near 1 means similar features. It is not a probability or a match guarantee.</small>
+    {ranked.length ? <div className="table-wrap"><table><caption>Closest images in this job</caption>
+      <thead><tr><th>Output row</th><th>Image</th><th>Cosine similarity</th></tr></thead>
+      <tbody>{ranked.map(r => <tr key={r.row}><td>{r.row}</td><td>{r.name}</td><td>{r.score.toFixed(4)}</td></tr>)}</tbody>
+    </table></div> : <Notice>No comparable vectors were returned.</Notice>}
+  </div>;
 }
 
 type ClassificationOutput = { items: { row: number; name: string; predictions: { class_index: number; label: string; probability: number }[] }[] };
@@ -452,6 +473,7 @@ export function JobView({ id, user, onChange }: { id: string; user: User; onChan
           <a className="button secondary" href={'/api/v1/artifacts/' + result.artifact_id}><Download size={16} /> Output</a>
           <div className="hash"><small>Output SHA-256</small><code>{result.sha256}</code></div>
         </div>}
+        {result?.artifact_id && job.workload?.template_id === 'image-embeddings-v1' && <SimilarImages key={result.artifact_id} id={result.artifact_id} />}
         {result?.artifact_id && job.workload?.template_id === 'image-classification-v1' && <ClassificationResults id={result.artifact_id} />}
         {job.input_sha256 && <div className="hash"><small>Input SHA-256</small><code>{job.input_sha256}</code></div>}
         <ol className="timeline">{job.events.map(event => <li key={event.seq}><div><strong>{event.kind.replace(/([a-z])([A-Z])/g, '$1 $2')}</strong><small>{date(event.at)} · event {event.seq}</small></div>
