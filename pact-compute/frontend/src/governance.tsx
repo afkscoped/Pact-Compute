@@ -6,7 +6,8 @@ import { CartesianGrid, Legend, Line, LineChart, ReferenceLine, ResponsiveContai
 import { ChevronLeft, ChevronRight, FastForward, RotateCcw, Wand2 } from 'lucide-react';
 import { Empty, Notice, Page, Panel, TableScroll } from './shared';
 import { Badge, Stat, type Tone } from './ui/kit';
-import { Info, OriginBadge, Term, Th } from './help/kit';
+import { Info, Term, Th } from './help/kit';
+import { Cite, Formula, Glossary, ProvenanceChip, Repro } from './help/xai';
 import { ApiError, send, useV2 } from './v2';
 import { applyAction, boardFrom, caughtCurve, groupEdges, jobsToCatch, runTrace, verdictOf, type Board, type Dfa, type SchedAction, type Verdict } from './explain-calc';
 
@@ -32,7 +33,11 @@ export function Caption({ children }: { children: ReactNode }) {
 }
 
 export function SimulatedBadge() {
-  return <span className="inline-flex items-center gap-1.5"><Badge tone="gold">Simulated</Badge><OriginBadge origin="modelled" /></span>;
+  return <ProvenanceChip kind="simulated" detail="Seeded: the same seed gives the same numbers." />;
+}
+
+function LiveChip() {
+  return <ProvenanceChip kind="measured" detail="Read live from this installation's database and scheduler." />;
 }
 
 // ================================================================================================ policy automata
@@ -348,10 +353,10 @@ export function SchedulerPage() {
     <Problem error={error} />
     <DemoStepper />
     <Panel title="Queue tree and fair share" help="Queue tree and fair share" subtitle={live ? `Live: ${g3(live.tree.capacity)} schedulable GPUs (${kinds.map(([k, n]) => `${n} ${k}`).join(', ') || 'none'}); placement strategy ${live.strategy}; new work protected for ${live.min_runtime_s} s.` : 'Loading the live queues…'}
-      action={<span className="flex gap-1.5"><OriginBadge origin="live" />{live && (live.gpus_by_provenance.simulated ?? 0) > 0 && <Badge tone="gold">includes simulated GPUs</Badge>}</span>}>
+      action={<span className="flex gap-1.5"><LiveChip />{live && (live.gpus_by_provenance.simulated ?? 0) > 0 && <Badge tone="gold">includes simulated GPUs</Badge>}</span>}>
       {live ? (live.tree.children.length ? <QueueTree root={live.tree} /> : <Empty title="No queues yet">Create a department and a project (Quotas and grants) to see their queues here.</Empty>) : <p className="muted">Loading…</p>}
     </Panel>
-    <Panel title="Scheduling-cycle log" help="Scheduling-cycle log" subtitle={`What the embedded scheduler did in its recent cycles (kept in memory, last ${log?.kept ?? 80}). A cycle that only repeats the same waits is folded into one line.`} action={<OriginBadge origin="live" />}>
+    <Panel title="Scheduling-cycle log" help="Scheduling-cycle log" subtitle={`What the embedded scheduler did in its recent cycles (kept in memory, last ${log?.kept ?? 80}). A cycle that only repeats the same waits is folded into one line.`} action={<LiveChip />}>
       {!log ? <p className="muted">Loading…</p> : !log.cycles.length ? <Empty title="No cycles recorded since the server started">A cycle is recorded when there is pending work. Submit a workload, or step through the demo scenario above.</Empty> :
         <div className="stack">{log.cycles.map(cy => <details key={cy.cycle} className="rounded-xl border border-border bg-deep px-3 py-2" open={cy === log.cycles[0]}>
           <summary className="flex cursor-pointer flex-wrap items-center gap-2 text-[13px]"><b>Cycle {cy.cycle}</b><span className="text-muted">{new Date(cy.at * 1000).toLocaleTimeString()}{cy.repeats > 1 ? ` · same result ${cy.repeats}× until ${new Date(cy.last_at * 1000).toLocaleTimeString()}` : ''}</span>
@@ -359,6 +364,8 @@ export function SchedulerPage() {
           <div className="stack mt-2">{cy.actions.map((a, i) => <ActionRow key={i} action={a} />)}</div></details>)}</div>}
       <Caption>Every line is one decision the scheduler took, in the order it took it. Open "Why?" for the quota sum, the order it used and the raw numbers.</Caption>
     </Panel>
+    <Repro command="pytest tests/test_platform_kai_explain.py" seeds="none needed: the demo is deterministic" data="kai_demo.py (4 simulated GPUs, 2 projects)" />
+    <Glossary words={['Scheduling cycle', 'Deserved quota', 'Over-quota weight', 'Fair share', 'Borrowing', 'Backfill', 'Reclaim', 'Preempt', 'Consolidate']} />
   </Page>;
 }
 
@@ -381,8 +388,9 @@ function FormulaCard({ f, origin }: { f: Formula; origin: ReactNode }) {
       <Stat label="Reputation (rep)" value={f.rep.toFixed(3)} hint="expected chance the next result is honest" tone={f.rep >= 0.9 ? 'green' : f.rep < 0.6 ? 'red' : 'gold'} />
       <Stat label="Check rate (p)" value={f.p.toFixed(3)} hint={`share of jobs re-run elsewhere (floor ${f.base}, ceiling ${f.ceiling})`} tone="blue" />
     </div>
-    <div className="formula">{f.rep_text}</div>
-    <div className="formula">{f.p_text}</div>
+    <Formula symbolic="rep = α / (α + β)" filled={`${g3(f.alpha)} / (${g3(f.alpha)} + ${g3(f.beta)})`} result={f.rep.toFixed(3)} />
+    <Formula symbolic="p = min(ceiling, max(floor, (1 − rep) × 1.5 + 1/√(α + β)))" filled={`min(${f.ceiling}, max(${f.base}, ${f.distrust.toFixed(3)} + ${f.novelty.toFixed(3)}))`}
+      result={f.p.toFixed(3)} note="verification.sampling_rate; the same function decides real re-checks." />
     <p className="text-[12.5px]">{f.binds_text} {origin}</p>
     <Why label="Why is p this value?"><p>p grows with doubt about the record (1 − rep, weighted 1.5) and with how short the record is (1/√(α+β)). A new GPU therefore starts near the ceiling and earns fewer checks as clean results pile up; one failed check adds 3 to β and sends p back up.</p>
       <p>Here: doubt term {f.distrust.toFixed(3)} + short-record term {f.novelty.toFixed(3)} = {f.raw.toFixed(3)}, then clipped to [{f.base}, {f.ceiling}] → p = {f.p.toFixed(3)}.</p></Why>
@@ -420,7 +428,7 @@ export function ReputationPage() {
   type HistoryPoint = { x: number; alpha: number; beta: number; rep: number | null; p: number | null };
   const history: HistoryPoint[] = isSim ? (simGpu?.rows ?? []).map(r => ({ x: r.job, alpha: r.alpha, beta: r.beta, rep: r.rep, p: r.p }))
     : (live?.history ?? []).map((h, i) => ({ x: i, alpha: h.alpha, beta: h.beta, rep: h.rep, p: null }));
-  const origin = isSim ? <SimulatedBadge /> : live ? (live.provenance === 'simulated' ? <SimulatedBadge /> : <OriginBadge origin="live" />) : null;
+  const origin = isSim ? <SimulatedBadge /> : live ? (live.provenance === 'simulated' ? <SimulatedBadge /> : <LiveChip />) : null;
   return <Page title="GPU reputation" subtitle="How much the platform trusts each GPU's results, how often it re-checks them, and how fast a cheating GPU gets caught. Beta reputation (Jøsang and Ismail 2002) with Proof-of-Sampling style spot checks (Zhang et al. 2024).">
     <Problem error={error} />
     <Panel title="GPUs" help="Reputation GPUs" subtitle="Pick a GPU. The two simulated GPUs are preloaded: one honest, one that returns wrong results on some jobs.">
@@ -429,7 +437,7 @@ export function ReputationPage() {
         <tbody>{(sim?.gpus ?? []).map(g => <tr key={g.id} className={selected === g.id ? 'bg-primary-soft' : ''}><td><button type="button" className="text-left font-semibold text-primary" onClick={() => setSelected(g.id)}>{g.label}</button></td>
           <td><SimulatedBadge /></td><td>{g3(g.final.alpha)}</td><td>{g3(g.final.beta)}</td><td>{g.final.rep.toFixed(3)}</td><td>{g.final.p.toFixed(3)}</td></tr>)}
           {(list?.gpus ?? []).map(g => <tr key={g.gpu} className={selected === g.gpu ? 'bg-primary-soft' : ''}><td><button type="button" className="text-left font-semibold text-primary" onClick={() => setSelected(g.gpu)}>{g.gpu}</button> <span className="text-[11px] text-muted">{g.model}</span></td>
-            <td>{g.provenance === 'simulated' ? <SimulatedBadge /> : <OriginBadge origin="live" />}</td><td>{g3(g.alpha)}</td><td>{g3(g.beta)}</td><td>{g.rep.toFixed(3)}</td><td>{g.p.toFixed(3)}</td></tr>)}</tbody></table></TableScroll>
+            <td>{g.provenance === 'simulated' ? <SimulatedBadge /> : <LiveChip />}</td><td>{g3(g.alpha)}</td><td>{g3(g.beta)}</td><td>{g.rep.toFixed(3)}</td><td>{g.p.toFixed(3)}</td></tr>)}</tbody></table></TableScroll>
       <Caption>Every GPU starts with a little trust and earns more with each passed check. The fewer checks it has passed, or the more it has failed, the more of its jobs are re-run on another machine.</Caption>
     </Panel>
     <Problem error={liveError} />
@@ -481,10 +489,13 @@ export function ReputationPage() {
     </Panel>
     <Panel title="Sources and how they map here" help="Reputation sources">
       <ul className="list-disc space-y-1 pl-5 text-[12.5px]">
-        <li>A. Jøsang and R. Ismail. The Beta reputation system. 15th Bled Electronic Commerce Conference, 2002. Here: α counts passed checks, β failed ones, rep = α/(α+β) is the Beta mean (verification.reputation).</li>
-        <li>Y. Zhang et al. Proof of Sampling: a Nash equilibrium-based verification protocol for decentralized systems. arXiv:2405.00295, 2024. Here: a random share p of finished jobs is re-run on another node, with p set from the GPU's record (verification.sampling_rate, reexecution.completed).</li>
+        <li><Cite>Jøsang &amp; Ismail 2002</Cite> A. Jøsang and R. Ismail. The Beta reputation system. 15th Bled Electronic Commerce Conference, 2002. Here: α counts passed checks, β failed ones, rep = α/(α+β) is the Beta mean (verification.reputation).</li>
+        <li><Cite>Zhang et al. 2024</Cite> Y. Zhang et al. Proof of Sampling: a Nash equilibrium-based verification protocol for decentralized systems. arXiv:2405.00295, 2024. Here: a random share p of finished jobs is re-run on another node, with p set from the GPU's record (verification.sampling_rate, reexecution.completed).</li>
         <li>Penalties: a failed timed challenge adds 3 to β, a failed re-execution 9 (weight 3), a hardware passport mismatch 6. A mismatch opens a dispute; a third node breaks the tie before anyone is blamed.</li>
       </ul>
     </Panel>
+    <Repro command="pytest tests/test_platform_reputation_explain.py" seeds="dice seed 7, cheat seed 8; comparison trials use seeds 10000+t, 20000+t, 30000+t, 40000+t (t < 1000)"
+      data="reputation_explain.simulate(): 120 jobs, cheat rate 30%, floor 5%" />
+    <Glossary words={['Beta reputation', 'Proof of Sampling', 'Check rate', 'Monte Carlo']} />
   </Page>;
 }
