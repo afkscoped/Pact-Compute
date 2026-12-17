@@ -1,6 +1,6 @@
 // Lab: the research side of PACT in one place (automata, integrity, the digital twin, energy and carbon) and the
 // classic exchange that the platform grew from.
-import { ArrowUpRight, FileSignature, BarChart3, FlaskConical, GraduationCap, Leaf, Network, Play, ScanSearch, ShieldAlert, Store, Wand2, type LucideIcon } from 'lucide-react';
+import { ArrowUpRight, FileSignature, BarChart3, FlaskConical, GraduationCap, Leaf, Network, Play, ScanSearch, ShieldAlert, Siren, Store, Wand2, type LucideIcon } from 'lucide-react';
 import { Page, Panel } from './shared';
 import { Card } from './ui';
 import { SectionTitle } from './ui/kit';
@@ -13,6 +13,7 @@ const RESEARCH: Area[] = [
   { to: '/campus/policies', title: 'Policy studio', icon: Wand2, text: 'Compile a plain-English rule into an automaton and see each state and the words it came from.' },
   { to: '/campus/audit', title: 'Audit lab', icon: ScanSearch, text: 'Learn a behaviour automaton from a bot\'s actions and find reward-and-punishment patterns.' },
   { to: '/campus/simulate', title: 'Simulation lab', icon: Play, text: 'Competitive, reward-punishment and Q-learning bots on modelled or real demand.' },
+  { to: '/lab/collusion', title: 'Live collusion watch', icon: Siren, text: 'Prices stream hour by hour; learned automata and live probes catch producers who punish each other\'s price cuts, side by side with price-only tests.' },
   { to: '/campus/results', title: 'Study results', icon: BarChart3, text: 'The reproduced RQ1 and agent-study numbers, with their seeds.' },
   { to: '/platform/agreements', title: 'Contract agreements', icon: FileSignature, text: 'The Phase-1 governance loop on the platform: plain-English agreements compiled clause by clause, a protocol automaton, a clause-level audit and producers\' pricing automata.' },
   { to: '/platform/integrity', title: 'Integrity', icon: ShieldAlert, roles: ['admin', 'auditor'], text: 'Hoarding, self-dealing, credit rings, challenge gaming and duplicate GPUs, with the evidence behind each finding.' },

@@ -108,6 +108,7 @@ def enforcer(clauses):
         if allowed != old:
             last_change[owner] = step
         return allowed
+    enforce.last_change = last_change  # the cooldown memory, so a forked market (campus.live) can carry it over
     return enforce
 
 
