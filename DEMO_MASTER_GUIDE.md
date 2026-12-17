@@ -9,6 +9,8 @@ Every presenter uses the same checkout and their own local state. A shared host 
 3. Run option **5** to check tooling, driver visibility, memory and temperature. Tailscale is required only for shared access. Docker and Kubernetes are optional for archived replays.
 4. Rehearse **1** and **4** before disconnecting. A fresh seed can take several minutes. Keep the terminal open during setup. The sign-in screen opens when initialization finishes. Subsequent starts reuse the database. Open a separate browser profile for each simultaneous localhost session because cookies can span ports.
 
+5. After starting each of **1** and **4**, open the launcher again and select **9**. Enter `independent` or `replay`. It checks the registered loopback process, five local sign-ins, workloads, rules, agreements, research entries, archived series, simulated slicing and the balanced example journal. Save only the final JSON line with the presenter and commit in your rehearsal notes. A failure requires checking the active profile, assets and seeded accounts. Never use a shared password to repair a local profile. This check does not certify UI navigation, physical execution, migration or a disconnected network.
+
 | Choice | Purpose | Loopback port | State under pact-compute/.local |
 |---|---|---:|---|
 | 1 | Independent classroom platform | 8771 | independent |

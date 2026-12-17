@@ -12,8 +12,9 @@ PACT Compute
 [6] Stop local demo services
 [7] Archive and reset an isolated profile
 [8] Prepare dependencies for offline use
+[9] Check a running independent or replay demo
 "@
-    $Choice = Read-Host 'Choose 1 to 8'
+    $Choice = Read-Host 'Choose 1 to 9'
 }
 if ($Choice -eq '3') {
     $url = (Read-Host 'Private Tailscale HTTPS origin').Trim().TrimEnd('/')
@@ -48,6 +49,15 @@ if ($Choice -eq '8' -or ($Choice -in '1','2' -and -not $ready)) {
     $python = '.\.venv-demo\Scripts\python.exe'
 }
 if (-not (Test-Path $python)) { throw 'Run option 8 before disconnecting.' }
+if ($Choice -eq '9') {
+    $profile = Read-Host 'Running profile (independent or replay)'
+    if ($profile -cnotin 'independent','replay') { throw 'Local validation only.' }
+    $env:PACT_DEMO_PROFILE = $profile
+    & $python scripts/demo.py --validate --no-browser --no-gpu
+    $result = $LASTEXITCODE
+    if (-not $result) { Read-Host 'Press Enter to close' }
+    exit $result
+}
 if ($Choice -in '6','7') {
     $profile = Read-Host 'Profile to stop (independent, replay or shared)'
     if ($profile -cnotin 'independent','replay','shared') { throw 'Unknown profile.' }

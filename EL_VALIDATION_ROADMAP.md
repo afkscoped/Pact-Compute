@@ -34,6 +34,8 @@ A checked item means the named artifact or observation exists. An unchecked item
 
 - [x] Offline implementation - Batch coverage and cost rollup. Open a shard for ordered ranges, original-job charges and disputed amounts. Complete physical manifests require signed result references. These do not transfer files or prove independent verification. Test with tests/test_platform_estimate.py. Validate all three modes per presenter.
 
+- [x] Offline implementation - Local rehearsal checks. Option 9 checks each running independent or replay demo. Both passed on one laptop. Each presenter must still run all three modes and record individual results. Added SQLite test teardown to release pooled files on Windows.
+
 ## 1. Test register first
 
 ### 1.1 Freeze the reference before changes

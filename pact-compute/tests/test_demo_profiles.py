@@ -14,6 +14,16 @@ def test_profiles_are_disjoint(monkeypatch):
         spec = importlib.util.spec_from_file_location('demo_launcher', ROOT / 'scripts/demo.py')
         module = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(module)
+        if name == 'independent':
+            from pact.platform.slice_study import study
+            from pact.platform.work_tariff import example
+            report = dict(entries=[1], slicing=study(), tariff_example=example())
+            module.check_evidence(report, archive_series())
+            with pytest.raises(ValueError, match='Missing replay'):
+                module.check_evidence(report, [])
+            report['tariff_example']['journal'][0]['project'] += 1
+            with pytest.raises(ValueError, match='journal'):
+                module.check_evidence(report, archive_series())
         roots.add(module.STATE)
         ports.add(module.PORT)
         assert module.STATE.parent == ROOT / '.local'

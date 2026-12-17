@@ -88,6 +88,48 @@ def open_existing(registry, args):
     return True
 
 
+def check_evidence(registry, series):
+    study = registry.get('slicing', {})
+    tariff = registry.get('tariff_example', {})
+    if (not registry.get('entries') or study.get('provenance') != 'simulated'
+            or len(study.get('snapshots', [])) != 8 or len(series) < 4
+            or not all(s.get('rows') for s in series)):
+        raise ValueError('Missing replay or simulated study data')
+    if (tariff.get('posted') is not False or not tariff.get('journal')
+            or any(r['project'] + r['producer'] + r['platform'] != 0 for r in tariff['journal'])):
+        raise ValueError('Invalid demonstration journal')
+
+
+def validate_local():
+    import httpx
+    accounts = {**json.loads(PLATFORM_ACCOUNTS.read_text()),
+                **json.loads((STATE / 'market-credentials.json').read_text()),
+                'admin': json.loads((STATE / 'local-credentials.json').read_text())['admin_password']}
+    roles = {'admin': 'admin', 'demo-consumer': 'consumer', 'demo-producer': 'producer',
+             'demo-reviewer': 'reviewer', 'priya': 'consumer'}
+    counts = {}
+    for name, role in roles.items():
+        with httpx.Client(base_url=URL + '/api/v2/', timeout=20, trust_env=False) as client:
+            login = client.post('auth/login', json=dict(username=name, password=accounts[name]))
+            login.raise_for_status()
+            try:
+                if login.json().get('role') != role:
+                    raise SystemExit(f'Unexpected role for {name}')
+                if role == 'admin':
+                    for path in ('rules', 'agreements', 'workloads'):
+                        counts[path] = len(client.get(path).raise_for_status().json())
+                        if not counts[path]:
+                            raise SystemExit(f'No {path} in this demo')
+                    registry = client.get('results/registry').raise_for_status().json()
+                    series = client.get('results/replay').raise_for_status().json()
+                    check_evidence(registry, series)
+                    counts.update(entries=len(registry['entries']), series=len(series))
+            finally:
+                client.post('auth/logout').raise_for_status()
+    print(json.dumps(dict(profile=PROFILE, accounts=len(roles), counts=counts, checked_at=time.time(),
+                          scope='Local sign-in, seed, replay, slicing and journal only. No GPU or cluster test.')))
+
+
 def agent_python():
     """A Python with CUDA PyTorch for the GPU platform's node agent: PACT_DEMO_AGENT_PYTHON or pact-compute/.venv-agent."""
     candidate = os.getenv('PACT_DEMO_AGENT_PYTHON') or str(ROOT / '.venv-agent' / 'Scripts' / 'python.exe')
@@ -244,6 +286,7 @@ def tailnet_origin():
 def main():
     parser = argparse.ArgumentParser()
     action = parser.add_mutually_exclusive_group()
+    action.add_argument('--validate', action='store_true')
     action.add_argument('--stop', action='store_true')
     action.add_argument('--open-existing', action='store_true')
     parser.add_argument('--no-gpu', action='store_true')
@@ -253,6 +296,11 @@ def main():
         args.no_gpu = True
     STATE.mkdir(parents=True, exist_ok=True)
     registry = STATE / 'processes.json'
+    if args.validate:
+        if PROFILE not in ('independent', 'replay') or not open_existing(registry, args):
+            raise SystemExit('Start an independent or replay instance first.')
+        validate_local()
+        return
     if args.stop:
         if not registry.exists():
             check_port()
