@@ -46,7 +46,7 @@ def capacity(rows):
 def capability(gpu, node, metrics=None):
     """What this device and agent can do, each with how we know. None means the driver or agent gave no evidence."""
     metrics, simulated = metrics or {}, node.provenance == 'simulated'
-    monitor_only = '1650' in gpu.model
+    monitor_only = '1650' in gpu.model and not node.labels.get('private_files')  # its owner can opt in on the machine
     mig = gpu.catalog_id in catalog.MIG
     free = metrics.get('mem_free_mib')
 

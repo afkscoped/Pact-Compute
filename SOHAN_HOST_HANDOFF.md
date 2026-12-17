@@ -68,6 +68,16 @@ On the old server there is no membership control. There an administrator can use
 - [ ] The owner chooses a stop temperature for each session and sets `PACT_OWNER_TEMP_C`. Without it the updated agent is monitor-only, on purpose. The RTX 3060 reached 87 °C and needs a fresh yes from Sashank.
 - [ ] Set `PACT_ALLOW_PRIVATE_FILES=1` only if that owner agrees to receive pictures. Remove both settings afterwards.
 - [ ] Start with `scripts\pact-agent.ps1 run --interval 1`.
+- [x] Sohan's RTX 4050 (18 Dec, about 3:20 IST): limit 75 °C, private files on. Four sample drawings ran on it in 19 s at up
+  to 41 °C. Its driver reports `sw_thermal_slowdown` even at 38 °C, which made the guard stop every job; that flag now
+  counts only within 10 °C of the owner's limit, and hardware thermal flags still stop at once.
+- [ ] Sashank, in his `pact-compute` folder: Ctrl+C on the old agent, `git fetch https://github.com/afkscoped/Pact-Compute.git main`,
+  `git switch -c sashank/el-agent FETCH_HEAD` (after committing his own work), then
+  `$env:PACT_OWNER_TEMP_C = '75'; $env:PACT_ALLOW_PRIVATE_FILES = '1'` and `.\scripts\pact-agent.ps1 run --interval 1`.
+  Same Python environment and `PACT_AGENT_HOME` as before; no new enrollment.
+- [ ] Nithesh's GTX 1650 can be lent only by Nithesh, on his laptop (mode B of his handoff, limit at most 75 °C, set with
+  `PACT_ALLOW_GTX1650=1`). Run the sample drawings on it first and watch the temperature.
+- [ ] Check: on **My compute → Private images**, each lent machine says "Ready for private files".
 
 ## 6. Checks between laptops
 

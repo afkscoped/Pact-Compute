@@ -3,8 +3,10 @@
 This is the only file you need. It is cut down to what a GTX 1650 laptop can do comfortably: no GPU load, no Docker, no
 local demo server and no full test suite. It replaces the longer handoff of the same date.
 
-**Your GTX 1650 is monitor-only.** It reached 86 °C and throttled earlier. Run no GEMM, benchmark, inference, training or
-challenge on it, and never set `PACT_OWNER_TEMP_C` or `PACT_ALLOW_PRIVATE_FILES`.
+**Your GTX 1650 is monitor-only by default.** It reached 86 °C and throttled earlier. Since 18 December you may lend it
+for short jobs if **you** agree (section 1, mode B): the agent then refuses any stop temperature above 75 °C and stops a
+job at your limit. Nobody can switch this on from the website; only you, on your laptop. Run no GEMM, benchmark or
+training on it yourself.
 
 | Part | What | When |
 |---|---|---|
@@ -33,7 +35,9 @@ git switch -c nithesh/el-light FETCH_HEAD
 ```
 
 4. Start the agent again from the `pact-compute` folder, in the same Python environment as before. If you used to set
-   `PACT_AGENT_HOME`, set it to the same folder now.
+   `PACT_AGENT_HOME`, set it to the same folder now. Choose **one** mode.
+
+**Mode A, monitor only (the default; use it whenever you are not sure):**
 
 ```powershell
 Remove-Item Env:PACT_OWNER_TEMP_C, Env:PACT_ALLOW_PRIVATE_FILES -ErrorAction SilentlyContinue
@@ -46,6 +50,23 @@ Remove-Item Env:PACT_OWNER_TEMP_C, Env:PACT_ALLOW_PRIVATE_FILES -ErrorAction Sil
 - [ ] The first lines say **`Monitor only. No CUDA warm-up, workloads or challenges.`** If you don't see that, press Ctrl+C and tell Sohan.
 - [ ] No line starting with `challenge` appears in the next ten minutes.
 - [ ] On the shared website, `nithesh-gtx1650` is connected, shows a temperature and is marked reclaimed.
+
+**Mode B, lend your GPU for short jobs (only if you agree, with the laptop on a hard surface and plugged in):**
+
+```powershell
+$env:PACT_OWNER_TEMP_C = '70'; $env:PACT_ALLOW_GTX1650 = '1'; $env:PACT_ALLOW_PRIVATE_FILES = '1'
+```
+
+```powershell
+.\scripts\pact-agent.ps1 run --interval 1
+```
+
+- `70` is the stop temperature. You may choose lower; above 75 the agent stays monitor-only. Leave out
+  `PACT_ALLOW_PRIVATE_FILES` if you don't want other people's photos copied to your laptop while they are processed.
+- [ ] The first lines do **not** say `Monitor only`, and the website no longer shows your GPU as reclaimed.
+- [ ] Tell Sohan you are in mode B. He runs one sample-drawings job on your GPU first, and you watch the temperature.
+- [ ] To stop lending at any moment: Ctrl+C, close the window (this clears the settings) and start mode A.
+- [ ] If the agent stops itself with `Owner thermal stop`, leave it in mode A for the rest of the day.
 
 Do **not** enroll again, start a second agent or delete the `.pact-agent` folder. Your registration is kept. This agent
 also works with the shared server as it runs now, so you don't have to wait for the server upgrade.
@@ -120,13 +141,13 @@ Then tell Sohan. Never push to `main` or force-push. Never commit `.env`, `.loca
 | Work | Who |
 |---|---|
 | Back up and upgrade the shared server, create the accounts | Sohan, [SOHAN_HOST_HANDOFF.md](SOHAN_HOST_HANDOFF.md) |
-| Real GPU jobs, image inference, two-GPU runs | Sohan and Sashank, on the RTX 4050 and RTX 3060 |
+| Real GPU jobs, image inference, two-GPU runs | Sohan and Sashank, on the RTX 4050 and RTX 3060. Your GPU joins only in mode B. |
 | New Kubernetes and KAI runs, full test suite, browser tests | Sashank's laptop and CI |
 | Local demo (`pact-demo.cmd`) on your laptop | Optional. Option 8 downloads a lot and builds the console. If your laptop struggles, use the shared website and the offline brief. Record that you did not run the local demo; someone else's run doesn't count as yours. |
 
 ## 7. Prompt for your coding agent
 
-> Read NITHESH_HANDOFF.md and follow it in order. This laptop is weak and its GTX 1650 is monitor-only: never run
-> anything on the GPU, never start Docker or a local demo server, and never run the full test suite. Do not enroll the
+> Read NITHESH_HANDOFF.md and follow it in order. This laptop is weak and its GTX 1650 is monitor-only unless I start
+> mode B myself: never run anything on the GPU yourself, never set mode B's settings for me, never start Docker or a local demo server, and never run the full test suite. Do not enroll the
 > agent again or touch the shared server, its database or any account. Help me with section 1, then sections 3 and 4.
 > Write evidence only in `reports/nithesh/2026-12-18/`. Record failures as they are. Ask me before submitting any job.

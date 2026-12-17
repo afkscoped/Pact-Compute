@@ -96,3 +96,18 @@ def test_physical_vote_rejects_duplicate_keys_and_parent_ids():
     records['c0'].uuid = 'GPU-c'
     records['c'].public_key = records['b'].public_key.replace('\n', '\r\n')
     assert not independent_devices(db, jobs)
+
+
+@pytest.mark.parametrize('temp,stops', [(40, False), (64, False), (65, True), (75, True)])
+def test_software_thermal_flag_counts_near_the_limit(temp, stops):
+    # Laptop drivers report sw_thermal_slowdown at idle temperatures; hardware flags still stop at once.
+    guard = Guard(75)
+    guard.observe([dict(index=0, temp_c=temp, throttle=['sw_power_cap', 'sw_thermal_slowdown'])], 10)
+    assert bool(guard.reason([0], 11)) is stops
+
+
+@pytest.mark.parametrize('allow,limit,restricted', [(True, '75', False), (True, '70', False), (True, '80', True),
+                                                    (True, None, True), (False, '70', True)])
+def test_gtx_1650_needs_owner_opt_in_and_a_low_limit(allow, limit, restricted):
+    from pact.platform.agent.guard import monitor_only
+    assert monitor_only([dict(name='NVIDIA GeForce GTX 1650')], limit, allow_1650=allow) is restricted
