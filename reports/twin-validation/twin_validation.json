@@ -1,0 +1,2911 @@
+{
+ "label": "SIMULATED (digital twin). The KAI numbers are from B's real-KAI-on-KWOK replays (reports/s1).",
+ "commit": "8432ac2",
+ "command": "python scripts/twin_validation.py --seeds 10",
+ "started": "2026-12-17 18:13",
+ "seeds": [
+  1,
+  2,
+  3,
+  4,
+  5,
+  6,
+  7,
+  8,
+  9,
+  10
+ ],
+ "conservation": {
+  "synthetic, overloaded, failures, cheating nodes": {
+   "config": {
+    "trace": "synthetic",
+    "nodes": 6,
+    "hours": 24,
+    "seed": 3,
+    "synthetic_load": 1.3,
+    "tenants": 4,
+    "mtbf_hours": 60,
+    "dishonest_fraction": 0.34
+   },
+   "events_checked": 1843,
+   "problems": [],
+   "timeline_ok": true,
+   "max_units_on_one_gpu": 1.0,
+   "ledger": {
+    "jobs_in_trace": 504,
+    "jobs_rejected": 0,
+    "jobs_after_window": 1,
+    "jobs_completed": 349,
+    "jobs_running_at_end": 24,
+    "jobs_waiting_at_end": 119,
+    "jobs_requeued_at_end": 11
+   },
+   "ledger_adds_up": true,
+   "replay_matches_engine": true,
+   "preemptions": 282,
+   "gpu_failures": 9
+  },
+  "synthetic, carbon-aware, spread": {
+   "config": {
+    "trace": "synthetic",
+    "nodes": 4,
+    "hours": 24,
+    "seed": 4,
+    "synthetic_load": 1.1,
+    "carbon_aware": true,
+    "strategy": "spread"
+   },
+   "events_checked": 1110,
+   "problems": [],
+   "timeline_ok": true,
+   "max_units_on_one_gpu": 1.0,
+   "ledger": {
+    "jobs_in_trace": 300,
+    "jobs_rejected": 0,
+    "jobs_after_window": 1,
+    "jobs_completed": 258,
+    "jobs_running_at_end": 27,
+    "jobs_waiting_at_end": 11,
+    "jobs_requeued_at_end": 3
+   },
+   "ledger_adds_up": true,
+   "replay_matches_engine": true,
+   "preemptions": 134,
+   "gpu_failures": 0
+  },
+  "openb 20 nodes 1 h (S1 slice)": {
+   "config": {
+    "trace": "openb",
+    "nodes": 20,
+    "hours": 1,
+    "seed": 1,
+    "tenants": 8
+   },
+   "events_checked": 2103,
+   "problems": [],
+   "timeline_ok": true,
+   "max_units_on_one_gpu": 1.0,
+   "ledger": {
+    "jobs_in_trace": 607,
+    "jobs_rejected": 0,
+    "jobs_after_window": 0,
+    "jobs_completed": 240,
+    "jobs_running_at_end": 140,
+    "jobs_waiting_at_end": 194,
+    "jobs_requeued_at_end": 33
+   },
+   "ledger_adds_up": true,
+   "replay_matches_engine": true,
+   "preemptions": 438,
+   "gpu_failures": 0
+  },
+  "openb 8 nodes 24 h (paper setup)": {
+   "config": {
+    "trace": "openb",
+    "nodes": 8,
+    "hours": 24.0,
+    "carbon": "recorded",
+    "seed": 1
+   },
+   "events_checked": 12186,
+   "problems": [],
+   "timeline_ok": true,
+   "max_units_on_one_gpu": 1.0,
+   "ledger": {
+    "jobs_in_trace": 1847,
+    "jobs_rejected": 0,
+    "jobs_after_window": 0,
+    "jobs_completed": 1669,
+    "jobs_running_at_end": 65,
+    "jobs_waiting_at_end": 110,
+    "jobs_requeued_at_end": 3
+   },
+   "ledger_adds_up": true,
+   "replay_matches_engine": true,
+   "preemptions": 3468,
+   "gpu_failures": 0
+  }
+ },
+ "determinism": {
+  "synthetic 8 nodes 24 h": {
+   "config": {
+    "trace": "synthetic",
+    "nodes": 8,
+    "hours": 24
+   },
+   "same_seed_identical": true,
+   "per_seed": [
+    {
+     "seed": 1,
+     "allocation_rate": 0.7583,
+     "jobs_completed": 414,
+     "jobs_arrived": 449,
+     "preemptions": 289,
+     "inference_wait_p95": 270.8,
+     "capacity_gpus": 64.0
+    },
+    {
+     "seed": 2,
+     "allocation_rate": 0.8092,
+     "jobs_completed": 401,
+     "jobs_arrived": 430,
+     "preemptions": 304,
+     "inference_wait_p95": 30.0,
+     "capacity_gpus": 64.0
+    },
+    {
+     "seed": 3,
+     "allocation_rate": 0.7635,
+     "jobs_completed": 411,
+     "jobs_arrived": 435,
+     "preemptions": 215,
+     "inference_wait_p95": 27.9,
+     "capacity_gpus": 64.0
+    },
+    {
+     "seed": 4,
+     "allocation_rate": 0.7643,
+     "jobs_completed": 432,
+     "jobs_arrived": 452,
+     "preemptions": 271,
+     "inference_wait_p95": 29.9,
+     "capacity_gpus": 64.0
+    },
+    {
+     "seed": 5,
+     "allocation_rate": 0.4865,
+     "jobs_completed": 360,
+     "jobs_arrived": 379,
+     "preemptions": 89,
+     "inference_wait_p95": 22.3,
+     "capacity_gpus": 64.0
+    },
+    {
+     "seed": 6,
+     "allocation_rate": 0.6574,
+     "jobs_completed": 435,
+     "jobs_arrived": 467,
+     "preemptions": 193,
+     "inference_wait_p95": 22.1,
+     "capacity_gpus": 64.0
+    },
+    {
+     "seed": 7,
+     "allocation_rate": 0.6673,
+     "jobs_completed": 417,
+     "jobs_arrived": 433,
+     "preemptions": 201,
+     "inference_wait_p95": 26.7,
+     "capacity_gpus": 64.0
+    },
+    {
+     "seed": 8,
+     "allocation_rate": 0.6563,
+     "jobs_completed": 422,
+     "jobs_arrived": 443,
+     "preemptions": 230,
+     "inference_wait_p95": 24.9,
+     "capacity_gpus": 64.0
+    },
+    {
+     "seed": 9,
+     "allocation_rate": 0.7035,
+     "jobs_completed": 399,
+     "jobs_arrived": 419,
+     "preemptions": 219,
+     "inference_wait_p95": 164.2,
+     "capacity_gpus": 64.0
+    },
+    {
+     "seed": 10,
+     "allocation_rate": 0.721,
+     "jobs_completed": 397,
+     "jobs_arrived": 413,
+     "preemptions": 277,
+     "inference_wait_p95": 27.7,
+     "capacity_gpus": 64.0
+    }
+   ],
+   "across_seeds": {
+    "allocation_rate": {
+     "mean": 0.6987,
+     "low": 0.6338,
+     "high": 0.7637,
+     "n": 10,
+     "sd": 0.0909,
+     "cv": 0.13
+    },
+    "jobs_completed": {
+     "mean": 408.8,
+     "low": 393.4062,
+     "high": 424.1938,
+     "n": 10,
+     "sd": 21.5396,
+     "cv": 0.0527
+    },
+    "inference_wait_p95": {
+     "mean": 64.65,
+     "low": 4.3098,
+     "high": 124.9902,
+     "n": 10,
+     "sd": 84.4304,
+     "cv": 1.306
+    }
+   }
+  },
+  "openb 20 nodes 1 h": {
+   "config": {
+    "trace": "openb",
+    "nodes": 20,
+    "hours": 1,
+    "tenants": 8
+   },
+   "same_seed_identical": true,
+   "per_seed": [
+    {
+     "seed": 1,
+     "allocation_rate": 0.8564,
+     "jobs_completed": 240,
+     "jobs_arrived": 607,
+     "preemptions": 438,
+     "inference_wait_p95": 1239.7,
+     "capacity_gpus": 105.0
+    },
+    {
+     "seed": 2,
+     "allocation_rate": 0.7585,
+     "jobs_completed": 460,
+     "jobs_arrived": 1049,
+     "preemptions": 539,
+     "inference_wait_p95": 1242.7,
+     "capacity_gpus": 101.0
+    },
+    {
+     "seed": 3,
+     "allocation_rate": 0.779,
+     "jobs_completed": 198,
+     "jobs_arrived": 449,
+     "preemptions": 291,
+     "inference_wait_p95": 1626.0,
+     "capacity_gpus": 97.0
+    },
+    {
+     "seed": 4,
+     "allocation_rate": 0.8172,
+     "jobs_completed": 286,
+     "jobs_arrived": 669,
+     "preemptions": 263,
+     "inference_wait_p95": 1050.4,
+     "capacity_gpus": 96.0
+    },
+    {
+     "seed": 5,
+     "allocation_rate": 0.8563,
+     "jobs_completed": 227,
+     "jobs_arrived": 537,
+     "preemptions": 366,
+     "inference_wait_p95": 830.0,
+     "capacity_gpus": 94.0
+    },
+    {
+     "seed": 6,
+     "allocation_rate": 0.7955,
+     "jobs_completed": 260,
+     "jobs_arrived": 515,
+     "preemptions": 479,
+     "inference_wait_p95": 936.1,
+     "capacity_gpus": 97.0
+    },
+    {
+     "seed": 7,
+     "allocation_rate": 0.8256,
+     "jobs_completed": 211,
+     "jobs_arrived": 571,
+     "preemptions": 469,
+     "inference_wait_p95": 1056.1,
+     "capacity_gpus": 101.0
+    },
+    {
+     "seed": 8,
+     "allocation_rate": 0.8263,
+     "jobs_completed": 224,
+     "jobs_arrived": 556,
+     "preemptions": 485,
+     "inference_wait_p95": 1413.2,
+     "capacity_gpus": 98.0
+    },
+    {
+     "seed": 9,
+     "allocation_rate": 0.8529,
+     "jobs_completed": 220,
+     "jobs_arrived": 482,
+     "preemptions": 600,
+     "inference_wait_p95": 1100.2,
+     "capacity_gpus": 101.0
+    },
+    {
+     "seed": 10,
+     "allocation_rate": 0.7748,
+     "jobs_completed": 312,
+     "jobs_arrived": 615,
+     "preemptions": 470,
+     "inference_wait_p95": 1074.6,
+     "capacity_gpus": 111.0
+    }
+   ],
+   "across_seeds": {
+    "allocation_rate": {
+     "mean": 0.8143,
+     "low": 0.7886,
+     "high": 0.8399,
+     "n": 10,
+     "sd": 0.0359,
+     "cv": 0.0441
+    },
+    "jobs_completed": {
+     "mean": 263.8,
+     "low": 208.5105,
+     "high": 319.0895,
+     "n": 10,
+     "sd": 77.3632,
+     "cv": 0.2933
+    },
+    "inference_wait_p95": {
+     "mean": 1156.9,
+     "low": 990.642,
+     "high": 1323.158,
+     "n": 10,
+     "sd": 232.6345,
+     "cv": 0.2011
+    }
+   }
+  }
+ },
+ "trace_fidelity": {
+  "20 nodes, 1 h (S1 slice size)": {
+   "setup": {
+    "nodes": 20,
+    "hours": 1.0,
+    "seeds": [
+     1,
+     2,
+     3,
+     4,
+     5,
+     6,
+     7,
+     8,
+     9,
+     10
+    ],
+    "load": 0.85,
+    "pods_in_file_with_gpus": 7064
+   },
+   "sampled": {
+    "n": 6050,
+    "gpu_count": {
+     "1": 0.9925619834710744,
+     "2": 0.0018181818181818182,
+     "4": 0.0023140495867768596,
+     "8": 0.003305785123966942
+    },
+    "fractional_share": 0.4593388429752066,
+    "mean_fraction_of_fractional": 0.5804426052536884,
+    "qos": {
+     "batch": 0.4137190082644628,
+     "inference": 0.5745454545454546,
+     "train": 0.011735537190082645
+    },
+    "duration_s": {
+     "p10": 71.0,
+     "p25": 174.0,
+     "p50": 600.0,
+     "p75": 1993.0,
+     "p90": 5556.0,
+     "p99": 64498.0
+    }
+   },
+   "file": {
+    "n": 7064,
+    "gpu_count": {
+     "1": 0.9893827859569649,
+     "2": 0.0022650056625141564,
+     "4": 0.0021234428086070213,
+     "8": 0.00622876557191393
+    },
+    "fractional_share": 0.4357304643261608,
+    "mean_fraction_of_fractional": 0.5519980506822612,
+    "qos": {
+     "batch": 0.4173272933182333,
+     "inference": 0.5678086070215176,
+     "train": 0.014864099660249151
+    },
+    "duration_s": {
+     "p10": 74.0,
+     "p25": 175.0,
+     "p50": 545.0,
+     "p75": 1989.0,
+     "p90": 6260.0,
+     "p99": 112967.0
+    }
+   },
+   "per_seed": [
+    {
+     "seed": 1,
+     "jobs": 607,
+     "first_pod": "openb-pod-3349",
+     "gpus": 105,
+     "real_span_days": 2.46
+    },
+    {
+     "seed": 2,
+     "jobs": 1049,
+     "first_pod": "openb-pod-7066",
+     "gpus": 101,
+     "real_span_days": 2.12
+    },
+    {
+     "seed": 3,
+     "jobs": 449,
+     "first_pod": "openb-pod-2503",
+     "gpus": 97,
+     "real_span_days": 3.19
+    },
+    {
+     "seed": 4,
+     "jobs": 669,
+     "first_pod": "openb-pod-0786",
+     "gpus": 96,
+     "real_span_days": 3.71
+    },
+    {
+     "seed": 5,
+     "jobs": 537,
+     "first_pod": "openb-pod-3702",
+     "gpus": 94,
+     "real_span_days": 2.56
+    },
+    {
+     "seed": 6,
+     "jobs": 515,
+     "first_pod": "openb-pod-4678",
+     "gpus": 97,
+     "real_span_days": 2.62
+    },
+    {
+     "seed": 7,
+     "jobs": 571,
+     "first_pod": "openb-pod-3605",
+     "gpus": 101,
+     "real_span_days": 2.55
+    },
+    {
+     "seed": 8,
+     "jobs": 556,
+     "first_pod": "openb-pod-3282",
+     "gpus": 98,
+     "real_span_days": 2.33
+    },
+    {
+     "seed": 9,
+     "jobs": 482,
+     "first_pod": "openb-pod-3964",
+     "gpus": 101,
+     "real_span_days": 3.73
+    },
+    {
+     "seed": 10,
+     "jobs": 615,
+     "first_pod": "openb-pod-5131",
+     "gpus": 111,
+     "real_span_days": 2.78
+    }
+   ],
+   "gpu_count": {
+    "max_abs_diff": 0.0032
+   },
+   "fractional_share": {
+    "abs_diff": 0.0236
+   },
+   "qos": {
+    "max_abs_diff": 0.0067
+   },
+   "duration": {
+    "ks_statistic": 0.0278,
+    "ks_critical_5pct": 0.0238,
+    "same_distribution_at_5pct": false,
+    "median_ratio": 1.101
+   },
+   "arrival_compression": {
+    "factor": 70.9,
+    "factors": [
+     62.0,
+     53.5,
+     80.6,
+     93.7,
+     64.6,
+     66.3,
+     64.5,
+     58.9,
+     94.3,
+     70.3
+    ],
+    "note": "sample_openb keeps each pod but squeezes the creation times of a contiguous block into the window; factor = real span of the block / simulated span"
+   }
+  },
+  "8 nodes, 24 h (paper setup)": {
+   "setup": {
+    "nodes": 8,
+    "hours": 24.0,
+    "seeds": [
+     1,
+     2,
+     3,
+     4,
+     5,
+     6,
+     7,
+     8,
+     9,
+     10
+    ],
+    "load": 0.85,
+    "pods_in_file_with_gpus": 7064
+   },
+   "sampled": {
+    "n": 16135,
+    "gpu_count": {
+     "1": 0.9898977378370003,
+     "2": 0.0021691973969631237,
+     "4": 0.0015494267121165168,
+     "8": 0.0063836380539200495
+    },
+    "fractional_share": 0.44102881933684535,
+    "mean_fraction_of_fractional": 0.5582068577852727,
+    "qos": {
+     "batch": 0.4025410598078711,
+     "inference": 0.5818407189339945,
+     "train": 0.015618221258134491
+    },
+    "duration_s": {
+     "p10": 78.0,
+     "p25": 189.0,
+     "p50": 600.0,
+     "p75": 2096.0,
+     "p90": 6599.0,
+     "p99": 170469.0
+    }
+   },
+   "file": {
+    "n": 7064,
+    "gpu_count": {
+     "1": 0.9893827859569649,
+     "2": 0.0022650056625141564,
+     "4": 0.0021234428086070213,
+     "8": 0.00622876557191393
+    },
+    "fractional_share": 0.4357304643261608,
+    "mean_fraction_of_fractional": 0.5519980506822612,
+    "qos": {
+     "batch": 0.4173272933182333,
+     "inference": 0.5678086070215176,
+     "train": 0.014864099660249151
+    },
+    "duration_s": {
+     "p10": 74.0,
+     "p25": 175.0,
+     "p50": 545.0,
+     "p75": 1989.0,
+     "p90": 6260.0,
+     "p99": 112967.0
+    }
+   },
+   "per_seed": [
+    {
+     "seed": 1,
+     "jobs": 1847,
+     "first_pod": "openb-pod-3090",
+     "gpus": 58,
+     "real_span_days": 9.26
+    },
+    {
+     "seed": 2,
+     "jobs": 1325,
+     "first_pod": "openb-pod-3524",
+     "gpus": 45,
+     "real_span_days": 7.59
+    },
+    {
+     "seed": 3,
+     "jobs": 1609,
+     "first_pod": "openb-pod-5017",
+     "gpus": 47,
+     "real_span_days": 8.14
+    },
+    {
+     "seed": 4,
+     "jobs": 1114,
+     "first_pod": "openb-pod-7870",
+     "gpus": 39,
+     "real_span_days": 120.65
+    },
+    {
+     "seed": 5,
+     "jobs": 1448,
+     "first_pod": "openb-pod-7341",
+     "gpus": 37,
+     "real_span_days": 120.44
+    },
+    {
+     "seed": 6,
+     "jobs": 1683,
+     "first_pod": "openb-pod-6334",
+     "gpus": 42,
+     "real_span_days": 120.54
+    },
+    {
+     "seed": 7,
+     "jobs": 1928,
+     "first_pod": "openb-pod-2136",
+     "gpus": 48,
+     "real_span_days": 10.44
+    },
+    {
+     "seed": 8,
+     "jobs": 1589,
+     "first_pod": "openb-pod-4664",
+     "gpus": 52,
+     "real_span_days": 8.01
+    },
+    {
+     "seed": 9,
+     "jobs": 2222,
+     "first_pod": "openb-pod-0454",
+     "gpus": 47,
+     "real_span_days": 11.96
+    },
+    {
+     "seed": 10,
+     "jobs": 1370,
+     "first_pod": "openb-pod-2765",
+     "gpus": 31,
+     "real_span_days": 6.89
+    }
+   ],
+   "gpu_count": {
+    "max_abs_diff": 0.0006
+   },
+   "fractional_share": {
+    "abs_diff": 0.0053
+   },
+   "qos": {
+    "max_abs_diff": 0.0148
+   },
+   "duration": {
+    "ks_statistic": 0.0253,
+    "ks_critical_5pct": 0.0194,
+    "same_distribution_at_5pct": false,
+    "median_ratio": 1.101
+   },
+   "arrival_compression": {
+    "factor": 44.6,
+    "factors": [
+     9.8,
+     8.0,
+     8.6,
+     127.0,
+     126.8,
+     126.9,
+     11.0,
+     8.4,
+     12.6,
+     7.3
+    ],
+    "note": "sample_openb keeps each pod but squeezes the creation times of a contiguous block into the window; factor = real span of the block / simulated span"
+   }
+  }
+ },
+ "known_answers": {
+  "empty cluster: a lone job": {
+   "arrival_s": 100.0,
+   "first_start_s": 100.0,
+   "finished_s": 1000.0,
+   "wait_s": 0.0,
+   "pass": true
+  },
+  "near-zero load (synthetic, 10 % offered)": {
+   "jobs_started": 244,
+   "max_wait_s": 20.548000000002503,
+   "p50_wait_s": 0.0,
+   "bound_s": 30.0,
+   "pass": true
+  },
+  "doubling capacity at a fixed workload (synthetic, 110 % of the smaller cluster)": {
+   "per_seed": [
+    {
+     "seed": 1,
+     "jobs": 287,
+     "mean_wait_s": 550.8,
+     "mean_wait_s_doubled": 168.8,
+     "p95_wait_s": 2189.5,
+     "p95_wait_s_doubled": 26.1
+    },
+    {
+     "seed": 2,
+     "jobs": 289,
+     "mean_wait_s": 610.2,
+     "mean_wait_s_doubled": 21.6,
+     "p95_wait_s": 2266.3,
+     "p95_wait_s_doubled": 96.3
+    },
+    {
+     "seed": 3,
+     "jobs": 294,
+     "mean_wait_s": 341.9,
+     "mean_wait_s_doubled": 13.7,
+     "p95_wait_s": 871.9,
+     "p95_wait_s_doubled": 21.3
+    },
+    {
+     "seed": 4,
+     "jobs": 300,
+     "mean_wait_s": 935.9,
+     "mean_wait_s_doubled": 5.1,
+     "p95_wait_s": 1590.8,
+     "p95_wait_s_doubled": 27.7
+    },
+    {
+     "seed": 5,
+     "jobs": 239,
+     "mean_wait_s": 379.1,
+     "mean_wait_s_doubled": 1.7,
+     "p95_wait_s": 1127.5,
+     "p95_wait_s_doubled": 18.0
+    },
+    {
+     "seed": 6,
+     "jobs": 311,
+     "mean_wait_s": 843.1,
+     "mean_wait_s_doubled": 2.7,
+     "p95_wait_s": 2744.9,
+     "p95_wait_s_doubled": 24.3
+    },
+    {
+     "seed": 7,
+     "jobs": 292,
+     "mean_wait_s": 588.1,
+     "mean_wait_s_doubled": 2.5,
+     "p95_wait_s": 974.9,
+     "p95_wait_s_doubled": 22.0
+    },
+    {
+     "seed": 8,
+     "jobs": 277,
+     "mean_wait_s": 325.8,
+     "mean_wait_s_doubled": 4.0,
+     "p95_wait_s": 884.6,
+     "p95_wait_s_doubled": 19.4
+    },
+    {
+     "seed": 9,
+     "jobs": 266,
+     "mean_wait_s": 352.7,
+     "mean_wait_s_doubled": 29.2,
+     "p95_wait_s": 1291.6,
+     "p95_wait_s_doubled": 25.7
+    },
+    {
+     "seed": 10,
+     "jobs": 265,
+     "mean_wait_s": 1094.4,
+     "mean_wait_s_doubled": 62.8,
+     "p95_wait_s": 5249.9,
+     "p95_wait_s_doubled": 291.7
+    }
+   ],
+   "pass": true
+  },
+  "quota reclaim and inference p95 wait (paper setup)": {
+   "setup": {
+    "trace": "openb",
+    "nodes": 8,
+    "hours": 24.0,
+    "carbon": "recorded",
+    "seeds": [
+     1,
+     2,
+     3,
+     4,
+     5,
+     6,
+     7,
+     8,
+     9,
+     10
+    ]
+   },
+   "per_seed": [
+    {
+     "seed": 1,
+     "capacity_gpus": 58.0,
+     "reclaim": {
+      "p95_started_s": 3497.6,
+      "p50_started_s": 22.7,
+      "inference_started": 983,
+      "inference_arrived": 1079,
+      "p95_with_unstarted_at_horizon_s": 14433.0,
+      "allocation_rate": 0.9013,
+      "jobs_completed": 1669,
+      "preemptions": 3468,
+      "lost_gpu_hours": 133.01
+     },
+     "no_reclaim": {
+      "p95_started_s": 45181.2,
+      "p50_started_s": 2065.9,
+      "inference_started": 700,
+      "inference_arrived": 1079,
+      "p95_with_unstarted_at_horizon_s": 59684.5,
+      "allocation_rate": 0.7907,
+      "jobs_completed": 1426,
+      "preemptions": 0,
+      "lost_gpu_hours": 0.0
+     },
+     "p95_change": -0.9226,
+     "p95_change_censored": -0.7582
+    },
+    {
+     "seed": 2,
+     "capacity_gpus": 45.0,
+     "reclaim": {
+      "p95_started_s": 4534.2,
+      "p50_started_s": 22.7,
+      "inference_started": 815,
+      "inference_arrived": 818,
+      "p95_with_unstarted_at_horizon_s": 4577.0,
+      "allocation_rate": 0.8023,
+      "jobs_completed": 1261,
+      "preemptions": 2111,
+      "lost_gpu_hours": 68.21
+     },
+     "no_reclaim": {
+      "p95_started_s": 13357.4,
+      "p50_started_s": 1179.0,
+      "inference_started": 666,
+      "inference_arrived": 818,
+      "p95_with_unstarted_at_horizon_s": 21591.9,
+      "allocation_rate": 0.7202,
+      "jobs_completed": 1128,
+      "preemptions": 0,
+      "lost_gpu_hours": 0.0
+     },
+     "p95_change": -0.6605,
+     "p95_change_censored": -0.788
+    },
+    {
+     "seed": 3,
+     "capacity_gpus": 47.0,
+     "reclaim": {
+      "p95_started_s": 8412.7,
+      "p50_started_s": 29.9,
+      "inference_started": 1095,
+      "inference_arrived": 1153,
+      "p95_with_unstarted_at_horizon_s": 9803.2,
+      "allocation_rate": 0.9123,
+      "jobs_completed": 1435,
+      "preemptions": 3360,
+      "lost_gpu_hours": 121.9
+     },
+     "no_reclaim": {
+      "p95_started_s": 26567.1,
+      "p50_started_s": 1381.6,
+      "inference_started": 586,
+      "inference_arrived": 1153,
+      "p95_with_unstarted_at_horizon_s": 70960.5,
+      "allocation_rate": 0.8108,
+      "jobs_completed": 1003,
+      "preemptions": 0,
+      "lost_gpu_hours": 0.0
+     },
+     "p95_change": -0.6833,
+     "p95_change_censored": -0.8618
+    },
+    {
+     "seed": 4,
+     "capacity_gpus": 39.0,
+     "reclaim": {
+      "p95_started_s": 2350.3,
+      "p50_started_s": 238.9,
+      "inference_started": 203,
+      "inference_arrived": 481,
+      "p95_with_unstarted_at_horizon_s": 6805.1,
+      "allocation_rate": 0.3553,
+      "jobs_completed": 403,
+      "preemptions": 438,
+      "lost_gpu_hours": 10.06
+     },
+     "no_reclaim": {
+      "p95_started_s": 3216.1,
+      "p50_started_s": 454.6,
+      "inference_started": 165,
+      "inference_arrived": 481,
+      "p95_with_unstarted_at_horizon_s": 7001.9,
+      "allocation_rate": 0.3507,
+      "jobs_completed": 386,
+      "preemptions": 0,
+      "lost_gpu_hours": 0.0
+     },
+     "p95_change": -0.2692,
+     "p95_change_censored": -0.0281
+    },
+    {
+     "seed": 5,
+     "capacity_gpus": 37.0,
+     "reclaim": {
+      "p95_started_s": 11103.0,
+      "p50_started_s": 5176.5,
+      "inference_started": 542,
+      "inference_arrived": 749,
+      "p95_with_unstarted_at_horizon_s": 10914.1,
+      "allocation_rate": 0.5746,
+      "jobs_completed": 882,
+      "preemptions": 1780,
+      "lost_gpu_hours": 35.87
+     },
+     "no_reclaim": {
+      "p95_started_s": 16741.3,
+      "p50_started_s": 10506.0,
+      "inference_started": 511,
+      "inference_arrived": 749,
+      "p95_with_unstarted_at_horizon_s": 16284.3,
+      "allocation_rate": 0.5279,
+      "jobs_completed": 869,
+      "preemptions": 0,
+      "lost_gpu_hours": 0.0
+     },
+     "p95_change": -0.3368,
+     "p95_change_censored": -0.3298
+    },
+    {
+     "seed": 6,
+     "capacity_gpus": 42.0,
+     "reclaim": {
+      "p95_started_s": 72460.5,
+      "p50_started_s": 25629.5,
+      "inference_started": 1004,
+      "inference_arrived": 1016,
+      "p95_with_unstarted_at_horizon_s": 73274.6,
+      "allocation_rate": 0.9464,
+      "jobs_completed": 1441,
+      "preemptions": 3585,
+      "lost_gpu_hours": 91.66
+     },
+     "no_reclaim": {
+      "p95_started_s": 76785.0,
+      "p50_started_s": 35257.2,
+      "inference_started": 644,
+      "inference_arrived": 1016,
+      "p95_with_unstarted_at_horizon_s": 83984.1,
+      "allocation_rate": 0.8408,
+      "jobs_completed": 1269,
+      "preemptions": 0,
+      "lost_gpu_hours": 0.0
+     },
+     "p95_change": -0.0563,
+     "p95_change_censored": -0.1275
+    },
+    {
+     "seed": 7,
+     "capacity_gpus": 48.0,
+     "reclaim": {
+      "p95_started_s": 15343.3,
+      "p50_started_s": 1204.5,
+      "inference_started": 970,
+      "inference_arrived": 1106,
+      "p95_with_unstarted_at_horizon_s": 28937.1,
+      "allocation_rate": 0.8705,
+      "jobs_completed": 1375,
+      "preemptions": 3678,
+      "lost_gpu_hours": 86.35
+     },
+     "no_reclaim": {
+      "p95_started_s": 21752.8,
+      "p50_started_s": 1582.3,
+      "inference_started": 597,
+      "inference_arrived": 1106,
+      "p95_with_unstarted_at_horizon_s": 48653.3,
+      "allocation_rate": 0.7705,
+      "jobs_completed": 1357,
+      "preemptions": 0,
+      "lost_gpu_hours": 0.0
+     },
+     "p95_change": -0.2947,
+     "p95_change_censored": -0.4052
+    },
+    {
+     "seed": 8,
+     "capacity_gpus": 52.0,
+     "reclaim": {
+      "p95_started_s": 49445.1,
+      "p50_started_s": 24.5,
+      "inference_started": 1032,
+      "inference_arrived": 1147,
+      "p95_with_unstarted_at_horizon_s": 49074.3,
+      "allocation_rate": 0.8714,
+      "jobs_completed": 1400,
+      "preemptions": 2978,
+      "lost_gpu_hours": 104.67
+     },
+     "no_reclaim": {
+      "p95_started_s": 11133.4,
+      "p50_started_s": 842.7,
+      "inference_started": 567,
+      "inference_arrived": 1147,
+      "p95_with_unstarted_at_horizon_s": 67505.3,
+      "allocation_rate": 0.8678,
+      "jobs_completed": 966,
+      "preemptions": 0,
+      "lost_gpu_hours": 0.0
+     },
+     "p95_change": 3.4412,
+     "p95_change_censored": -0.273
+    },
+    {
+     "seed": 9,
+     "capacity_gpus": 47.0,
+     "reclaim": {
+      "p95_started_s": 14332.5,
+      "p50_started_s": 1873.6,
+      "inference_started": 867,
+      "inference_arrived": 1056,
+      "p95_with_unstarted_at_horizon_s": 24650.5,
+      "allocation_rate": 0.9411,
+      "jobs_completed": 1573,
+      "preemptions": 3711,
+      "lost_gpu_hours": 95.37
+     },
+     "no_reclaim": {
+      "p95_started_s": 39397.8,
+      "p50_started_s": 3941.6,
+      "inference_started": 558,
+      "inference_arrived": 1056,
+      "p95_with_unstarted_at_horizon_s": 46496.3,
+      "allocation_rate": 0.7909,
+      "jobs_completed": 1676,
+      "preemptions": 0,
+      "lost_gpu_hours": 0.0
+     },
+     "p95_change": -0.6362,
+     "p95_change_censored": -0.4698
+    },
+    {
+     "seed": 10,
+     "capacity_gpus": 31.0,
+     "reclaim": {
+      "p95_started_s": 28775.4,
+      "p50_started_s": 2358.0,
+      "inference_started": 660,
+      "inference_arrived": 783,
+      "p95_with_unstarted_at_horizon_s": 30508.8,
+      "allocation_rate": 0.8933,
+      "jobs_completed": 842,
+      "preemptions": 1774,
+      "lost_gpu_hours": 51.23
+     },
+     "no_reclaim": {
+      "p95_started_s": 48514.0,
+      "p50_started_s": 1266.7,
+      "inference_started": 339,
+      "inference_arrived": 783,
+      "p95_with_unstarted_at_horizon_s": 56556.5,
+      "allocation_rate": 0.8121,
+      "jobs_completed": 861,
+      "preemptions": 0,
+      "lost_gpu_hours": 0.0
+     },
+     "p95_change": -0.4069,
+     "p95_change_censored": -0.4606
+    }
+   ],
+   "p95 over inference jobs that started (the paper's measure)": {
+    "paired_change_per_seed": {
+     "mean": -0.08253000000000002,
+     "low": -0.9857240147659403,
+     "high": 0.8206640147659403,
+     "n": 10,
+     "sd": 1.2637832989788154
+    },
+    "ratio_of_means": -0.3053,
+    "ratio_of_means_bootstrap_95": {
+     "value": -0.3052790040909167,
+     "low": -0.647262168575959,
+     "high": 0.13237013349837978,
+     "n": 10
+    },
+    "seeds_where_reclaim_lowered_it": 9
+   },
+   "p95 counting jobs that never started at the window end (a lower bound for them)": {
+    "paired_change_per_seed": {
+     "mean": -0.4502,
+     "low": -0.6508052435226955,
+     "high": -0.24959475647730445,
+     "n": 10,
+     "sd": 0.2806944602232114
+    },
+    "ratio_of_means": -0.4716,
+    "ratio_of_means_bootstrap_95": {
+     "value": -0.47155239006798566,
+     "low": -0.6637834832778526,
+     "high": -0.2946628013221393,
+     "n": 10
+    },
+    "seeds_where_reclaim_lowered_it": 10
+   },
+   "paper_claim": {
+    "p95_change": -0.71,
+    "source": "paper/pact_compute_ieee.tex (100.4 vs 350.2 min, seeds 1-5, before the borrowed-flag fix)"
+   },
+   "paper_data_seeds_1_5_pre_fix": {
+    "1": {
+     "reclaim_p95_s": 3483.6,
+     "no_reclaim_p95_s": 45181.2
+    },
+    "2": {
+     "reclaim_p95_s": 4644.9,
+     "no_reclaim_p95_s": 13357.4
+    },
+    "3": {
+     "reclaim_p95_s": 8375.2,
+     "no_reclaim_p95_s": 26567.1
+    },
+    "4": {
+     "reclaim_p95_s": 2350.3,
+     "no_reclaim_p95_s": 3216.1
+    },
+    "5": {
+     "reclaim_p95_s": 11264.8,
+     "no_reclaim_p95_s": 16741.3
+    }
+   }
+  }
+ },
+ "against_real_kai": [
+  {
+   "s1_file": "2026-12-16-2n-s1.json",
+   "settings": {
+    "nodes": 2,
+    "gpus": 10,
+    "hours": 0.1,
+    "seed": 1,
+    "load": 0.85,
+    "projects": 4,
+    "speed": 1.0,
+    "quota_per_project": 2.0
+   },
+   "twin_overrides": {},
+   "same_slice": true,
+   "timeline_ok": true,
+   "twin_runtime_s": 0.09,
+   "twin": {
+    "gpu_allocation": 0.7079,
+    "wait_s": {
+     "all": {
+      "p50": 18.2,
+      "p95": 44.5,
+      "p99": 85.3,
+      "mean": 20.8,
+      "n": 22
+     },
+     "batch": {
+      "p50": 12.2,
+      "p95": 29.6,
+      "p99": 29.9,
+      "mean": 15.0,
+      "n": 14
+     },
+     "inference": {
+      "p50": 28.5,
+      "p95": 85.3,
+      "p99": 85.3,
+      "mean": 31.5,
+      "n": 6
+     },
+     "train": {
+      "p50": 44.5,
+      "p95": 44.5,
+      "p99": 44.5,
+      "mean": 29.8,
+      "n": 2
+     }
+    },
+    "jobs_completed": 4,
+    "jobs_running_at_end": 14,
+    "jobs_waiting_at_end": 17,
+    "jobs_never_started": 13,
+    "evictions": 7,
+    "jain_fairness": 0.9896,
+    "mean_fragmentation": 0.5132
+   },
+   "kai": {
+    "gpu_allocation": 0.7883,
+    "wait_s": {
+     "all": {
+      "p50": 2.0,
+      "p95": 108.7,
+      "p99": 137.9,
+      "mean": 12.8,
+      "n": 26
+     },
+     "batch": {
+      "p50": 1.8,
+      "p95": 39.8,
+      "p99": 108.7,
+      "mean": 10.3,
+      "n": 17
+     },
+     "inference": {
+      "p50": 2.9,
+      "p95": 137.9,
+      "p99": 137.9,
+      "mean": 21.9,
+      "n": 7
+     },
+     "train": {
+      "p50": 2.1,
+      "p95": 2.1,
+      "p99": 2.1,
+      "mean": 1.7,
+      "n": 2
+     }
+    },
+    "jobs_completed": 6,
+    "jobs_running_at_end": 15,
+    "jobs_waiting_at_end": 14,
+    "jobs_never_started": 9,
+    "evictions": 13,
+    "jain_fairness": 0.99,
+    "mean_fragmentation": 0.4629
+   },
+   "error_twin_minus_kai": {
+    "gpu_allocation": {
+     "twin": 0.7079,
+     "kai": 0.7883,
+     "abs": -0.0804,
+     "rel": -0.102
+    },
+    "jobs_completed": {
+     "twin": 4,
+     "kai": 6,
+     "abs": -2,
+     "rel": -0.3333
+    },
+    "jobs_running_at_end": {
+     "twin": 14,
+     "kai": 15,
+     "abs": -1,
+     "rel": -0.0667
+    },
+    "jobs_waiting_at_end": {
+     "twin": 17,
+     "kai": 14,
+     "abs": 3,
+     "rel": 0.2143
+    },
+    "jobs_never_started": {
+     "twin": 13,
+     "kai": 9,
+     "abs": 4,
+     "rel": 0.4444
+    },
+    "evictions": {
+     "twin": 7,
+     "kai": 13,
+     "abs": -6,
+     "rel": -0.4615
+    },
+    "jain_fairness": {
+     "twin": 0.9896,
+     "kai": 0.99,
+     "abs": -0.0004,
+     "rel": -0.0004
+    },
+    "mean_fragmentation": {
+     "twin": 0.5132,
+     "kai": 0.4629,
+     "abs": 0.0503,
+     "rel": 0.1087
+    },
+    "wait_p50_all": {
+     "twin": 18.2,
+     "kai": 2.0,
+     "abs": 16.2,
+     "rel": 8.1
+    },
+    "wait_p95_all": {
+     "twin": 44.5,
+     "kai": 108.7,
+     "abs": -64.2,
+     "rel": -0.5906
+    },
+    "wait_p50_batch": {
+     "twin": 12.2,
+     "kai": 1.8,
+     "abs": 10.4,
+     "rel": 5.7778
+    },
+    "wait_p95_batch": {
+     "twin": 29.6,
+     "kai": 39.8,
+     "abs": -10.2,
+     "rel": -0.2563
+    },
+    "wait_p50_inference": {
+     "twin": 28.5,
+     "kai": 2.9,
+     "abs": 25.6,
+     "rel": 8.8276
+    },
+    "wait_p95_inference": {
+     "twin": 85.3,
+     "kai": 137.9,
+     "abs": -52.6,
+     "rel": -0.3814
+    },
+    "wait_p50_train": {
+     "twin": 44.5,
+     "kai": 2.1,
+     "abs": 42.4,
+     "rel": 20.1905
+    },
+    "wait_p95_train": {
+     "twin": 44.5,
+     "kai": 2.1,
+     "abs": 42.4,
+     "rel": 20.1905
+    }
+   },
+   "per_job": {
+    "jobs": 35,
+    "same_outcome": 29,
+    "same_outcome_share": 0.8286,
+    "outcome_matrix": {
+     "kai completed / twin completed": 3,
+     "kai completed / twin running_at_end": 2,
+     "kai completed / twin waiting": 1,
+     "kai running_at_end / twin completed": 1,
+     "kai running_at_end / twin running_at_end": 12,
+     "kai running_at_end / twin waiting": 2,
+     "kai waiting / twin waiting": 14
+    },
+    "both_started": 22,
+    "median_abs_wait_diff_s": 16.2,
+    "wait_rank_correlation": 0.054
+   }
+  },
+  {
+   "s1_file": "2026-12-16-2n-s1.json",
+   "settings": {
+    "nodes": 2,
+    "gpus": 10,
+    "hours": 0.1,
+    "seed": 1,
+    "load": 0.85,
+    "projects": 4,
+    "speed": 1.0,
+    "quota_per_project": 2.0
+   },
+   "twin_overrides": {
+    "cycle_s": 5.0
+   },
+   "same_slice": true,
+   "timeline_ok": true,
+   "twin_runtime_s": 0.1,
+   "twin": {
+    "gpu_allocation": 0.7659,
+    "wait_s": {
+     "all": {
+      "p50": 1.6,
+      "p95": 70.4,
+      "p99": 141.5,
+      "mean": 16.2,
+      "n": 24
+     },
+     "batch": {
+      "p50": 1.6,
+      "p95": 46.7,
+      "p99": 141.5,
+      "mean": 13.0,
+      "n": 16
+     },
+     "inference": {
+      "p50": 3.9,
+      "p95": 70.4,
+      "p99": 70.4,
+      "mean": 23.8,
+      "n": 6
+     },
+     "train": {
+      "p50": 40.2,
+      "p95": 40.2,
+      "p99": 40.2,
+      "mean": 20.1,
+      "n": 2
+     }
+    },
+    "jobs_completed": 5,
+    "jobs_running_at_end": 15,
+    "jobs_waiting_at_end": 15,
+    "jobs_never_started": 11,
+    "evictions": 6,
+    "jain_fairness": 0.9783,
+    "mean_fragmentation": 0.6779
+   },
+   "kai": {
+    "gpu_allocation": 0.7883,
+    "wait_s": {
+     "all": {
+      "p50": 2.0,
+      "p95": 108.7,
+      "p99": 137.9,
+      "mean": 12.8,
+      "n": 26
+     },
+     "batch": {
+      "p50": 1.8,
+      "p95": 39.8,
+      "p99": 108.7,
+      "mean": 10.3,
+      "n": 17
+     },
+     "inference": {
+      "p50": 2.9,
+      "p95": 137.9,
+      "p99": 137.9,
+      "mean": 21.9,
+      "n": 7
+     },
+     "train": {
+      "p50": 2.1,
+      "p95": 2.1,
+      "p99": 2.1,
+      "mean": 1.7,
+      "n": 2
+     }
+    },
+    "jobs_completed": 6,
+    "jobs_running_at_end": 15,
+    "jobs_waiting_at_end": 14,
+    "jobs_never_started": 9,
+    "evictions": 13,
+    "jain_fairness": 0.99,
+    "mean_fragmentation": 0.4629
+   },
+   "error_twin_minus_kai": {
+    "gpu_allocation": {
+     "twin": 0.7659,
+     "kai": 0.7883,
+     "abs": -0.0224,
+     "rel": -0.0284
+    },
+    "jobs_completed": {
+     "twin": 5,
+     "kai": 6,
+     "abs": -1,
+     "rel": -0.1667
+    },
+    "jobs_running_at_end": {
+     "twin": 15,
+     "kai": 15,
+     "abs": 0,
+     "rel": 0.0
+    },
+    "jobs_waiting_at_end": {
+     "twin": 15,
+     "kai": 14,
+     "abs": 1,
+     "rel": 0.0714
+    },
+    "jobs_never_started": {
+     "twin": 11,
+     "kai": 9,
+     "abs": 2,
+     "rel": 0.2222
+    },
+    "evictions": {
+     "twin": 6,
+     "kai": 13,
+     "abs": -7,
+     "rel": -0.5385
+    },
+    "jain_fairness": {
+     "twin": 0.9783,
+     "kai": 0.99,
+     "abs": -0.0117,
+     "rel": -0.0118
+    },
+    "mean_fragmentation": {
+     "twin": 0.6779,
+     "kai": 0.4629,
+     "abs": 0.215,
+     "rel": 0.4645
+    },
+    "wait_p50_all": {
+     "twin": 1.6,
+     "kai": 2.0,
+     "abs": -0.4,
+     "rel": -0.2
+    },
+    "wait_p95_all": {
+     "twin": 70.4,
+     "kai": 108.7,
+     "abs": -38.3,
+     "rel": -0.3523
+    },
+    "wait_p50_batch": {
+     "twin": 1.6,
+     "kai": 1.8,
+     "abs": -0.2,
+     "rel": -0.1111
+    },
+    "wait_p95_batch": {
+     "twin": 46.7,
+     "kai": 39.8,
+     "abs": 6.9,
+     "rel": 0.1734
+    },
+    "wait_p50_inference": {
+     "twin": 3.9,
+     "kai": 2.9,
+     "abs": 1.0,
+     "rel": 0.3448
+    },
+    "wait_p95_inference": {
+     "twin": 70.4,
+     "kai": 137.9,
+     "abs": -67.5,
+     "rel": -0.4895
+    },
+    "wait_p50_train": {
+     "twin": 40.2,
+     "kai": 2.1,
+     "abs": 38.1,
+     "rel": 18.1429
+    },
+    "wait_p95_train": {
+     "twin": 40.2,
+     "kai": 2.1,
+     "abs": 38.1,
+     "rel": 18.1429
+    }
+   },
+   "per_job": {
+    "jobs": 35,
+    "same_outcome": 28,
+    "same_outcome_share": 0.8,
+    "outcome_matrix": {
+     "kai completed / twin completed": 4,
+     "kai completed / twin running_at_end": 1,
+     "kai completed / twin waiting": 1,
+     "kai running_at_end / twin completed": 1,
+     "kai running_at_end / twin running_at_end": 12,
+     "kai running_at_end / twin waiting": 2,
+     "kai waiting / twin running_at_end": 2,
+     "kai waiting / twin waiting": 12
+    },
+    "both_started": 24,
+    "median_abs_wait_diff_s": 1.6,
+    "wait_rank_correlation": 0.408
+   }
+  },
+  {
+   "s1_file": "2026-12-17-100n-s1.json",
+   "settings": {
+    "nodes": 100,
+    "gpus": 501,
+    "hours": 1.0,
+    "seed": 1,
+    "load": 0.85,
+    "projects": 16,
+    "speed": 1.0,
+    "quota_per_project": 25.05
+   },
+   "twin_overrides": {},
+   "same_slice": true,
+   "timeline_ok": true,
+   "twin_runtime_s": 27.71,
+   "twin": {
+    "gpu_allocation": 0.7823,
+    "wait_s": {
+     "all": {
+      "p50": 27.3,
+      "p95": 1211.5,
+      "p99": 1574.6,
+      "mean": 228.2,
+      "n": 2026
+     },
+     "batch": {
+      "p50": 20.7,
+      "p95": 296.9,
+      "p99": 1145.4,
+      "mean": 67.4,
+      "n": 744
+     },
+     "inference": {
+      "p50": 100.8,
+      "p95": 1315.7,
+      "p99": 1674.0,
+      "mean": 328.6,
+      "n": 1237
+     },
+     "train": {
+      "p50": 25.3,
+      "p95": 442.0,
+      "p99": 1360.9,
+      "mean": 125.5,
+      "n": 45
+     }
+    },
+    "jobs_completed": 1146,
+    "jobs_running_at_end": 660,
+    "jobs_waiting_at_end": 875,
+    "jobs_never_started": 655,
+    "evictions": 3211,
+    "jain_fairness": 0.9962,
+    "mean_fragmentation": 0.4664
+   },
+   "kai": {
+    "gpu_allocation": 0.7891,
+    "wait_s": {
+     "all": {
+      "p50": 29.3,
+      "p95": 1099.0,
+      "p99": 1408.4,
+      "mean": 212.0,
+      "n": 1997
+     },
+     "batch": {
+      "p50": 13.1,
+      "p95": 247.3,
+      "p99": 530.9,
+      "mean": 61.3,
+      "n": 660
+     },
+     "inference": {
+      "p50": 87.7,
+      "p95": 1188.9,
+      "p99": 1485.3,
+      "mean": 292.0,
+      "n": 1294
+     },
+     "train": {
+      "p50": 25.0,
+      "p95": 484.0,
+      "p99": 1258.7,
+      "mean": 116.0,
+      "n": 43
+     }
+    },
+    "jobs_completed": 1225,
+    "jobs_running_at_end": 583,
+    "jobs_waiting_at_end": 873,
+    "jobs_never_started": 691,
+    "evictions": 2946,
+    "jain_fairness": 0.9957,
+    "mean_fragmentation": 0.5312
+   },
+   "error_twin_minus_kai": {
+    "gpu_allocation": {
+     "twin": 0.7823,
+     "kai": 0.7891,
+     "abs": -0.0068,
+     "rel": -0.0086
+    },
+    "jobs_completed": {
+     "twin": 1146,
+     "kai": 1225,
+     "abs": -79,
+     "rel": -0.0645
+    },
+    "jobs_running_at_end": {
+     "twin": 660,
+     "kai": 583,
+     "abs": 77,
+     "rel": 0.1321
+    },
+    "jobs_waiting_at_end": {
+     "twin": 875,
+     "kai": 873,
+     "abs": 2,
+     "rel": 0.0023
+    },
+    "jobs_never_started": {
+     "twin": 655,
+     "kai": 691,
+     "abs": -36,
+     "rel": -0.0521
+    },
+    "evictions": {
+     "twin": 3211,
+     "kai": 2946,
+     "abs": 265,
+     "rel": 0.09
+    },
+    "jain_fairness": {
+     "twin": 0.9962,
+     "kai": 0.9957,
+     "abs": 0.0005,
+     "rel": 0.0005
+    },
+    "mean_fragmentation": {
+     "twin": 0.4664,
+     "kai": 0.5312,
+     "abs": -0.0648,
+     "rel": -0.122
+    },
+    "wait_p50_all": {
+     "twin": 27.3,
+     "kai": 29.3,
+     "abs": -2.0,
+     "rel": -0.0683
+    },
+    "wait_p95_all": {
+     "twin": 1211.5,
+     "kai": 1099.0,
+     "abs": 112.5,
+     "rel": 0.1024
+    },
+    "wait_p50_batch": {
+     "twin": 20.7,
+     "kai": 13.1,
+     "abs": 7.6,
+     "rel": 0.5802
+    },
+    "wait_p95_batch": {
+     "twin": 296.9,
+     "kai": 247.3,
+     "abs": 49.6,
+     "rel": 0.2006
+    },
+    "wait_p50_inference": {
+     "twin": 100.8,
+     "kai": 87.7,
+     "abs": 13.1,
+     "rel": 0.1494
+    },
+    "wait_p95_inference": {
+     "twin": 1315.7,
+     "kai": 1188.9,
+     "abs": 126.8,
+     "rel": 0.1067
+    },
+    "wait_p50_train": {
+     "twin": 25.3,
+     "kai": 25.0,
+     "abs": 0.3,
+     "rel": 0.012
+    },
+    "wait_p95_train": {
+     "twin": 442.0,
+     "kai": 484.0,
+     "abs": -42.0,
+     "rel": -0.0868
+    }
+   },
+   "per_job": {
+    "jobs": 2681,
+    "same_outcome": 2253,
+    "same_outcome_share": 0.8404,
+    "outcome_matrix": {
+     "kai completed / twin completed": 1081,
+     "kai completed / twin running_at_end": 84,
+     "kai completed / twin waiting": 60,
+     "kai running_at_end / twin completed": 6,
+     "kai running_at_end / twin running_at_end": 467,
+     "kai running_at_end / twin waiting": 110,
+     "kai waiting / twin completed": 59,
+     "kai waiting / twin running_at_end": 109,
+     "kai waiting / twin waiting": 705
+    },
+    "both_started": 1921,
+    "median_abs_wait_diff_s": 23.2,
+    "wait_rank_correlation": 0.734
+   }
+  },
+  {
+   "s1_file": "2026-12-17-100n-s1.json",
+   "settings": {
+    "nodes": 100,
+    "gpus": 501,
+    "hours": 1.0,
+    "seed": 1,
+    "load": 0.85,
+    "projects": 16,
+    "speed": 1.0,
+    "quota_per_project": 25.05
+   },
+   "twin_overrides": {
+    "cycle_s": 5.0
+   },
+   "same_slice": true,
+   "timeline_ok": true,
+   "twin_runtime_s": 113.85,
+   "twin": {
+    "gpu_allocation": 0.7874,
+    "wait_s": {
+     "all": {
+      "p50": 4.6,
+      "p95": 1200.2,
+      "p99": 1614.7,
+      "mean": 214.2,
+      "n": 1949
+     },
+     "batch": {
+      "p50": 3.3,
+      "p95": 122.0,
+      "p99": 830.7,
+      "mean": 32.0,
+      "n": 731
+     },
+     "inference": {
+      "p50": 105.1,
+      "p95": 1381.2,
+      "p99": 1666.5,
+      "mean": 334.1,
+      "n": 1174
+     },
+     "train": {
+      "p50": 9.5,
+      "p95": 144.9,
+      "p99": 225.2,
+      "mean": 42.6,
+      "n": 44
+     }
+    },
+    "jobs_completed": 1148,
+    "jobs_running_at_end": 693,
+    "jobs_waiting_at_end": 840,
+    "jobs_never_started": 732,
+    "evictions": 3598,
+    "jain_fairness": 0.9959,
+    "mean_fragmentation": 0.6425
+   },
+   "kai": {
+    "gpu_allocation": 0.7891,
+    "wait_s": {
+     "all": {
+      "p50": 29.3,
+      "p95": 1099.0,
+      "p99": 1408.4,
+      "mean": 212.0,
+      "n": 1997
+     },
+     "batch": {
+      "p50": 13.1,
+      "p95": 247.3,
+      "p99": 530.9,
+      "mean": 61.3,
+      "n": 660
+     },
+     "inference": {
+      "p50": 87.7,
+      "p95": 1188.9,
+      "p99": 1485.3,
+      "mean": 292.0,
+      "n": 1294
+     },
+     "train": {
+      "p50": 25.0,
+      "p95": 484.0,
+      "p99": 1258.7,
+      "mean": 116.0,
+      "n": 43
+     }
+    },
+    "jobs_completed": 1225,
+    "jobs_running_at_end": 583,
+    "jobs_waiting_at_end": 873,
+    "jobs_never_started": 691,
+    "evictions": 2946,
+    "jain_fairness": 0.9957,
+    "mean_fragmentation": 0.5312
+   },
+   "error_twin_minus_kai": {
+    "gpu_allocation": {
+     "twin": 0.7874,
+     "kai": 0.7891,
+     "abs": -0.0017,
+     "rel": -0.0022
+    },
+    "jobs_completed": {
+     "twin": 1148,
+     "kai": 1225,
+     "abs": -77,
+     "rel": -0.0629
+    },
+    "jobs_running_at_end": {
+     "twin": 693,
+     "kai": 583,
+     "abs": 110,
+     "rel": 0.1887
+    },
+    "jobs_waiting_at_end": {
+     "twin": 840,
+     "kai": 873,
+     "abs": -33,
+     "rel": -0.0378
+    },
+    "jobs_never_started": {
+     "twin": 732,
+     "kai": 691,
+     "abs": 41,
+     "rel": 0.0593
+    },
+    "evictions": {
+     "twin": 3598,
+     "kai": 2946,
+     "abs": 652,
+     "rel": 0.2213
+    },
+    "jain_fairness": {
+     "twin": 0.9959,
+     "kai": 0.9957,
+     "abs": 0.0002,
+     "rel": 0.0002
+    },
+    "mean_fragmentation": {
+     "twin": 0.6425,
+     "kai": 0.5312,
+     "abs": 0.1113,
+     "rel": 0.2095
+    },
+    "wait_p50_all": {
+     "twin": 4.6,
+     "kai": 29.3,
+     "abs": -24.7,
+     "rel": -0.843
+    },
+    "wait_p95_all": {
+     "twin": 1200.2,
+     "kai": 1099.0,
+     "abs": 101.2,
+     "rel": 0.0921
+    },
+    "wait_p50_batch": {
+     "twin": 3.3,
+     "kai": 13.1,
+     "abs": -9.8,
+     "rel": -0.7481
+    },
+    "wait_p95_batch": {
+     "twin": 122.0,
+     "kai": 247.3,
+     "abs": -125.3,
+     "rel": -0.5067
+    },
+    "wait_p50_inference": {
+     "twin": 105.1,
+     "kai": 87.7,
+     "abs": 17.4,
+     "rel": 0.1984
+    },
+    "wait_p95_inference": {
+     "twin": 1381.2,
+     "kai": 1188.9,
+     "abs": 192.3,
+     "rel": 0.1617
+    },
+    "wait_p50_train": {
+     "twin": 9.5,
+     "kai": 25.0,
+     "abs": -15.5,
+     "rel": -0.62
+    },
+    "wait_p95_train": {
+     "twin": 144.9,
+     "kai": 484.0,
+     "abs": -339.1,
+     "rel": -0.7006
+    }
+   },
+   "per_job": {
+    "jobs": 2681,
+    "same_outcome": 2185,
+    "same_outcome_share": 0.815,
+    "outcome_matrix": {
+     "kai completed / twin completed": 1067,
+     "kai completed / twin running_at_end": 102,
+     "kai completed / twin waiting": 56,
+     "kai running_at_end / twin completed": 13,
+     "kai running_at_end / twin running_at_end": 452,
+     "kai running_at_end / twin waiting": 118,
+     "kai waiting / twin completed": 68,
+     "kai waiting / twin running_at_end": 139,
+     "kai waiting / twin waiting": 666
+    },
+    "both_started": 1856,
+    "median_abs_wait_diff_s": 22.6,
+    "wait_rank_correlation": 0.746
+   }
+  },
+  {
+   "s1_file": "2026-12-17-20n-s1-a.json",
+   "settings": {
+    "nodes": 20,
+    "gpus": 105,
+    "hours": 1.0,
+    "seed": 1,
+    "load": 0.85,
+    "projects": 8,
+    "speed": 4.0,
+    "quota_per_project": 10.5
+   },
+   "twin_overrides": {},
+   "same_slice": true,
+   "timeline_ok": true,
+   "twin_runtime_s": 2.68,
+   "twin": {
+    "gpu_allocation": 0.8564,
+    "wait_s": {
+     "all": {
+      "p50": 27.7,
+      "p95": 1050.2,
+      "p99": 1596.0,
+      "mean": 218.3,
+      "n": 413
+     },
+     "batch": {
+      "p50": 23.0,
+      "p95": 270.1,
+      "p99": 831.1,
+      "mean": 71.8,
+      "n": 163
+     },
+     "inference": {
+      "p50": 58.9,
+      "p95": 1239.7,
+      "p99": 1742.1,
+      "mean": 318.2,
+      "n": 245
+     },
+     "train": {
+      "p50": 51.6,
+      "p95": 253.0,
+      "p99": 253.0,
+      "mean": 97.2,
+      "n": 5
+     }
+    },
+    "jobs_completed": 240,
+    "jobs_running_at_end": 140,
+    "jobs_waiting_at_end": 227,
+    "jobs_never_started": 194,
+    "evictions": 438,
+    "jain_fairness": 0.9994,
+    "mean_fragmentation": 0.674
+   },
+   "kai": {
+    "gpu_allocation": 0.8639,
+    "wait_s": {
+     "all": {
+      "p50": 14.9,
+      "p95": 1314.1,
+      "p99": 1542.5,
+      "mean": 231.9,
+      "n": 401
+     },
+     "batch": {
+      "p50": 12.8,
+      "p95": 424.7,
+      "p99": 811.0,
+      "mean": 70.3,
+      "n": 147
+     },
+     "inference": {
+      "p50": 18.7,
+      "p95": 1460.8,
+      "p99": 1626.1,
+      "mean": 330.3,
+      "n": 250
+     },
+     "train": {
+      "p50": 25.4,
+      "p95": 31.3,
+      "p99": 31.3,
+      "mean": 17.9,
+      "n": 4
+     }
+    },
+    "jobs_completed": 230,
+    "jobs_running_at_end": 130,
+    "jobs_waiting_at_end": 247,
+    "jobs_never_started": 220,
+    "evictions": 1094,
+    "jain_fairness": 0.9981,
+    "mean_fragmentation": 0.7
+   },
+   "error_twin_minus_kai": {
+    "gpu_allocation": {
+     "twin": 0.8564,
+     "kai": 0.8639,
+     "abs": -0.0075,
+     "rel": -0.0087
+    },
+    "jobs_completed": {
+     "twin": 240,
+     "kai": 230,
+     "abs": 10,
+     "rel": 0.0435
+    },
+    "jobs_running_at_end": {
+     "twin": 140,
+     "kai": 130,
+     "abs": 10,
+     "rel": 0.0769
+    },
+    "jobs_waiting_at_end": {
+     "twin": 227,
+     "kai": 247,
+     "abs": -20,
+     "rel": -0.081
+    },
+    "jobs_never_started": {
+     "twin": 194,
+     "kai": 220,
+     "abs": -26,
+     "rel": -0.1182
+    },
+    "evictions": {
+     "twin": 438,
+     "kai": 1094,
+     "abs": -656,
+     "rel": -0.5996
+    },
+    "jain_fairness": {
+     "twin": 0.9994,
+     "kai": 0.9981,
+     "abs": 0.0013,
+     "rel": 0.0013
+    },
+    "mean_fragmentation": {
+     "twin": 0.674,
+     "kai": 0.7,
+     "abs": -0.026,
+     "rel": -0.0371
+    },
+    "wait_p50_all": {
+     "twin": 27.7,
+     "kai": 14.9,
+     "abs": 12.8,
+     "rel": 0.8591
+    },
+    "wait_p95_all": {
+     "twin": 1050.2,
+     "kai": 1314.1,
+     "abs": -263.9,
+     "rel": -0.2008
+    },
+    "wait_p50_batch": {
+     "twin": 23.0,
+     "kai": 12.8,
+     "abs": 10.2,
+     "rel": 0.7969
+    },
+    "wait_p95_batch": {
+     "twin": 270.1,
+     "kai": 424.7,
+     "abs": -154.6,
+     "rel": -0.364
+    },
+    "wait_p50_inference": {
+     "twin": 58.9,
+     "kai": 18.7,
+     "abs": 40.2,
+     "rel": 2.1497
+    },
+    "wait_p95_inference": {
+     "twin": 1239.7,
+     "kai": 1460.8,
+     "abs": -221.1,
+     "rel": -0.1514
+    },
+    "wait_p50_train": {
+     "twin": 51.6,
+     "kai": 25.4,
+     "abs": 26.2,
+     "rel": 1.0315
+    },
+    "wait_p95_train": {
+     "twin": 253.0,
+     "kai": 31.3,
+     "abs": 221.7,
+     "rel": 7.0831
+    }
+   },
+   "per_job": {
+    "jobs": 607,
+    "same_outcome": 516,
+    "same_outcome_share": 0.8501,
+    "outcome_matrix": {
+     "kai completed / twin completed": 215,
+     "kai completed / twin running_at_end": 5,
+     "kai completed / twin waiting": 10,
+     "kai running_at_end / twin completed": 10,
+     "kai running_at_end / twin running_at_end": 102,
+     "kai running_at_end / twin waiting": 18,
+     "kai waiting / twin completed": 15,
+     "kai waiting / twin running_at_end": 33,
+     "kai waiting / twin waiting": 199
+    },
+    "both_started": 388,
+    "median_abs_wait_diff_s": 15.8,
+    "wait_rank_correlation": 0.7
+   }
+  },
+  {
+   "s1_file": "2026-12-17-20n-s1-a.json",
+   "settings": {
+    "nodes": 20,
+    "gpus": 105,
+    "hours": 1.0,
+    "seed": 1,
+    "load": 0.85,
+    "projects": 8,
+    "speed": 4.0,
+    "quota_per_project": 10.5
+   },
+   "twin_overrides": {
+    "cycle_s": 5.0
+   },
+   "same_slice": true,
+   "timeline_ok": true,
+   "twin_runtime_s": 11.29,
+   "twin": {
+    "gpu_allocation": 0.8656,
+    "wait_s": {
+     "all": {
+      "p50": 4.9,
+      "p95": 1186.6,
+      "p99": 1659.1,
+      "mean": 218.3,
+      "n": 420
+     },
+     "batch": {
+      "p50": 3.6,
+      "p95": 474.8,
+      "p99": 1172.9,
+      "mean": 78.8,
+      "n": 170
+     },
+     "inference": {
+      "p50": 57.2,
+      "p95": 1337.2,
+      "p99": 1717.5,
+      "mean": 316.2,
+      "n": 245
+     },
+     "train": {
+      "p50": 111.4,
+      "p95": 508.7,
+      "p99": 508.7,
+      "mean": 162.6,
+      "n": 5
+     }
+    },
+    "jobs_completed": 245,
+    "jobs_running_at_end": 147,
+    "jobs_waiting_at_end": 215,
+    "jobs_never_started": 187,
+    "evictions": 521,
+    "jain_fairness": 0.9986,
+    "mean_fragmentation": 0.7949
+   },
+   "kai": {
+    "gpu_allocation": 0.8639,
+    "wait_s": {
+     "all": {
+      "p50": 14.9,
+      "p95": 1314.1,
+      "p99": 1542.5,
+      "mean": 231.9,
+      "n": 401
+     },
+     "batch": {
+      "p50": 12.8,
+      "p95": 424.7,
+      "p99": 811.0,
+      "mean": 70.3,
+      "n": 147
+     },
+     "inference": {
+      "p50": 18.7,
+      "p95": 1460.8,
+      "p99": 1626.1,
+      "mean": 330.3,
+      "n": 250
+     },
+     "train": {
+      "p50": 25.4,
+      "p95": 31.3,
+      "p99": 31.3,
+      "mean": 17.9,
+      "n": 4
+     }
+    },
+    "jobs_completed": 230,
+    "jobs_running_at_end": 130,
+    "jobs_waiting_at_end": 247,
+    "jobs_never_started": 220,
+    "evictions": 1094,
+    "jain_fairness": 0.9981,
+    "mean_fragmentation": 0.7
+   },
+   "error_twin_minus_kai": {
+    "gpu_allocation": {
+     "twin": 0.8656,
+     "kai": 0.8639,
+     "abs": 0.0017,
+     "rel": 0.002
+    },
+    "jobs_completed": {
+     "twin": 245,
+     "kai": 230,
+     "abs": 15,
+     "rel": 0.0652
+    },
+    "jobs_running_at_end": {
+     "twin": 147,
+     "kai": 130,
+     "abs": 17,
+     "rel": 0.1308
+    },
+    "jobs_waiting_at_end": {
+     "twin": 215,
+     "kai": 247,
+     "abs": -32,
+     "rel": -0.1296
+    },
+    "jobs_never_started": {
+     "twin": 187,
+     "kai": 220,
+     "abs": -33,
+     "rel": -0.15
+    },
+    "evictions": {
+     "twin": 521,
+     "kai": 1094,
+     "abs": -573,
+     "rel": -0.5238
+    },
+    "jain_fairness": {
+     "twin": 0.9986,
+     "kai": 0.9981,
+     "abs": 0.0005,
+     "rel": 0.0005
+    },
+    "mean_fragmentation": {
+     "twin": 0.7949,
+     "kai": 0.7,
+     "abs": 0.0949,
+     "rel": 0.1356
+    },
+    "wait_p50_all": {
+     "twin": 4.9,
+     "kai": 14.9,
+     "abs": -10.0,
+     "rel": -0.6711
+    },
+    "wait_p95_all": {
+     "twin": 1186.6,
+     "kai": 1314.1,
+     "abs": -127.5,
+     "rel": -0.097
+    },
+    "wait_p50_batch": {
+     "twin": 3.6,
+     "kai": 12.8,
+     "abs": -9.2,
+     "rel": -0.7188
+    },
+    "wait_p95_batch": {
+     "twin": 474.8,
+     "kai": 424.7,
+     "abs": 50.1,
+     "rel": 0.118
+    },
+    "wait_p50_inference": {
+     "twin": 57.2,
+     "kai": 18.7,
+     "abs": 38.5,
+     "rel": 2.0588
+    },
+    "wait_p95_inference": {
+     "twin": 1337.2,
+     "kai": 1460.8,
+     "abs": -123.6,
+     "rel": -0.0846
+    },
+    "wait_p50_train": {
+     "twin": 111.4,
+     "kai": 25.4,
+     "abs": 86.0,
+     "rel": 3.3858
+    },
+    "wait_p95_train": {
+     "twin": 508.7,
+     "kai": 31.3,
+     "abs": 477.4,
+     "rel": 15.2524
+    }
+   },
+   "per_job": {
+    "jobs": 607,
+    "same_outcome": 520,
+    "same_outcome_share": 0.8567,
+    "outcome_matrix": {
+     "kai completed / twin completed": 219,
+     "kai completed / twin running_at_end": 8,
+     "kai completed / twin waiting": 3,
+     "kai running_at_end / twin completed": 9,
+     "kai running_at_end / twin running_at_end": 105,
+     "kai running_at_end / twin waiting": 16,
+     "kai waiting / twin completed": 17,
+     "kai waiting / twin running_at_end": 34,
+     "kai waiting / twin waiting": 196
+    },
+    "both_started": 388,
+    "median_abs_wait_diff_s": 12.7,
+    "wait_rank_correlation": 0.762
+   }
+  },
+  {
+   "s1_file": "2026-12-17-20n-s1-b.json",
+   "settings": {
+    "nodes": 20,
+    "gpus": 105,
+    "hours": 1.0,
+    "seed": 1,
+    "load": 0.85,
+    "projects": 8,
+    "speed": 4.0,
+    "quota_per_project": 10.5
+   },
+   "twin_overrides": {},
+   "same_slice": true,
+   "timeline_ok": true,
+   "twin_runtime_s": 2.48,
+   "twin": {
+    "gpu_allocation": 0.8564,
+    "wait_s": {
+     "all": {
+      "p50": 27.7,
+      "p95": 1050.2,
+      "p99": 1596.0,
+      "mean": 218.3,
+      "n": 413
+     },
+     "batch": {
+      "p50": 23.0,
+      "p95": 270.1,
+      "p99": 831.1,
+      "mean": 71.8,
+      "n": 163
+     },
+     "inference": {
+      "p50": 58.9,
+      "p95": 1239.7,
+      "p99": 1742.1,
+      "mean": 318.2,
+      "n": 245
+     },
+     "train": {
+      "p50": 51.6,
+      "p95": 253.0,
+      "p99": 253.0,
+      "mean": 97.2,
+      "n": 5
+     }
+    },
+    "jobs_completed": 240,
+    "jobs_running_at_end": 140,
+    "jobs_waiting_at_end": 227,
+    "jobs_never_started": 194,
+    "evictions": 438,
+    "jain_fairness": 0.9994,
+    "mean_fragmentation": 0.674
+   },
+   "kai": {
+    "gpu_allocation": 0.8661,
+    "wait_s": {
+     "all": {
+      "p50": 15.4,
+      "p95": 1271.4,
+      "p99": 1535.6,
+      "mean": 233.1,
+      "n": 397
+     },
+     "batch": {
+      "p50": 11.8,
+      "p95": 332.1,
+      "p99": 1271.4,
+      "mean": 69.7,
+      "n": 142
+     },
+     "inference": {
+      "p50": 18.2,
+      "p95": 1387.6,
+      "p99": 1539.1,
+      "mean": 329.0,
+      "n": 251
+     },
+     "train": {
+      "p50": 20.3,
+      "p95": 31.7,
+      "p99": 31.7,
+      "mean": 17.0,
+      "n": 4
+     }
+    },
+    "jobs_completed": 230,
+    "jobs_running_at_end": 127,
+    "jobs_waiting_at_end": 250,
+    "jobs_never_started": 216,
+    "evictions": 849,
+    "jain_fairness": 0.9978,
+    "mean_fragmentation": 0.7271
+   },
+   "error_twin_minus_kai": {
+    "gpu_allocation": {
+     "twin": 0.8564,
+     "kai": 0.8661,
+     "abs": -0.0097,
+     "rel": -0.0112
+    },
+    "jobs_completed": {
+     "twin": 240,
+     "kai": 230,
+     "abs": 10,
+     "rel": 0.0435
+    },
+    "jobs_running_at_end": {
+     "twin": 140,
+     "kai": 127,
+     "abs": 13,
+     "rel": 0.1024
+    },
+    "jobs_waiting_at_end": {
+     "twin": 227,
+     "kai": 250,
+     "abs": -23,
+     "rel": -0.092
+    },
+    "jobs_never_started": {
+     "twin": 194,
+     "kai": 216,
+     "abs": -22,
+     "rel": -0.1019
+    },
+    "evictions": {
+     "twin": 438,
+     "kai": 849,
+     "abs": -411,
+     "rel": -0.4841
+    },
+    "jain_fairness": {
+     "twin": 0.9994,
+     "kai": 0.9978,
+     "abs": 0.0016,
+     "rel": 0.0016
+    },
+    "mean_fragmentation": {
+     "twin": 0.674,
+     "kai": 0.7271,
+     "abs": -0.0531,
+     "rel": -0.073
+    },
+    "wait_p50_all": {
+     "twin": 27.7,
+     "kai": 15.4,
+     "abs": 12.3,
+     "rel": 0.7987
+    },
+    "wait_p95_all": {
+     "twin": 1050.2,
+     "kai": 1271.4,
+     "abs": -221.2,
+     "rel": -0.174
+    },
+    "wait_p50_batch": {
+     "twin": 23.0,
+     "kai": 11.8,
+     "abs": 11.2,
+     "rel": 0.9492
+    },
+    "wait_p95_batch": {
+     "twin": 270.1,
+     "kai": 332.1,
+     "abs": -62.0,
+     "rel": -0.1867
+    },
+    "wait_p50_inference": {
+     "twin": 58.9,
+     "kai": 18.2,
+     "abs": 40.7,
+     "rel": 2.2363
+    },
+    "wait_p95_inference": {
+     "twin": 1239.7,
+     "kai": 1387.6,
+     "abs": -147.9,
+     "rel": -0.1066
+    },
+    "wait_p50_train": {
+     "twin": 51.6,
+     "kai": 20.3,
+     "abs": 31.3,
+     "rel": 1.5419
+    },
+    "wait_p95_train": {
+     "twin": 253.0,
+     "kai": 31.7,
+     "abs": 221.3,
+     "rel": 6.9811
+    }
+   },
+   "per_job": {
+    "jobs": 607,
+    "same_outcome": 527,
+    "same_outcome_share": 0.8682,
+    "outcome_matrix": {
+     "kai completed / twin completed": 218,
+     "kai completed / twin running_at_end": 5,
+     "kai completed / twin waiting": 7,
+     "kai running_at_end / twin completed": 4,
+     "kai running_at_end / twin running_at_end": 106,
+     "kai running_at_end / twin waiting": 17,
+     "kai waiting / twin completed": 18,
+     "kai waiting / twin running_at_end": 29,
+     "kai waiting / twin waiting": 203
+    },
+    "both_started": 384,
+    "median_abs_wait_diff_s": 16.6,
+    "wait_rank_correlation": 0.703
+   }
+  },
+  {
+   "s1_file": "2026-12-17-20n-s1-b.json",
+   "settings": {
+    "nodes": 20,
+    "gpus": 105,
+    "hours": 1.0,
+    "seed": 1,
+    "load": 0.85,
+    "projects": 8,
+    "speed": 4.0,
+    "quota_per_project": 10.5
+   },
+   "twin_overrides": {
+    "cycle_s": 5.0
+   },
+   "same_slice": true,
+   "timeline_ok": true,
+   "twin_runtime_s": 10.27,
+   "twin": {
+    "gpu_allocation": 0.8656,
+    "wait_s": {
+     "all": {
+      "p50": 4.9,
+      "p95": 1186.6,
+      "p99": 1659.1,
+      "mean": 218.3,
+      "n": 420
+     },
+     "batch": {
+      "p50": 3.6,
+      "p95": 474.8,
+      "p99": 1172.9,
+      "mean": 78.8,
+      "n": 170
+     },
+     "inference": {
+      "p50": 57.2,
+      "p95": 1337.2,
+      "p99": 1717.5,
+      "mean": 316.2,
+      "n": 245
+     },
+     "train": {
+      "p50": 111.4,
+      "p95": 508.7,
+      "p99": 508.7,
+      "mean": 162.6,
+      "n": 5
+     }
+    },
+    "jobs_completed": 245,
+    "jobs_running_at_end": 147,
+    "jobs_waiting_at_end": 215,
+    "jobs_never_started": 187,
+    "evictions": 521,
+    "jain_fairness": 0.9986,
+    "mean_fragmentation": 0.7949
+   },
+   "kai": {
+    "gpu_allocation": 0.8661,
+    "wait_s": {
+     "all": {
+      "p50": 15.4,
+      "p95": 1271.4,
+      "p99": 1535.6,
+      "mean": 233.1,
+      "n": 397
+     },
+     "batch": {
+      "p50": 11.8,
+      "p95": 332.1,
+      "p99": 1271.4,
+      "mean": 69.7,
+      "n": 142
+     },
+     "inference": {
+      "p50": 18.2,
+      "p95": 1387.6,
+      "p99": 1539.1,
+      "mean": 329.0,
+      "n": 251
+     },
+     "train": {
+      "p50": 20.3,
+      "p95": 31.7,
+      "p99": 31.7,
+      "mean": 17.0,
+      "n": 4
+     }
+    },
+    "jobs_completed": 230,
+    "jobs_running_at_end": 127,
+    "jobs_waiting_at_end": 250,
+    "jobs_never_started": 216,
+    "evictions": 849,
+    "jain_fairness": 0.9978,
+    "mean_fragmentation": 0.7271
+   },
+   "error_twin_minus_kai": {
+    "gpu_allocation": {
+     "twin": 0.8656,
+     "kai": 0.8661,
+     "abs": -0.0005,
+     "rel": -0.0006
+    },
+    "jobs_completed": {
+     "twin": 245,
+     "kai": 230,
+     "abs": 15,
+     "rel": 0.0652
+    },
+    "jobs_running_at_end": {
+     "twin": 147,
+     "kai": 127,
+     "abs": 20,
+     "rel": 0.1575
+    },
+    "jobs_waiting_at_end": {
+     "twin": 215,
+     "kai": 250,
+     "abs": -35,
+     "rel": -0.14
+    },
+    "jobs_never_started": {
+     "twin": 187,
+     "kai": 216,
+     "abs": -29,
+     "rel": -0.1343
+    },
+    "evictions": {
+     "twin": 521,
+     "kai": 849,
+     "abs": -328,
+     "rel": -0.3863
+    },
+    "jain_fairness": {
+     "twin": 0.9986,
+     "kai": 0.9978,
+     "abs": 0.0008,
+     "rel": 0.0008
+    },
+    "mean_fragmentation": {
+     "twin": 0.7949,
+     "kai": 0.7271,
+     "abs": 0.0678,
+     "rel": 0.0932
+    },
+    "wait_p50_all": {
+     "twin": 4.9,
+     "kai": 15.4,
+     "abs": -10.5,
+     "rel": -0.6818
+    },
+    "wait_p95_all": {
+     "twin": 1186.6,
+     "kai": 1271.4,
+     "abs": -84.8,
+     "rel": -0.0667
+    },
+    "wait_p50_batch": {
+     "twin": 3.6,
+     "kai": 11.8,
+     "abs": -8.2,
+     "rel": -0.6949
+    },
+    "wait_p95_batch": {
+     "twin": 474.8,
+     "kai": 332.1,
+     "abs": 142.7,
+     "rel": 0.4297
+    },
+    "wait_p50_inference": {
+     "twin": 57.2,
+     "kai": 18.2,
+     "abs": 39.0,
+     "rel": 2.1429
+    },
+    "wait_p95_inference": {
+     "twin": 1337.2,
+     "kai": 1387.6,
+     "abs": -50.4,
+     "rel": -0.0363
+    },
+    "wait_p50_train": {
+     "twin": 111.4,
+     "kai": 20.3,
+     "abs": 91.1,
+     "rel": 4.4877
+    },
+    "wait_p95_train": {
+     "twin": 508.7,
+     "kai": 31.7,
+     "abs": 477.0,
+     "rel": 15.0473
+    }
+   },
+   "per_job": {
+    "jobs": 607,
+    "same_outcome": 518,
+    "same_outcome_share": 0.8534,
+    "outcome_matrix": {
+     "kai completed / twin completed": 219,
+     "kai completed / twin running_at_end": 9,
+     "kai completed / twin waiting": 2,
+     "kai running_at_end / twin completed": 7,
+     "kai running_at_end / twin running_at_end": 103,
+     "kai running_at_end / twin waiting": 17,
+     "kai waiting / twin completed": 19,
+     "kai waiting / twin running_at_end": 35,
+     "kai waiting / twin waiting": 196
+    },
+    "both_started": 383,
+    "median_abs_wait_diff_s": 12.3,
+    "wait_rank_correlation": 0.766
+   }
+  }
+ ],
+ "runtime_s": 872
+}

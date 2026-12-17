@@ -1,9 +1,9 @@
 // GPU platform console (/api/v2): fleet, workloads, allocations, people, usage, health, integrity and the digital twin.
 // Every page reads the same API the `pact` CLI uses, so what an administrator sees here can be checked from a terminal.
-import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
+import { lazy, Suspense, useEffect, useState, type FormEvent, type ReactNode } from 'react';
 import { CartesianGrid, Legend, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { toast } from 'sonner';
-import { date, Empty, Notice, num, pct, Page, Panel, Status, TableScroll } from './shared';
+import { date, Empty, LinkButton, Notice, num, pct, Page, Panel, Status, TableScroll } from './shared';
 import { Button, Card } from './ui';
 import { Badge, Meter, Stat } from './ui/kit';
 import { cn } from './lib/cn';
@@ -14,6 +14,8 @@ import { timeline, type AuthEvent } from './people';
 import { meterRows, meterSummary, type MeterLine } from './metering';
 import { Check, Copy } from 'lucide-react';
 import { AgreementsPage } from './agreements';
+
+const Twin3DPage = lazy(() => import('./twin3d').then(m => ({ default: m.Twin3DPage })));  // three.js stays out of this chunk
 
 function LiveIndicator() {
   const status = useLiveStatus();
@@ -666,7 +668,8 @@ export function TwinPage({ role }: { role: string }) {
   const { data: run } = useV2<TwinRun>(selected ? `/twin/runs/${selected}` : null, 3000);
   const ops = ['admin', 'operator'].includes(role);
   useEffect(() => { if (!selected && runs?.length) setSelected(runs[0].id); }, [runs, selected]);
-  return <Page title="Digital twin" subtitle="Simulate the platform on a real Alibaba GPU-cluster trace (or synthetic load, or the current fleet) and compare what-if policies before changing them. Results are simulations.">
+  return <Page title="Digital twin" subtitle="Simulate the platform on a real Alibaba GPU-cluster trace (or synthetic load, or the current fleet) and compare what-if policies before changing them. Results are simulations."
+    action={<LinkButton to={selected ? `/platform/twin3d/${selected}` : '/platform/twin3d'}>See it in 3D</LinkButton>}>
     <Problem error={error} />
     {ops && <TwinForm onStarted={id => { setSelected(id); void refresh(); }} />}
     <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(0,2.2fr)]">
@@ -675,7 +678,8 @@ export function TwinPage({ role }: { role: string }) {
           <div className="flex items-center justify-between"><strong className="font-mono text-[12.5px]">{r.id}</strong><Status value={r.status} /></div>
           <small className="muted">{r.fleet ? 'current fleet' : String(r.base.trace)} · {String(r.base.nodes)} nodes · {String(r.base.hours)} h · {r.variants.length} variant(s) · {r.created_by} · {ago(r.created_at)}</small></button>)}</div>}
       </Panel>
-      <Panel title="Results" subtitle="Same seed and trace for every variant, so differences come from the change alone.">
+      <Panel title="Results" subtitle="Same seed and trace for every variant, so differences come from the change alone."
+        action={run?.status === 'succeeded' ? <a className="text-[12.5px]" href={`#/platform/twin3d/${run.id}`}>Replay this run in 3D</a> : undefined}>
         {!run ? <p className="muted">Pick a run.</p> : run.status === 'failed' ? <Notice>{run.error}</Notice> : !run.results?.length ? <p className="muted">Simulating…</p> : <TwinResults run={run} />}
       </Panel>
     </div>
@@ -756,5 +760,6 @@ function platformPage(page: string, id: string | undefined, role: string) {
   if (page === 'integrity') return <IntegrityPage />;
   if (page === 'agreements') return <AgreementsPage role={role} />;
   if (page === 'twin') return <TwinPage role={role} />;
+  if (page === 'twin3d') return <Suspense fallback={<p className="muted">Loading the 3D digital twin…</p>}><Twin3DPage role={role} runId={id} /></Suspense>;
   return <FleetPage role={role} />;
 }

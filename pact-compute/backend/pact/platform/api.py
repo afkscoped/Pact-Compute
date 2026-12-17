@@ -1548,16 +1548,19 @@ def twin_start(body: TwinIn, p: P):
     return doc
 
 
+TWIN_READ = READ_ALL + ('researcher',)  # researchers study scheduling policy in the twin and its 3D replay
+
+
 @router.get('/twin/runs')
 def twin_list(p: P):
-    need(p, *READ_ALL)
+    need(p, *TWIN_READ)
     from .twin import service as twin
     return twin.listing(p.org_id)
 
 
 @router.get('/twin/runs/{run_id}')
 def twin_get(run_id: str, p: P):
-    need(p, *READ_ALL)
+    need(p, *TWIN_READ)
     from .twin import service as twin
     try:
         doc = twin.get(p.org_id, run_id)
@@ -1568,9 +1571,23 @@ def twin_get(run_id: str, p: P):
     return doc
 
 
+@router.get('/twin/runs/{run_id}/timeline')
+def twin_timeline(run_id: str, p: P, result: int = Query(0, ge=0, le=6)):
+    """Every arrival, start, finish, preemption and GPU outage of one result, for the 3D replay (simulated)."""
+    need(p, *TWIN_READ)
+    from .twin import service as twin
+    try:
+        data = twin.timeline(p.org_id, run_id, result)
+    except twin.TwinError as error:
+        raise HTTPException(400, str(error))
+    if not data:
+        raise HTTPException(404, 'No replay for this result: the run is unknown, still running, or older than replay recording.')
+    return data
+
+
 @router.get('/twin/defaults')
 def twin_defaults(p: P):
-    need(p, *READ_ALL)
+    need(p, *TWIN_READ)
     from dataclasses import asdict
 
     from .twin import engine, service as twin

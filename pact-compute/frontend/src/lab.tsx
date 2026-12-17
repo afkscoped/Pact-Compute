@@ -1,6 +1,6 @@
 // Lab: the research side of PACT in one place (automata, integrity, the digital twin, energy and carbon) and the
 // classic exchange that the platform grew from.
-import { ArrowUpRight, FileSignature, BarChart3, FlaskConical, GraduationCap, Leaf, Network, Play, ScanSearch, ShieldAlert, Store, Wand2, type LucideIcon } from 'lucide-react';
+import { ArrowUpRight, Boxes, FileSignature, BarChart3, FlaskConical, GraduationCap, Leaf, Network, Play, ScanSearch, ShieldAlert, Store, Wand2, type LucideIcon } from 'lucide-react';
 import { Page, Panel } from './shared';
 import { Card } from './ui';
 import { SectionTitle } from './ui/kit';
@@ -17,6 +17,7 @@ const RESEARCH: Area[] = [
   { to: '/platform/agreements', title: 'Contract agreements', icon: FileSignature, text: 'The Phase-1 governance loop on the platform: plain-English agreements compiled clause by clause, a protocol automaton, a clause-level audit and producers\' pricing automata.' },
   { to: '/platform/integrity', title: 'Integrity', icon: ShieldAlert, roles: ['admin', 'auditor'], text: 'Hoarding, self-dealing, credit rings, challenge gaming and duplicate GPUs, with the evidence behind each finding.' },
   { to: '/platform/twin', title: 'Digital twin', icon: Network, roles: READ_ALL, text: 'Replay the Alibaba GPU trace or our own fleet and compare scheduling policies before changing them.' },
+  { to: '/platform/twin3d', title: '3D digital twin', icon: Boxes, roles: [...READ_ALL, 'researcher'], text: 'The fleet as racks of GPUs coloured by state, live or replayed from a twin run: arrivals, queues, borrowing and reclaim, GPU by GPU.' },
   { to: '/lab/carbon', title: 'Energy and carbon', icon: Leaf, text: 'Live GB grid intensity and how carbon-aware scheduling shifts work to cleaner hours.' },
   { to: '/research', title: 'Research Lab', icon: FlaskConical, hide: ['producer', 'consumer'], text: 'Scheduling experiments on the real-trace datasets: FCFS, EDF, CP-SAT and carbon-aware placement.' },
   { to: '/market', title: 'Classic GPU exchange', icon: Store, text: 'The original marketplace: offers, quotes and bookings with policy-checked agreements.' },

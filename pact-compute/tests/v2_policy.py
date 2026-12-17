@@ -8,6 +8,7 @@ ADMIN = ('admin',)
 OPS = ('admin', 'operator')
 READ_ALL = ('admin', 'operator', 'auditor')
 AUDIT = ('admin', 'auditor')
+TWIN_READ = READ_ALL + ('researcher',)  # simulation results and the 3D replay: researchers study policy there
 NOT_AUDITOR = ('admin', 'operator', 'researcher', 'consumer', 'submitter', 'producer', 'reviewer')  # then project membership decides
 
 V2_POLICY = {
@@ -130,9 +131,10 @@ V2_POLICY = {
     ('GET', '/api/v2/k8s/fake-gpu-values'): (AUTHED, OPS),
     ('GET', '/api/v2/k8s/status'): (AUTHED, READ_ALL),
     ('POST', '/api/v2/twin/runs'): (AUTHED, OPS),
-    ('GET', '/api/v2/twin/runs'): (AUTHED, READ_ALL),
-    ('GET', '/api/v2/twin/runs/{run_id}'): (AUTHED, READ_ALL),
-    ('GET', '/api/v2/twin/defaults'): (AUTHED, READ_ALL),
+    ('GET', '/api/v2/twin/runs'): (AUTHED, TWIN_READ),
+    ('GET', '/api/v2/twin/runs/{run_id}'): (AUTHED, TWIN_READ),
+    ('GET', '/api/v2/twin/runs/{run_id}/timeline'): (AUTHED, TWIN_READ),  # event log for the 3D replay
+    ('GET', '/api/v2/twin/defaults'): (AUTHED, TWIN_READ),
 }
 
 # Valid request bodies, so role checks are reached (FastAPI validates bodies before the handler runs).
