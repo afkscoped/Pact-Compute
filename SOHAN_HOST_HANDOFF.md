@@ -1,7 +1,13 @@
 # Sohan's host steps and the remaining work, 18 December 2026
 
 These steps were in Nithesh's handoff, but they can only be done on the laptop that runs the shared server. Nithesh's
-own part is in [NITHESH_HANDOFF.md](NITHESH_HANDOFF.md). Nothing here has been done to the shared server yet.
+own part is in [NITHESH_HANDOFF.md](NITHESH_HANDOFF.md).
+
+**Done on 18 December, about 3:00 IST: sections 2 and 3.** The rehearsal on the real data passed, and the server on port
+8767 now runs `3055545`, plus the photo fix below in its console. The 29 jobs and the wallet totals are unchanged, and
+the three GPUs reconnected. The backup, the old console and the old state files are in
+`pact-compute/.local/upgrade-backups` on Sohan's laptop. Upload, the processor classifier and deletion were tested on
+the live server through Tailscale. **No image has run on a real GPU yet:** no owner has switched on private files.
 
 Last audit, 18 December about 2:21 IST (Sohan's, not repeated since): server on port 8767 at `bb510cf`, SQLite, three
 GPUs connected, no active workloads, no holds, RTX Lab has 10 credits, a quota of 1 and a limit of 2. The accounts
@@ -10,8 +16,8 @@ GPUs connected, no active workloads, no holds, RTX Lab has 10 credits, a quota o
 ## 1. Order for today
 
 - [ ] **Nithesh stops his old agent first.** It still answers challenges, which load his GTX 1650. `reclaim on` doesn't stop them in that version.
-- [ ] Rehearse the upgrade on a copy (section 2).
-- [ ] Upgrade the server (section 3). **If there isn't enough time before 9:30, present on the old server or the local demo and upgrade afterwards.**
+- [x] Rehearse the upgrade on a copy (section 2).
+- [x] Upgrade the server (section 3). **If there isn't enough time before 9:30, present on the old server or the local demo and upgrade afterwards.**
 - [ ] Create the three accounts (section 4).
 - [ ] Sashank and Sohan update their agents (section 5).
 - [ ] Run the checks between laptops (section 6).
@@ -62,6 +68,16 @@ On the old server there is no membership control. There an administrator can use
 - [ ] The owner chooses a stop temperature for each session and sets `PACT_OWNER_TEMP_C`. Without it the updated agent is monitor-only, on purpose. The RTX 3060 reached 87 °C and needs a fresh yes from Sashank.
 - [ ] Set `PACT_ALLOW_PRIVATE_FILES=1` only if that owner agrees to receive pictures. Remove both settings afterwards.
 - [ ] Start with `scripts\pact-agent.ps1 run --interval 1`.
+- [x] Sohan's RTX 4050 (18 Dec, about 3:20 IST): limit 75 °C, private files on. Four sample drawings ran on it in 19 s at up
+  to 41 °C. Its driver reports `sw_thermal_slowdown` even at 38 °C, which made the guard stop every job; that flag now
+  counts only within 10 °C of the owner's limit, and hardware thermal flags still stop at once.
+- [ ] Sashank, in his `pact-compute` folder: Ctrl+C on the old agent, `git fetch https://github.com/afkscoped/Pact-Compute.git main`,
+  `git switch -c sashank/el-agent FETCH_HEAD` (after committing his own work), then
+  `$env:PACT_OWNER_TEMP_C = '75'; $env:PACT_ALLOW_PRIVATE_FILES = '1'` and `.\scripts\pact-agent.ps1 run --interval 1`.
+  Same Python environment and `PACT_AGENT_HOME` as before; no new enrollment.
+- [ ] Nithesh's GTX 1650 can be lent only by Nithesh, on his laptop (mode B of his handoff, limit at most 75 °C, set with
+  `PACT_ALLOW_GTX1650=1`). Run the sample drawings on it first and watch the temperature.
+- [ ] Check: on **My compute → Private images**, each lent machine says "Ready for private files".
 
 ## 6. Checks between laptops
 
