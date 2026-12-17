@@ -2,7 +2,7 @@
 import math
 import os
 
-GTX_1650_MAX_LIMIT = 75  # this card reached 86 C under load on 17 Dec; its owner may allow work only below this
+GTX_1650_MAX_LIMIT = 70  # this card reached 86-87 C under load; its owner may allow work only with a stop at or below 70 C
 SOFT_MARGIN = 10  # laptop drivers report sw_thermal_slowdown at idle, so it counts only this close to the limit
 
 

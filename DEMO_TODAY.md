@@ -34,6 +34,46 @@ the shared server (port 8767, commit `369f323` plus this guide).
 5. **Every page has a help button.** It explains the page in plain words, what each number means and where it comes
    from. Open it whenever the teacher asks "what is this?".
 
+## Who is who: the logins
+
+Each login shows a different side of the same platform. Use a separate browser window (or a private window) per login.
+
+| Login | Role | Sign-in workspace | What they see and do | Show it for |
+|---|---|---|---|---|
+| `admin` | Administrator | Operations and research | Everything: fleet, people, credits, rules, results | Running the platform, adding people |
+| `sashank`, `nithesh` | Researcher, RTX Lab | Operations and research | Request GPUs, upload images, follow their own jobs; no People page | A real student using real GPUs |
+| `asha`, `meera` | Researcher, Vision lab | Operations and research | Their lab's jobs, grants and credits only | Projects are kept apart |
+| `ravi` | Researcher, NLP lab | Operations and research | A different lab's view | Same, second lab |
+| `priya` | Student (consumer), Vision lab | Consumer | Requests GPUs and proposes contract agreements | A student with credits but no GPU |
+| `demo-producer` | GPU owner | Producer | Their GPUs, offers and earnings | Lending a GPU and being paid |
+| `demo-consumer`, `demo-consumer-2` | Buyers | Consumer | The GPU exchange: book capacity, see bookings and credits | Two people wanting the same slot |
+| `demo-reviewer`, `demo-reviewer-2` | Faculty or TA reviewer | Operations and research | Approve agreements, check verification | Oversight |
+
+A quick way to show the roles: log in as `asha` and open **My compute**, then as `ravi`. Each sees only their own lab.
+Then log in as `admin`: they see both, plus **People and access**.
+
+## Running the demo from Sashank's or Nithesh's laptop
+
+The website always runs on Sohan's laptop. The others only need a browser and Tailscale.
+
+1. Sohan's laptop: on, plugged in, server running, Tailscale connected. Leave it alone during the demo.
+2. On the presenting laptop: connect Tailscale (same account as the team), then open
+   `https://sohlappy77.taila1eba6.ts.net`.
+3. Sign in with **your own** login (`sashank` or `nithesh`, workspace **Operations and research**). The first time,
+   change the temporary password. Don't use the admin login on another laptop; if an admin step is needed, Sohan does it
+   on his laptop or signs in himself.
+4. Follow the same steps below. Everything happens on Sohan's server, so the results are the same from any laptop.
+5. **To run work on your own GPU** (only if you want to lend it), start your agent in lending mode on that laptop before
+   the demo:
+   - Sashank, from `pact-compute`: `$env:PACT_OWNER_TEMP_C = '75'; $env:PACT_ALLOW_PRIVATE_FILES = '1'`, then
+     `.\scripts\pact-agent.ps1 run --interval 1`.
+   - Nithesh (GTX 1650), from `pact-compute`: `$env:PACT_OWNER_TEMP_C = '70'; $env:PACT_ALLOW_GTX1650 = '1'; $env:PACT_ALLOW_PRIVATE_FILES = '1'`,
+     then `.\scripts\pact-agent.ps1 run --interval 1`. The limit must be 70 °C or lower, or the card stays monitor-only.
+     Jobs slow down from 60 °C (smaller batches, pauses), wait to cool from 67 °C, and stop at 70 °C.
+   - On **Private images**, your machine should then say "Ready for private files". Run the sample drawings first and
+     watch the temperature on the job page (**Heat and pacing**).
+6. If Tailscale or Sohan's laptop fails, open `reports/sohan/2026-12-18/brief.html` from your own copy of the repository.
+
 ## The story in one sentence
 
 Students and labs have GPUs that sit idle while others have none. PACT lets them lend and borrow GPUs safely: a fair
@@ -58,7 +98,9 @@ Log in as `sashank` or `nithesh` (or ask them to log in on their own laptop).
   duplicate drawing was spotted.
 - Then upload one of your own photos (phone photos are shrunk automatically) and run it the same way.
 - Open the job under **Workloads**: logs, temperature during the run, the verification result and the charge.
-- Say: "The owner set a 75 °C stop. If the card gets that hot, the job stops by itself."
+- Say: "The owner set a 75 °C stop. If the card gets that hot, the job stops by itself." On the job page,
+  **Heat and pacing** shows the temperature, the batch size and whether the job is running normally, pacing itself or
+  cooling down.
 - Only use Sashank's or Nithesh's GPU if they have switched on lending (their handoff explains how) and are watching.
 
 ### 3. Who can do what (2 minutes)
@@ -77,6 +119,10 @@ Log in as `sashank` or `nithesh` (or ask them to log in on their own laptop).
 ### 5. Credits: who pays and who earns (3 minutes)
 
 - As `admin`, **Usage and budgets**: each project's credits, what was spent and on what.
+- Credits follow the work actually done: each job is metered in 10-second slices of real run time, priced by the GPU's
+  speed and the job type, and **only slices with verified evidence are charged**; the rest goes to a dispute. Example:
+  a 91-minute simulated training job was charged for 580 seconds, because only those were verified. Giving a project
+  credits (a grant) is separate from charging for work.
 - Rule: **1 credit = 1 hour of an RTX 3060 laptop GPU**. A 20-second job costs about 0.005 credits, which shows as 0;
   longer jobs show a real charge.
 - Every charge is paired with an equal payout to the GPU's owner, so the totals always balance. (Checked: all 8 wallets
@@ -120,6 +166,7 @@ are real; the large-cluster results are simulations, labelled as such, and the s
 |---|---|
 | A GPU says "The owner has not switched on private file jobs" | That owner hasn't lent it. Use `Lab RTX`, or ask them to start lending. |
 | Your own GPU takes no jobs after a restart | The limit wasn't set. Stop the server, set the two settings above, start it again. |
+| A GPU is slow to answer a verification challenge while hot | Shown as **inconclusive**, not cheating: a GPU slowing itself down to stay cool is not fraud. It is checked again later. |
 | A job stops with "Owner thermal stop" | The card got too hot. That is the safety feature working; show it as such. |
 | The site is down | Open `reports/sohan/2026-12-18/brief.html` and `cpu-demo.html` by double-clicking; say they are recorded results. |
 | A login is refused | Check the workspace chosen on the sign-in page. Five wrong passwords lock the account; the admin can unlock it under People and access. |

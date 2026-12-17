@@ -103,7 +103,7 @@ export type Workload = { batch_id?: string; batch?: { mode: string; rows: number
   charged: number; disputed: number; manifest_sha256: string | null;
   parts: { job: string; start: number; end: number; status: string; complete: boolean; sha256: string | null }[] }; id: string; name: string; template: string; kind: string; status: string; project: string; member: string; profile: string; count: number;
   units: number; preemptible: boolean; placement: { gpu_id: string; node_id: string; units: number }[]; pending_reason: Reason; provenance: string; backend: string;
-  created_at: number; started_at: number | null; finished_at: number | null; deadline_at?: number | null; runtime_s: number | null; progress: { fraction?: number; metric?: string; value?: number };
+  created_at: number; started_at: number | null; finished_at: number | null; deadline_at?: number | null; runtime_s: number | null; progress: { fraction?: number; metric?: string; value?: number; thermal_state?: string; temp_c?: number | null; limit_c?: number | null; batch_size?: number; pacing?: string };
   hold_cents: number; charged_cents: number; disputed_cents: number; over_quota: boolean; attempts: number; message: string;
   events?: { at: number; kind: string; message: string }[] };
 export type Template = { id: string; title: string; kind: string; description: string; min_vram_mib: number; metric: string; minutes?: [number, number] };

@@ -1031,6 +1031,14 @@ def challenge_commit(db, node, challenge_id, commitment, now=None):
     elapsed = (now - ch.issued_at) * 1000 - (node.rtt_ms or 0)
     ch.commitment, ch.committed_at = commitment, now
     if elapsed > ch.deadline_ms:
+        gpu = db.get(Gpu, ch.gpu_id)
+        excuse = verification.thermal_excuse(gpu.last_metrics if gpu else None)
+        if excuse:
+            ch.status, ch.detail = 'inconclusive', f'Committed after {elapsed:.0f} ms; deadline {ch.deadline_ms:.0f} ms. {excuse}'[:300]
+            if ch.workload_id and (w := db.get(Workload, ch.workload_id)):
+                set_json(w, 'verification', 'last_challenge', {'id': ch.id, 'status': ch.status, 'detail': ch.detail, 'at': time.time()})
+                event(db, w, 'ChallengeInconclusive', ch.detail)
+            return {'status': 'inconclusive', 'detail': ch.detail}
         _challenge_result(db, ch, False, f'Committed after {elapsed:.0f} ms; deadline {ch.deadline_ms:.0f} ms. A GPU of the claimed class would be faster.')
         return {'status': 'failed', 'detail': ch.detail}
     ch.status = 'committed'
