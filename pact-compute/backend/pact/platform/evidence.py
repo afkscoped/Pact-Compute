@@ -17,6 +17,7 @@ ROOT = Path(__file__).resolve().parents[4]  # repository root (pact-compute/back
 SOURCES = {
     's1': ROOT / 'reports' / 's1',
     'verifier': ROOT / 'reports' / 'verifier-eval' / 'verifier-eval-2026-12-15.json',
+    'openb_gpu': ROOT / 'reports' / 'real-gpu' / 'gtx1650-openb-paced' / 'summary.json',
     'real_gpu': ROOT / 'reports' / 'real-gpu' / 'gtx-1650-2026-12-13.json',
     'twin': ROOT / 'paper' / 'data' / 'twin_results.json',
     'campus': ROOT / 'reports' / 'campus' / 'PACT_CAMPUS_RESULTS.md',
@@ -76,6 +77,15 @@ def verifier_entries():
             out.append(entry(f'verifier-{r["case"]}-{r["attacker"]}-caught', 'billing', f'Attack caught: {r["case"].replace("_", " ")} ({r["attacker"]} attacker)', rate['rate'], 'share caught',
                              'modelled', path, cmd, ci95=rate['ci95'], n=r['trials'], note='Telemetry modelled; higher is better.'))
     return out
+
+
+def openb_gpu_entries():
+    path = SOURCES['openb_gpu']
+    data = json.loads(path.read_text(encoding='utf-8'))
+    cmd = 'PYTHONPATH=backend python scripts/openb_gpu_check.py .local/new-proxy-run'
+    return [entry(f'real-openb-{key}', 'real', f'GTX 1650 paced GEMM proxy: {key} MAPE',
+                  data[key + '_mape'], '%', 'measured', path, cmd, n=len(data['runs']), note=data['method'])
+            for key in ('duration', 'power')]
 
 
 def real_gpu_entries():
@@ -157,7 +167,8 @@ def campus_entries():
 @lru_cache(maxsize=1)
 def _build(stamp):
     entries, missing = [], []
-    for name, fn in (('s1', s1_entries), ('verifier', verifier_entries), ('real_gpu', real_gpu_entries), ('twin', twin_entries), ('campus', campus_entries)):
+    for name, fn in (('s1', s1_entries), ('verifier', verifier_entries), ('real_gpu', real_gpu_entries),
+                     ('openb_gpu', openb_gpu_entries), ('twin', twin_entries), ('campus', campus_entries)):
         try:
             entries += fn()
         except (OSError, KeyError, ValueError, IndexError) as error:

@@ -38,3 +38,13 @@ def test_bootstrap_is_reproducible_and_brackets_the_mean():
     assert evidence.bootstrap(values) == evidence.bootstrap(values)
     low, high = evidence.bootstrap(values)
     assert low <= 0.3 <= high and evidence.bootstrap([1.0]) is None
+
+
+def test_openb_proxy_evidence():
+    entries = {e['id']: e for e in evidence.registry()['entries']}
+    for key in ('duration', 'power'):
+        item = entries['real-openb-' + key]
+        data = json.loads((evidence.ROOT / item['source']).read_text())
+        metric = 'seconds' if key == 'duration' else 'power_w'
+        errors = [abs(r['predicted_' + metric] / r[metric] - 1) for r in data['runs']]
+        assert len(errors) == 20 and round(sum(errors) * 100 / 20, 3) == item['value']
