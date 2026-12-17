@@ -611,9 +611,9 @@ function ProjectMembers() {
     <Problem error={error} />
     <form className="stack" onSubmit={submit}>
       <div className="grid gap-2 sm:grid-cols-2">
-        <Field label="Target project"><select required value={projectId} onChange={e => setProjectId(e.target.value)}><option value="">Choose a project</option>
+        <Field label="Target project"><select required aria-label="Target project" value={projectId} onChange={e => setProjectId(e.target.value)}><option value="">Choose a project</option>
           {projects.map(p => <option key={p.id} value={p.id}>{p.name} ({p.dept}/{p.slug})</option>)}</select></Field>
-        <Field label="Active researcher"><select required value={username} onChange={e => setUsername(e.target.value)}><option value="">Choose a researcher</option>
+        <Field label="Active researcher"><select required aria-label="Active researcher" value={username} onChange={e => setUsername(e.target.value)}><option value="">Choose a researcher</option>
           {researchers.map(p => <option key={p.id} value={p.username}>{p.username}</option>)}</select></Field>
       </div>
       {project && <p className="text-[13px]">Members: {project.members.length ? project.members.map((m, i) => <span key={m.username}>{i > 0 && ', '}<span>{`${m.username} (${m.role})`}</span></span>) : 'none yet'}</p>}
