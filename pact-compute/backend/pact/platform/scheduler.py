@@ -97,6 +97,9 @@ class Decision:
     preemptions: dict = field(default_factory=dict)  # running id -> reason
     pending: dict = field(default_factory=dict)  # request id -> reason dict
     order: list = field(default_factory=list)
+    # What the cycle did, in the order it did it: allocate, backfill, consolidate, reclaim, preempt, wait. Each action
+    # carries the numbers its reason rests on, so the cycle log (cyclelog.py) can show the arithmetic.
+    actions: list = field(default_factory=list)
 
 
 def reason(code, message, **details):
@@ -257,6 +260,48 @@ def within(value, cap):
     return cap < 0 or value <= cap + EPS
 
 
+def _quota_lines(path_queues, used, units):
+    """'vision: 1.00 used + 1.00 asked = 2.00 vs quota 2' for each capped queue on the request's path."""
+    return [{'queue': q.name, 'used': round(used[q.name], 3), 'need': units, 'after': round(used[q.name] + units, 3), 'quota': q.quota,
+             'within': used[q.name] + units <= q.quota + EPS} for q in path_queues if q.quota >= 0]
+
+
+def _snapshot(cluster):
+    """Per-GPU occupancy and per-node free GPUs before a placement, to tell a packing choice from a free choice."""
+    free = {}
+    for g in cluster.gpus.values():
+        idle = g.used_fraction < EPS and not g.mig_layout
+        total, n = free.get(g.node_id, (0, 0))
+        free[g.node_id] = (total + 1, n + (1 if idle and g.schedulable else 0))
+    return {g.id: g.used_fraction for g in cluster.gpus.values()}, free
+
+
+def _consolidation(cluster, placement, before, strategy):
+    """Placement-time bin-packing: the request went onto a GPU or node already in use while an emptier choice existed.
+    (This scheduler packs when it places; it never moves running work.)"""
+    if strategy != 'binpack':
+        return None
+    occupancy, nodes = before
+    shared = [gid for gid, _ in placement if occupancy.get(gid, 0) > EPS]
+    if shared:
+        gid = shared[0]
+        empty = sorted(g.id for g in cluster.gpus.values() if occupancy.get(g.id, 0) < EPS and g.schedulable and g.id not in dict(placement))
+        if empty:
+            return {'gpu': gid, 'gpu_used_before': round(occupancy[gid], 3), 'kept_free': empty[0],
+                    'message': f'Packed onto {gid}, which already had {occupancy[gid]:.2f} of its GPU in use, '
+                               f'instead of opening {empty[0]}: whole GPUs stay free for whole-GPU work.'}
+    chosen_nodes = {cluster.gpus[gid].node_id for gid, _ in placement if gid in cluster.gpus}
+    for node in sorted(chosen_nodes):
+        total, free = nodes.get(node, (0, 0))
+        if free < total:
+            emptier = sorted(n for n, (t, f) in nodes.items() if n not in chosen_nodes and f == t and t > 0)
+            if emptier:
+                return {'node': node, 'node_busy_before': total - free, 'node_gpus': total, 'kept_free': emptier[0],
+                        'message': f'Placed on node {node}, which already had {total - free} of {total} GPUs busy, '
+                                   f'so node {emptier[0]} stays completely free for a gang or whole-node job.'}
+    return None
+
+
 def schedule(queues, gpus, running, pending, now=0.0, strategy='binpack', score: Callable | None = None,
              veto: Callable | None = None, allow_reclaim=True):
     """One scheduling cycle. Returns a Decision. `veto(req, [(gpu, start)])` is the policy shield hook: it returns
@@ -280,25 +325,38 @@ def schedule(queues, gpus, running, pending, now=0.0, strategy='binpack', score:
         leaf = by_name.get(req.queue)
         return (0 if in_quota(req) else 1, -(leaf.priority if leaf else 0), share(req), -req.priority, req.created_at, req.id)
 
+    keys = {req.id: order_key(req) for req in pending}  # as sorted, before anything in this cycle moves
+
+    def act(kind, req, message, **details):
+        k = keys.get(req.id)
+        decision.actions.append({'kind': kind, 'workload': req.id, 'queue': req.queue, 'message': message,
+                                 'order': {'position': len(decision.order), 'in_quota_first': bool(k and k[0] == 0),
+                                           'over_quota_share': round(k[2], 4) if k and abs(k[2]) < 1e8 else None},
+                                 **details})
+
+    def wait(req, why):
+        decision.pending[req.id] = why
+        act('wait', req, why['message'], code=why['code'])
+
     for req in sorted(pending, key=order_key):
         decision.order.append(req.id)
         leaf = by_name.get(req.queue)
         if not leaf:
-            decision.pending[req.id] = reason('NO_QUEUE', f'Queue {req.queue} does not exist.')
+            wait(req, reason('NO_QUEUE', f'Queue {req.queue} does not exist.'))
             continue
         if not leaf.leaf:
-            decision.pending[req.id] = reason('NOT_LEAF', f'Queue {req.queue} is a parent queue; submit to a project queue.')
+            wait(req, reason('NOT_LEAF', f'Queue {req.queue} is a parent queue; submit to a project queue.'))
             continue
         try:
             units = req.units
         except ValueError as error:
-            decision.pending[req.id] = reason('BAD_PROFILE', str(error))
+            wait(req, reason('BAD_PROFILE', str(error)))
             continue
         over = [q for q in path(req.queue) if not within(used[q.name] + units, q.limit)]
         if over:
             q = over[0]
-            decision.pending[req.id] = reason('OVER_LIMIT', f'Queue {q.name} would use {used[q.name] + units:.2f} GPU, above its limit of {q.limit:g}.',
-                                              queue=q.name, used=round(used[q.name], 3), limit=q.limit, need=units)
+            wait(req, reason('OVER_LIMIT', f'Queue {q.name} would use {used[q.name] + units:.2f} GPU, above its limit of {q.limit:g}.',
+                             queue=q.name, used=round(used[q.name], 3), limit=q.limit, need=units))
             continue
         quota_ok = in_quota(req)
         displaced = []
@@ -307,15 +365,18 @@ def schedule(queues, gpus, running, pending, now=0.0, strategy='binpack', score:
             quota_ok = bool(displaced)
         if not quota_ok and not req.preemptible:
             q = next(q for q in path(req.queue) if q.quota >= 0 and used[q.name] + units > q.quota + EPS)
-            decision.pending[req.id] = reason('OVER_QUOTA_NON_PREEMPTIBLE',
-                                              f'Only preemptible workloads may run beyond the guaranteed quota; {q.name} has {q.quota:g} GPU guaranteed and uses {used[q.name]:.2f}.',
-                                              queue=q.name, quota=q.quota, used=round(used[q.name], 3), need=units)
+            wait(req, reason('OVER_QUOTA_NON_PREEMPTIBLE',
+                             f'Only preemptible workloads may run beyond the guaranteed quota; {q.name} has {q.quota:g} GPU guaranteed and uses {used[q.name]:.2f}.',
+                             queue=q.name, quota=q.quota, used=round(used[q.name], 3), need=units))
             continue
+        before = _snapshot(cluster)
         placement, vetoed = cluster.place(req, strategy, score, veto)
         if placement is None and quota_ok and allow_reclaim:
+            before = _snapshot(cluster)
             placement, victims = _reclaim(cluster, req, by_name, path, used, now, strategy, score, veto)
             for victim, why in victims:
                 decision.preemptions[victim.id] = why
+                decision.actions.append(_victim_action(victim, why, req))
                 for q in path(victim.queue):
                     used[q.name] -= victim.units
         if placement is None and displaced:  # the queue was brought within quota but the request still does not fit: undo
@@ -327,20 +388,44 @@ def schedule(queues, gpus, running, pending, now=0.0, strategy='binpack', score:
             displaced = []
         for victim, why in displaced:
             decision.preemptions[victim.id] = why
+            decision.actions.append(_victim_action(victim, why, req))
         if placement is None:
             if vetoed:
                 first = next(iter(vetoed.values()))
-                decision.pending[req.id] = reason('SHIELD_BLOCKED', first.get('message', 'A policy rule forbids every possible placement.'),
-                                                  rule=first.get('rule'), counterexample=first.get('counterexample'), vetoed=len(vetoed))
+                wait(req, reason('SHIELD_BLOCKED', first.get('message', 'A policy rule forbids every possible placement.'),
+                                 rule=first.get('rule'), counterexample=first.get('counterexample'), vetoed=len(vetoed)))
             else:
-                decision.pending[req.id] = _no_capacity(cluster, req, quota_ok)
+                wait(req, _no_capacity(cluster, req, quota_ok))
             continue
         decision.placements[req.id] = placement
+        gpus_text = ', '.join(gid for gid, _ in placement)
+        quota_lines = _quota_lines(path(req.queue), used, units)  # after any reclaim or displacement above
+        if all(line['within'] for line in quota_lines):
+            sums = '; '.join(f"{line['queue']}: {line['used']:g} used + {units:g} asked = {line['after']:g} ≤ quota {line['quota']:g}"
+                             for line in quota_lines)
+            act('allocate', req, f'Within guaranteed quota ({sums or "no quota cap on its queues"}); placed on {gpus_text}.',
+                gpus=[gid for gid, _ in placement], units=units, quota=quota_lines)
+        else:
+            line = next(line for line in quota_lines if not line['within'])
+            borrowed = round(min(units, line['after'] - line['quota']), 3)
+            act('backfill', req, f"{line['queue']} would hold {line['after']:g} GPU, above its guaranteed {line['quota']:g}; the workload is "
+                                 f'preemptible, so it borrows {borrowed:g} idle GPU on {gpus_text} and can be reclaimed later.',
+                gpus=[gid for gid, _ in placement], units=units, borrowed=borrowed, quota=quota_lines)
+        packed = _consolidation(cluster, placement, before, strategy)
+        if packed:
+            act('consolidate', req, packed['message'], **{k: v for k, v in packed.items() if k != 'message'})
         for q in path(req.queue):
             used[q.name] += units
         cluster.running[req.id] = Running(req.id, req.queue, req.profile, placement, req.preemptible, req.priority, now,
                                           protected_until=float('inf'))  # placed this cycle: never a victim in the same cycle
     return decision
+
+
+def _victim_action(victim, why, req):
+    kind = 'reclaim' if why['code'] == 'RECLAIMED' else 'preempt'
+    return {'kind': kind, 'workload': victim.id, 'queue': victim.queue, 'message': why['message'], 'by': req.id, 'by_queue': req.queue,
+            'units': victim.units, 'gpus': [gid for gid, _ in victim.placement], 'started_at': victim.started_at, 'over_quota': victim.over_quota,
+            **{k: why[k] for k in ('queue_used', 'queue_quota', 'borrowing', 'priority', 'by_priority') if k in why}}
 
 
 def _displace_within_queue(cluster, req, path, used, now):
@@ -365,8 +450,14 @@ def _displace_within_queue(cluster, req, path, used, now):
         cluster.release(victim)
         for q in path(victim.queue):
             used[q.name] -= victim.units
+        q = path(req.queue)[0]
+        taken.append((victim, reason('PREEMPTED', f'Preempted by higher-priority work in {req.queue} to stay within its quota: '
+                                     f'{victim.id} has priority {victim.priority}, {req.id} has {req.priority}; {q.name} held {used[q.name] + victim.units:g} '
+                                     f'GPU with {q.quota:g} guaranteed and {req.id} needs {req.units:g} more '
+                                     f'({used[q.name] + victim.units:g} + {req.units:g} > {q.quota:g}), so its newest lower-priority work makes room.',
+                                     by=req.id, priority=victim.priority, by_priority=req.priority,
+                                     queue_used=round(used[q.name] + victim.units, 3), queue_quota=q.quota)))
         freed += victim.units
-        taken.append((victim, reason('PREEMPTED', f'Preempted by higher-priority work in {req.queue} to stay within its quota.', by=req.id)))
     return taken
 
 
@@ -384,11 +475,21 @@ def _reclaim(cluster, req, by_name, path, used, now, strategy, score, veto):
             if r.preemptible and r.queue == req.queue and r.priority < req.priority and r.protected_until <= now]
     same.sort(key=lambda r: (r.priority, -r.started_at))
     taken = []
+    freed = {}
     for victim in victims + same:
         cluster.release(victim)
-        why = (f'Reclaimed for {req.queue}: queue {victim.queue} was above its guaranteed quota.' if victim.queue != req.queue
-               else f'Preempted by a higher-priority workload in {req.queue}.')
-        taken.append((victim, reason('RECLAIMED' if victim.queue != req.queue else 'PREEMPTED', why, by=req.id)))
+        q = by_name.get(victim.queue)
+        held = used[victim.queue] - freed.get(victim.queue, 0.0)
+        freed[victim.queue] = freed.get(victim.queue, 0.0) + victim.units
+        if victim.queue != req.queue:
+            why = (f'Reclaimed for {req.queue}: queue {victim.queue} held {held:g} GPU with {q.quota:g} guaranteed '
+                   f'(borrowing {held - q.quota:g}); {req.id} is within its own quota and no GPU was free. '
+                   + ('Work admitted on borrowed capacity goes back first, newest first.' if victim.over_quota else 'Newest preemptible work goes first.'))
+            details = {'queue_used': round(held, 3), 'queue_quota': q.quota, 'borrowing': round(held - q.quota, 3)}
+        else:
+            why = f'Preempted by a higher-priority workload in {req.queue} (priority {victim.priority} < {req.priority}).'
+            details = {'priority': victim.priority, 'by_priority': req.priority}
+        taken.append((victim, reason('RECLAIMED' if victim.queue != req.queue else 'PREEMPTED', why, by=req.id, **details)))
         placement, _ = cluster.place(req, strategy, score, veto)
         if placement is not None:
             return placement, taken

@@ -115,6 +115,14 @@ V2_POLICY = {
     ('POST', '/api/v2/rules'): (AUTHED, ADMIN),
     ('POST', '/api/v2/rules/{rule_id}/status'): (AUTHED, ADMIN),
     ('POST', '/api/v2/rules/check'): (AUTHED, None),
+    ('POST', '/api/v2/rules/explain'): (AUTHED, None),  # read-only: sentence -> pattern, LTLf, DFA (no data read)
+    # scheduler internals and GPU reputation, explained (read-only)
+    ('GET', '/api/v2/scheduler/queues'): (AUTHED, ('admin', 'operator', 'auditor', 'researcher')),
+    ('GET', '/api/v2/scheduler/cycles'): (AUTHED, ('admin', 'operator', 'auditor', 'researcher')),
+    ('GET', '/api/v2/scheduler/demo'): (AUTHED, None),  # simulated scenario, no tenant data
+    ('GET', '/api/v2/reputation'): (AUTHED, ('admin', 'operator', 'auditor', 'researcher')),
+    ('GET', '/api/v2/reputation/simulated'): (AUTHED, None),  # simulated GPUs, no tenant data
+    ('GET', '/api/v2/reputation/{gpu_id}'): (AUTHED, ('admin', 'operator', 'auditor', 'researcher')),
     # administration
     ('GET', '/api/v2/audit'): (AUTHED, AUDIT),
     ('GET', '/api/v2/audit/verify'): (AUTHED, AUDIT),
@@ -123,6 +131,11 @@ V2_POLICY = {
     ('POST', '/api/v2/controller/tick'): (AUTHED, OPS),
     ('GET', '/api/v2/controller/status'): (AUTHED, READ_ALL),
     ('GET', '/api/v2/integrity'): (AUTHED, AUDIT),
+    # live collusion watch (Lab): a simulated market per person (owner-only, 404 for anyone else); the real offers need READ_ALL
+    ('POST', '/api/v2/collusion/watch'): (AUTHED, None),
+    ('POST', '/api/v2/collusion/watch/{watch_id}/step'): (AUTHED, None),
+    ('POST', '/api/v2/collusion/watch/{watch_id}/control'): (AUTHED, None),
+    ('GET', '/api/v2/collusion/offers'): (AUTHED, READ_ALL),
     ('GET', '/api/v2/stream'): (AUTHED, None),  # live notices, scoped per role inside (platform/feed.py)
     ('GET', '/api/v2/carbon'): (AUTHED, None),  # public NESO grid data, same for every tenant
     ('GET', '/api/v2/results/registry'): (AUTHED, None),  # committed research results, same for every tenant
@@ -140,6 +153,9 @@ V2_POLICY = {
 
 # Valid request bodies, so role checks are reached (FastAPI validates bodies before the handler runs).
 BODIES = {
+    '/api/v2/collusion/watch': {'cast': 'competitive', 'seed': 1},
+    '/api/v2/collusion/watch/{watch_id}/step': {'hours': 1},
+    '/api/v2/collusion/watch/{watch_id}/control': {'shield': True},
     '/api/v2/offers': {'pool': 'probe-pool', 'rate_credits_hour': 1, 'hours': 1},
     '/api/v2/offers/{offer_id}/price': {'rate_credits_hour': 2},
     '/api/v2/agreements/compile': {'offer_id': 'nope', 'text': 'Jobs must use 1 GPU.', 'hours': 1},
@@ -177,6 +193,7 @@ BODIES = {
     '/api/v2/rules': {'source': 'batch workloads must finish within 4 hours'},
     '/api/v2/rules/{rule_id}/status': {'status': 'disabled'},
     '/api/v2/rules/check': {'action': {}},
+    '/api/v2/rules/explain': {'sources': ['no new work on GPUs hotter than 85 C']},
     '/api/v2/settings/{key}': {},
     '/api/v2/cluster/build': {'node_ids': ['nope'], 'pool': 'probe'},
     '/api/v2/twin/runs': {'base': {'trace': 'synthetic', 'nodes': 1, 'hours': 0.5}},

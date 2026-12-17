@@ -5,6 +5,8 @@ import { Bar, BarChart, CartesianGrid, Legend, Line, LineChart, ReferenceArea, R
 import { ArrowRight, Binary, Check, Cpu, Database, FlaskConical, Gauge, Leaf, Play, ScanSearch, ShieldAlert, Sparkles, TriangleAlert, Users, Wand2 } from 'lucide-react';
 import { api, Empty, Loading, message, Notice, num, Page, Panel, post } from './shared';
 import { Info, PageGuide, Th } from './help/kit';
+import { AutomatonExplainer, ShieldRulesExplainer } from './governance';
+import type { Dfa } from './explain-calc';
 import { AGENT_NAMES, llmTakeaways, METHOD_NAMES, RQ4_LABELS, robustnessRows, robustnessVerdict, rq1Takeaways, rq2Takeaways, rq3Takeaways, rq4Takeaways, rq5Takeaways, type Robustness } from './help/takeaways';
 
 const tooltip = { background: 'var(--panel-2)', border: '1px solid var(--border-strong)', borderRadius: 10, color: 'var(--text)' };
@@ -13,7 +15,7 @@ const flowMode = () => (document.documentElement.dataset.theme === 'light' ? 'li
 
 type Slots = Record<string, string | number | null>;
 type MonitorView = { pattern: string; ltlf: string; states: string[]; initial: string; accepting: string[]; transitions: { from: string; guard: string; to: string }[]; scope: string };
-type CompiledClause = { pattern: string; slots: Slots; start: number | null; end: number | null; evidence: Record<string, [number, number]>; ltlf: string; summary: string; monitor: MonitorView; owner_rule: boolean };
+type CompiledClause = { pattern: string; slots: Slots; start: number | null; end: number | null; evidence: Record<string, [number, number]>; ltlf: string; summary: string; monitor: MonitorView; owner_rule: boolean; automaton?: Dfa };
 type Compiled = { status: string; issues: { code: string; message: string; start?: number; end?: number }[]; clauses: CompiledClause[] };
 type RuleInput = { pattern: string; slots: Slots };
 type Outcome = { price_index: number; price_index_deadline: number | null; student_welfare: number; owner_profit: number[]; jobs: number; served: number; missed_deadlines: number; jain_student_hours: number; energy_kwh: number; carbon_kg: number; blocked_actions: number };
@@ -41,6 +43,10 @@ Lab GPU sessions are limited to 4 hours unless a TA approves.
 During assignment deadline weeks, no owner may charge more than 1.6 credits per GPU-hour.
 Prices may be updated at most once every 4 hours.
 Each student is limited to two concurrent GPUs.
+A job starts only after its quote is accepted.
+Accepted course jobs must finish or the student is notified before the deadline.
+No single price increase may exceed 25 percent.
+Research GPU sessions are not limited to 4 hours.
 Please use the GPUs responsibly.`;
 
 function Segmented<T extends string>({ value, options, onChange, label }: { value: T; options: [T, string][]; onChange: (value: T) => void; label: string }) {
@@ -243,6 +249,10 @@ export function PolicyStudio() {
         <dl className="kv" style={{ marginTop: 12 }}>{clause.monitor.transitions.map((t, i) => <Fragment key={i}><dt>{t.from} → {t.to}</dt><dd>{t.guard}</dd></Fragment>)}</dl>
       </Panel>}
     </div>}
+    {clause?.automaton && <Panel title="From sentence to automaton" help="From sentence to automaton" subtitle={`"${clause.start != null && clause.end != null ? source.slice(clause.start, clause.end) : clause.summary}"`}>
+      <AutomatonExplainer dfa={clause.automaton} slotFormula={clause.ltlf} />
+    </Panel>}
+    <ShieldRulesExplainer />
   </Page>;
 }
 

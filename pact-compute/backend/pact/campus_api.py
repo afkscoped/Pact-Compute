@@ -11,7 +11,7 @@ from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, Field
 
 from .access import User
-from .campus import automata, compiler, conformance, demand, inventory, market
+from .campus import automata, compiler, conformance, demand, dfa, inventory, market
 from .campus.spec import PATTERNS, Clause, check_slots, monitor, run, symbolic
 
 router = APIRouter(prefix='/api/v1/campus', tags=['campus'])
@@ -108,7 +108,8 @@ def patterns(_user: User):
 def compile_policy(payload: CompileInput, _user: User):
     clauses, issues, status = compiler.compile_policy(payload.source, payload.method)
     return {'status': status, 'issues': issues,
-            'clauses': [{**c.as_dict(), 'monitor': monitor(c).describe(), 'owner_rule': symbolic(c) is not None} for c in clauses]}
+            'clauses': [{**c.as_dict(), 'monitor': monitor(c).describe(), 'owner_rule': symbolic(c) is not None,
+                         'automaton': dfa.public(dfa.campus(c.pattern, c.slots))} for c in clauses]}
 
 
 def _series(episode, every=3):

@@ -1,6 +1,6 @@
 import { lazy, Suspense, useEffect, useRef, useState, type FormEvent } from 'react';
 import { createRoot } from 'react-dom/client';
-import { Activity, ArrowRight, BarChart3, BookOpen, Boxes, CalendarCheck, CalendarClock, ChevronsUpDown, Coins, Cpu, Database, FileCheck2, FlaskConical, Gauge, GanttChart, GraduationCap, HeartPulse, Home, KeyRound, LayoutDashboard, LayoutGrid, Leaf, LifeBuoy, Lightbulb, ListOrdered, LogOut, Menu, Moon, Network, Play, Plus, Radio, ScanSearch, Search, Server, ShieldAlert, ShieldCheck, Sparkles, Store, Sun, Users, Wand2, type LucideIcon } from 'lucide-react';
+import { Activity, ArrowRight, BarChart3, BookOpen, Boxes, CalendarCheck, CalendarClock, ChevronsUpDown, Coins, Cpu, Database, FileCheck2, FlaskConical, Gauge, GanttChart, GraduationCap, HeartPulse, Home, KeyRound, LayoutDashboard, LayoutGrid, Leaf, LifeBuoy, Lightbulb, ListOrdered, LogOut, Menu, Moon, Network, Play, Plus, Radio, ScanSearch, Search, Server, ShieldAlert, ShieldCheck, Siren, Sparkles, Store, Sun, Users, Wand2, type LucideIcon } from 'lucide-react';
 import { Toaster } from 'sonner';
 import '@fontsource-variable/inter';
 import '@fontsource-variable/jetbrains-mono';
@@ -48,6 +48,7 @@ const ClusterBuilder = lazy(() => import('./builder').then(m => ({ default: m.Cl
 const lab = () => import('./lab');
 const LabHome = lazy(() => lab().then(m => ({ default: m.LabHome })));
 const CarbonPage = lazy(() => lab().then(m => ({ default: m.CarbonPage })));
+const CollusionWatch = lazy(() => import('./collusion').then(m => ({ default: m.CollusionWatch })));
 const EvidencePage = lazy(() => import('./evidence').then(m => ({ default: m.EvidencePage })));
 
 type Theme = 'dark' | 'light';
@@ -71,7 +72,7 @@ type NavItem = { path: string; title: string; icon: LucideIcon; group: string };
 const ICONS: Record<string, LucideIcon> = {
   home: Home, plus: Plus, boxes: Boxes, calendar: CalendarClock, server: Server, grid: LayoutGrid, gauge: Gauge, timeline: GanttChart,
   heart: HeartPulse, lifebuoy: LifeBuoy, coins: Coins, users: Users, flask: FlaskConical, network: Network, shield: ShieldAlert, leaf: Leaf,
-  cap: GraduationCap, wand: Wand2, scan: ScanSearch, play: Play, chart: BarChart3, database: Database, book: BookOpen, dashboard: LayoutDashboard,
+  cap: GraduationCap, wand: Wand2, scan: ScanSearch, siren: Siren, play: Play, chart: BarChart3, database: Database, book: BookOpen, dashboard: LayoutDashboard,
   store: Store, 'calendar-check': CalendarCheck, list: ListOrdered, file: FileCheck2, cpu: Cpu, lightbulb: Lightbulb,
 };
 const withIcon = (item: NavDef): NavItem => ({ path: item.path, title: item.title, group: item.group, icon: ICONS[item.icon] ?? Activity });
@@ -374,6 +375,7 @@ function Shell({ user, logout }: { user: User; logout: () => Promise<void> }) {
   else if (route_ === '/control/builder') screen = <ClusterBuilder role={user.role} />;
   else if (route_ === '/lab') screen = <LabHome role={user.role} />;
   else if (route_ === '/lab/carbon') screen = <CarbonPage />;
+  else if (route_ === '/lab/collusion') screen = <CollusionWatch role={user.role} />;
   else if (route_ === '/lab/evidence') screen = <EvidencePage />;
   else if (route_.startsWith('/platform')) screen = <PlatformRoute route={route_} role={user.role} />;
   else if (data) {

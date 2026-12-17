@@ -14,6 +14,7 @@ import { timeline, type AuthEvent } from './people';
 import { meterRows, meterSummary, type MeterLine } from './metering';
 import { Check, Copy } from 'lucide-react';
 import { AgreementsPage } from './agreements';
+import { ReputationPage, SchedulerPage } from './governance';
 
 const Twin3DPage = lazy(() => import('./twin3d').then(m => ({ default: m.Twin3DPage })));  // three.js stays out of this chunk
 
@@ -775,5 +776,7 @@ function platformPage(page: string, id: string | undefined, role: string) {
   if (page === 'agreements') return <AgreementsPage role={role} />;
   if (page === 'twin') return <TwinPage role={role} />;
   if (page === 'twin3d') return <Suspense fallback={<p className="muted">Loading the 3D digital twin…</p>}><Twin3DPage role={role} runId={id} /></Suspense>;
+  if (page === 'scheduler') return <SchedulerPage />;
+  if (page === 'reputation') return <ReputationPage />;
   return <FleetPage role={role} />;
 }
