@@ -372,6 +372,12 @@ export const PAGE_HELP: Record<string, PageHelp> = {
     what: 'The research side of PACT in one place: automata from rules and from behaviour, integrity detection, the digital twin, energy and carbon, and the classic exchange the platform grew from.',
     steps: { default: ['Read How the pieces fit for the idea.', 'Open an area card to explore it.', 'The classic exchange (offers, bookings, agreements) is in the menu on the left.'] },
   },
+  'Four objectives and results': {
+    what: 'Proof for each of PACT\'s four objectives (fair scheduling, rules checked, billing verified, misuse detected): how it works, a live demo, the numbers behind it and its limits.',
+    steps: { default: ['Read the four cards at the top: one question each.', 'Open an objective: read How PACT does it, then the verdict written from the numbers.', 'Click a Next link to see it working live.', 'Open Reproduce this result under any number to see the file, its fingerprint and the command that made it.'] },
+    read: 'Every number has a coloured label saying where it comes from: Measured (a real GPU), Real trace, Calibrated, Modelled or Simulated. A 95 % interval shows how much the result moved between seeds.',
+    data: 'The results registry (/api/v2/results/registry) reads the committed result files: Teammate B\'s real-KAI replays, the verifier study, the GTX 1650 runs, the digital-twin seeds and the collusion study. No number is typed in.',
+  },
   'Energy and carbon': {
     what: 'How clean the electricity is now and over the next day, and how the platform can move flexible GPU work to cleaner hours.',
     steps: { default: ['Read the current intensity and the cleanest half hour ahead.', 'Try carbon-aware scheduling in the digital twin before turning it on.'] },
@@ -381,6 +387,9 @@ export const PAGE_HELP: Record<string, PageHelp> = {
 
 /** Help for each panel, keyed by the panel title (or the `help` key the panel passes). */
 export const PANEL_HELP: Record<string, PanelHelp> = {
+  // four objectives and results
+  'Objective evidence': { plain: 'One objective: what question it answers, how PACT does it, where to see it live, which tests prove it, and the numbers with their source.', read: 'Green labels are measured or real data; yellow are modelled or simulated. The orange box is the honest limit.', terms: ['Provenance', 'Bootstrap'] },
+  'Supporting evidence': { plain: 'Further results behind the objectives: energy and carbon, scale on the real KAI scheduler (Teammate B) and runs on a real GPU (Teammate A).', read: 'Each line is one number with its source file; open Reproduce this result for the command.', terms: ['Provenance'] },
   // overview and jobs
   'Recent jobs': { plain: 'The latest GPU jobs and their status.', read: 'Open the queue for the full list.' },
   'Policy approval': { plain: 'Agreements waiting for a reviewer, and how many are approved.', read: 'A job can only use an approved agreement.', terms: ['Agreement', 'Reviewer'] },

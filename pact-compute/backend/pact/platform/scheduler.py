@@ -62,6 +62,8 @@ class Request:
     multi_node: bool = True
     exclude_gpus: frozenset = frozenset()
     exclude_nodes: frozenset = frozenset()
+    node_id: str | None = None
+    replay_source: str | None = None
 
     @property
     def per_device(self):
@@ -136,6 +138,10 @@ class Cluster:
 
     def fits(self, gpu, req):
         if not gpu.schedulable or gpu.id in req.exclude_gpus or gpu.node_id in req.exclude_nodes:
+            return None
+        if req.node_id and gpu.node_id != req.node_id:
+            return None
+        if req.replay_source and gpu.labels.get('provenance') != req.replay_source:
             return None
         if req.pool and gpu.pool != req.pool:
             return None

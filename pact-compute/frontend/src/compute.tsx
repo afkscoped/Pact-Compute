@@ -107,7 +107,7 @@ export function RequestWizard() {
   const { data: me } = useV2<Me>('/me');
   const { data: templates } = useV2<Template[]>('/templates');
   const [step, setStep] = useState(0);
-  const [form, setForm] = useState({ project_id: '', template: 'resnet50-train', profile: 'whole', count: 1, pool: '', max_hours: 1, name: '' });
+  const [form, setForm] = useState({ project_id: '', template: 'resnet50-train', profile: 'whole', count: 1, pool: '', node_id: '', max_hours: 1, name: '' });
   const [quote, setQuote] = useState<Estimate | null>(null);
   const [quoteError, setQuoteError] = useState('');
   const [busy, setBusy] = useState(false);
@@ -118,7 +118,7 @@ export function RequestWizard() {
     if (!form.project_id) return;
     let current = true;
     const timer = window.setTimeout(() => {
-      v2<Estimate>('/workloads/estimate', { method: 'POST', body: JSON.stringify({ ...form, pool: form.pool || null, name: undefined }) })
+      v2<Estimate>('/workloads/estimate', { method: 'POST', body: JSON.stringify({ ...form, pool: form.pool || null, node_id: form.node_id.trim() || null, name: undefined }) })
         .then(q => { if (current) { setQuote(q); setQuoteError(''); } })
         .catch(failure => { if (current) { setQuote(null); setQuoteError(failure instanceof ApiError ? failure.message : String(failure)); } });
     }, 250);
@@ -127,7 +127,7 @@ export function RequestWizard() {
   async function submit() {
     setBusy(true);
     try {
-      const w = await send<Workload>('POST', '/workloads', { ...form, pool: form.pool || null, name: form.name || null });
+      const w = await send<Workload>('POST', '/workloads', { ...form, pool: form.pool || null, node_id: form.node_id.trim() || null, name: form.name || null });
       toast.success(`Submitted ${w.name}`);
       location.hash = '/platform/workloads/' + w.id;
     } catch (failure) { toast.error(failure instanceof Error ? failure.message : 'Submission failed.'); }
@@ -158,6 +158,7 @@ export function RequestWizard() {
             <strong className="flex items-center gap-2 text-[13px]"><Layers size={14} />{s.title}</strong><p className="mt-1 text-[12px] text-muted">{s.note}</p></button>)}</div>
           <div className="mt-4 grid gap-3 md:grid-cols-2">
             <label>GPUs (gang size)<input type="number" min={1} max={64} value={form.count} onChange={e => set({ count: Math.max(1, Number(e.target.value) || 1) })} /></label>
+            <label>Node ID (optional)<input value={form.node_id} onChange={e => set({ node_id: e.target.value })} placeholder="Any eligible node" /><small>Copy the node ID from GPU fleet. A pinned request waits for that node. Verification runs elsewhere.</small></label>
             <label>Pool<input value={form.pool} placeholder="the project's default pool" onChange={e => set({ pool: e.target.value })} /><small>Leave empty unless your lead told you a pool name.</small></label>
           </div>
         </Panel>}
@@ -174,6 +175,7 @@ export function RequestWizard() {
           <dl className="form-facts">
             <div><dt>Workload</dt><dd>{chosen?.title ?? form.template}</dd></div>
             <div><dt>GPU</dt><dd>{form.count} × {form.profile}{quote ? ` (${num(quote.units, 2)} GPU units)` : ''}</dd></div>
+            <div><dt>Node</dt><dd>{form.node_id.trim() || 'Any eligible node'}</dd></div>
             <div><dt>Pool</dt><dd>{quote?.pool ?? (form.pool || 'project default')}</dd></div>
             <div><dt>Time limit</dt><dd>{hoursText(form.max_hours * 3600)}</dd></div>
             <div><dt>Project</dt><dd>{me?.projects.find(p => p.id === form.project_id)?.name ?? '—'}</dd></div>

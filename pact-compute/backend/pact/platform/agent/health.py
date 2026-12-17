@@ -103,6 +103,8 @@ class HealthProbe:
                     except Exception as error:
                         if isinstance(error, getattr(n, 'NVMLError_Timeout', type(None))):
                             row['xid'] = []  # supported, and nothing happened
+            if row['xid'] is not None:
+                sample['xid'] = next(iter(row['xid']), 0)
             with self.lock:
                 self.windows.setdefault(i, deque(maxlen=WINDOW)).append(row)
 

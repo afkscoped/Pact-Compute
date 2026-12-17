@@ -56,6 +56,7 @@ export const WORKSPACES: WorkspaceDef[] = [
     roles: ALL,
     items: [
       { path: '/lab', title: 'Lab home', icon: 'flask', group: 'Research' },
+      { path: '/lab/evidence', title: 'Four objectives and results', icon: 'chart', group: 'Research' },
       { path: '/platform/twin', title: 'Digital twin', icon: 'network', group: 'Research', roles: READ_ALL },
       { path: '/platform/integrity', title: 'Integrity', icon: 'shield', group: 'Research', roles: ['admin', 'auditor'] },
       { path: '/platform/scheduler', title: 'Scheduler internals', icon: 'network', group: 'Research', roles: [...READ_ALL, 'researcher'] },

@@ -17,7 +17,7 @@ from . import credits, datasets, live, market, outbox, pagination, ratelimit, sc
 from .resilience import retry_db
 from .access import User, entity, require
 from .audit import compliance
-from .config import COOKIE_SECURE, FRONTEND, LLM_KEY, LLM_MODEL, SESSION_SECONDS, URL
+from .config import COOKIE_SECURE, EXTRA_ORIGINS, FRONTEND, LLM_KEY, LLM_MODEL, SESSION_SECONDS, URL
 from .db import Artifact, Attempt, Base, Event, FindingReview, Job, Login, MarketBooking, MarketQuote, Member, Organization, Policy, ResearchRun, Runner
 from .db import engine, record, scoped, session, sha, sqlite, uid
 from .policy import EXAMPLE, PolicyText, Revision, compile_local, parse_local, verify
@@ -65,7 +65,7 @@ async def browser_guard(request: Request, call_next):
         if size and (not size.isdecimal() or int(size) > 24_000_000):
             return JSONResponse({'detail': 'Request exceeds the upload limit.'}, status_code=413)
         origin = request.headers.get('origin')
-        allow = {URL}
+        allow = {URL, *EXTRA_ORIGINS}
         if URL == 'http://127.0.0.1:8765':
             allow.add('http://localhost:8765')
         if (origin and origin not in allow) or request.headers.get('sec-fetch-site') == 'cross-site':

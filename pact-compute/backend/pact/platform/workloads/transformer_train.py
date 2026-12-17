@@ -109,7 +109,8 @@ def main():
         tokens += x.numel()
         if step % 10 == 0:
             now = time.time()
-            sdk.progress(step=step, total=total, loss=round(float(loss.item()), 4), tokens_per_s=round(tokens / max(1e-6, now - window)),
+            sdk.progress(step=step, total=total, samples_per_s=round(tokens / seq / max(1e-6, now - window), 2),
+                         loss=round(float(loss.item()), 4), tokens_per_s=round(tokens / max(1e-6, now - window)),
                          lr=round(lr, 6), fraction=round(step / total, 4))
             window, tokens = now, 0
         if sdk.should_checkpoint() or step == total:

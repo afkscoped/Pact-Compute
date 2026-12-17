@@ -164,7 +164,11 @@ def cmd_login(a):
     if r.status_code != 200:
         raise Fail(f'Sign-in failed: {r.json().get("detail")}')
     role = r.json()['role']
-    scopes = ['read', 'workloads:write', 'allocations:write'] + (['admin'] if role == 'admin' and a.admin else [])
+    if role != 'admin':
+        web.post('/api/v2/auth/logout')
+        raise Fail(f'The pact command line is for administrators. Signed in as {username} ({role}): use the web console at '
+                   f'{server} to submit work, check verification reports and download receipts.')
+    scopes = ['read', 'workloads:write', 'allocations:write'] + (['admin'] if a.admin else [])
     token = web.post('/api/v2/me/tokens', json={'name': f'cli-{socket.gethostname()}', 'scopes': scopes, 'days': a.days})
     if token.status_code != 200:
         raise Fail(f'Could not create a CLI token: {token.text}')
@@ -269,10 +273,23 @@ def parse_params(items):
     return out
 
 
+def cmd_experiment(a):
+    from .experiments import report, submit_mix
+    api = Api()
+    try:
+        if a.command == 'load-mix':
+            submit_mix(api, project_id(api, a.project), a.nodes, a.pool)
+        else:
+            rows = [api.get(f'/workloads/{resolve_job(api, job)}/verify') for job in a.jobs]
+            print(json.dumps(report(rows), indent=2))
+    except ValueError as exc:
+        raise Fail(str(exc)) from None
+
+
 def cmd_submit(a):
     api = Api()
     body = {'project_id': project_id(api, a.project), 'template': a.template, 'name': a.name, 'profile': a.profile, 'count': a.count,
-            'pool': a.pool, 'grant_id': a.grant, 'max_hours': a.hours, 'params': parse_params(a.param), 'preemptible': a.preemptible}
+            'pool': a.pool, 'node_id': a.node, 'verify_on': a.verify_on, 'grant_id': a.grant, 'max_hours': a.hours, 'params': parse_params(a.param), 'preemptible': a.preemptible}
     w = api.post('/workloads', {k: v for k, v in body.items() if v is not None})
     say(f'Submitted {w["name"]} as {w["id"]} to queue {w["queue"]}: {w["units"]:g} GPU ({w["profile"]}), up to '
         f'{w["hold_cents"] / 100:.2f} credits held. Follow it with `pact job {w["id"]}` or `pact logs {w["id"]} -f`.')
@@ -783,6 +800,12 @@ def build():
         s = sub.add_parser(name)
         s.add_argument('--watch', '-w', action='store_true')
         s.add_argument('--interval', type=float, default=2)
+    s = sub.add_parser('load-mix', help='Submit compute, memory, BERT, inference and idle probes on five physical nodes')
+    s.add_argument('--project', required=True)
+    s.add_argument('--pool', default='campus')
+    s.add_argument('nodes', nargs=5)
+    s = sub.add_parser('l6-report', help='Compare two completed jobs with reversed physical verification nodes')
+    s.add_argument('jobs', nargs=2)
     s = sub.add_parser('submit')
     s.add_argument('template')
     s.add_argument('--project', '-p', required=True)
@@ -790,6 +813,8 @@ def build():
     s.add_argument('--profile', default='whole', help='whole | fraction-0.5 | mig-3g.40gb')
     s.add_argument('--count', type=int, default=1)
     s.add_argument('--pool')
+    s.add_argument('--node', help='Require this node ID in the selected embedded pool')
+    s.add_argument('--verify-on', help='Admin: force L6 replay on a second real node in the same pool')
     s.add_argument('--grant')
     s.add_argument('--hours', type=float)
     s.add_argument('--param', action='append', help='key=value (JSON values allowed)')
@@ -920,7 +945,7 @@ def build():
     return parser
 
 
-COMMANDS = {'login': cmd_login, 'logout': cmd_logout, 'whoami': cmd_whoami, 'projects': cmd_projects, 'templates': cmd_templates, 'catalog': cmd_catalog,
+COMMANDS = {'load-mix': cmd_experiment, 'l6-report': cmd_experiment, 'login': cmd_login, 'logout': cmd_logout, 'whoami': cmd_whoami, 'projects': cmd_projects, 'templates': cmd_templates, 'catalog': cmd_catalog,
             'fleet': cmd_fleet, 'top': cmd_top, 'submit': cmd_submit, 'jobs': cmd_jobs, 'job': cmd_job, 'logs': cmd_logs, 'cancel': cmd_cancel,
             'resume': cmd_resume, 'verify': cmd_verify, 'grants': cmd_grants, 'quota': cmd_quota, 'credits': cmd_credits, 'budgets': cmd_budgets,
             'usage': cmd_usage, 'users': cmd_users, 'audit': cmd_audit, 'monitor': cmd_monitor, 'rules': cmd_rules, 'nodes': cmd_nodes, 'gpu': cmd_gpu,
