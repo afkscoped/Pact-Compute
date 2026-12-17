@@ -75,6 +75,10 @@ Cluster and slicing models two backlogged jobs with 1 to 1 and 3 to 1 weights. V
 
 See [protocol status](EL_INTEGRATION_STATUS.md) for all 27 open acceptance gates. Backend pytest through 0418730 passed 1063 with 12 skipped and one Starlette deprecation warning. Frontend through d187c4a passed 89 unit tests and build. All 23 console browser tests passed before the final sharing control addition and the extended cluster test passed afterward. Launcher option 9 passed on both isolated profiles here. Each presenter still needs to validate all three modes.
 
+### 18 Dec 2026 - Persistent work journal sandbox
+
+Migration 0011 adds append-only close and linked cumulative refund entries. Inspect an embedding job in Workloads. SQLite concurrency, interruption and tamper tests passed. Disposable PostgreSQL 16 upgrade, empty downgrade, upgrade and five integration tests passed. No wallet cutover or signed tariff agreement. Rehearse all three modes per presenter.
+
 ## Handoff status (branch `sasha/batch-1`, updated 12 Dec 2026)
 
 Everything below is on `sasha/batch-1`, which is not merged yet. A single pull request to `main` is planned.

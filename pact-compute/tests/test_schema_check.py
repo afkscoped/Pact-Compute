@@ -34,11 +34,12 @@ def check(engine):
 
 
 def test_the_code_expects_the_current_head():
-    assert schema.expected_heads() == {'0010'}
+    assert schema.expected_heads() == {'0011'}
 
 
 def test_a_database_behind_ahead_or_unstamped_is_reported():
-    assert check(tracked_db('0010')) == 'current'
+    assert check(tracked_db('0011')) == 'current'
+    assert check(tracked_db('0010')) == 'behind'
     assert check(tracked_db('0008')) == 'behind'
     assert check(tracked_db('0099_from_newer_code')) == 'ahead'
     assert check(tracked_db()) == 'unknown'  # no alembic_version table: never migrated

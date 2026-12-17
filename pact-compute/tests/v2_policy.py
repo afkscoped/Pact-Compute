@@ -79,6 +79,7 @@ V2_POLICY = {
     ('POST', '/api/v2/workloads/estimate'): (AUTHED, None),  # read-only quote; project membership decides
     ('GET', '/api/v2/workloads'): (AUTHED, None),
     ('GET', '/api/v2/workloads/{workload_id}'): (AUTHED, None),
+    ('POST', '/api/v2/workloads/{workload_id}/shadow'): (AUTHED, ADMIN),
     ('POST', '/api/v2/workloads/{workload_id}/cancel'): (AUTHED, NOT_AUDITOR),
     ('POST', '/api/v2/workloads/{workload_id}/resume'): (AUTHED, NOT_AUDITOR),
     ('GET', '/api/v2/workloads/{workload_id}/logs'): (AUTHED, None),

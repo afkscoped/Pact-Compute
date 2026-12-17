@@ -44,6 +44,8 @@ A checked item means the named artifact or observation exists. An unchecked item
 
 - [x] Offline implementation - Integration regression checkpoint. See [protocol status](EL_INTEGRATION_STATUS.md) for all 27 open acceptance gates. Backend pytest through 0418730 passed 1063 with 12 skipped and one Starlette deprecation warning. Frontend through d187c4a passed 89 unit tests and build. All 23 console browser tests passed before the final sharing control addition and the extended cluster test passed afterward. Launcher option 9 passed on both isolated profiles here. Each presenter still needs to validate all three modes.
 
+- [x] Offline implementation - Persistent work journal sandbox. Migration 0011 adds append-only close and linked cumulative refund entries. Inspect an embedding job in Workloads. SQLite concurrency, interruption and tamper tests passed. Disposable PostgreSQL 16 upgrade, empty downgrade, upgrade and five integration tests passed. No wallet cutover or signed tariff agreement. Rehearse all three modes per presenter.
+
 ## 1. Test register first
 
 ### 1.1 Freeze the reference before changes

@@ -289,7 +289,9 @@ function StatementView({ bill }: { bill: Statement }) {
   </details>;
 }
 
-type Verify = { shadow?: {status: string; reason: string; net_mc?: number}; statement?: Statement; sample_count: number; verdict: string; provenance: string; receipts: { count: number; ok: boolean | null; detail?: string }; challenges: { id: string; status: string; size: number; deadline_ms: number; issued_at: number; detail: string }[];
+type WorkJournal = { source: string; reconciled: boolean; accepted: number; refunded: number; held_mc: number; released_mc: number; net_mc: number;
+  transactions: { id: string; delta: { project: number; producer: number; platform: number } }[] };
+type Verify = { work_journal?: WorkJournal; work_quote?: {source:string; accepted:number}; shadow?: {status: string; reason: string; net_mc?: number}; statement?: Statement; sample_count: number; verdict: string; provenance: string; receipts: { count: number; ok: boolean | null; detail?: string }; challenges: { id: string; status: string; size: number; deadline_ms: number; issued_at: number; detail: string }[];
   physics: { status: string; findings?: string[] }; fingerprint: { status: string; label?: string; expected?: string }; intervals: Record<string, number>;
   process?: { status: string; detail: string; shared_gpu: boolean };
   reexecution?: { status: string; node?: string; rel_diff?: number; reason?: string };
@@ -298,7 +300,7 @@ type Metrics = { live: Record<string, ({ at: number } & GpuMetrics)[]>; interval
 
 export function WorkloadDetail({ id, role }: { id: string; role: string }) {
   const { data: w, error, refresh } = useV2<Workload>(`/workloads/${id}`, 4000, ['workload', 'meter']);
-  const { data: verify } = useV2<Verify>(`/workloads/${id}/verify`, 10000, ['meter']);
+  const { data: verify, refresh: refreshJournal } = useV2<Verify>(`/workloads/${id}/verify`, 10000, ['meter']);
   const { data: metrics } = useV2<Metrics>(`/workloads/${id}/metrics`, 5000, ['telemetry', 'meter']);
   const { data: logs } = useV2<{ lines: string[] }>(`/workloads/${id}/logs?lines=300`, 5000, ['workload', 'telemetry']);
   if (error) return <Problem error={error} />;
@@ -346,6 +348,8 @@ export function WorkloadDetail({ id, role }: { id: string; role: string }) {
         </dl>}
         {verify?.shadow && <p className="mt-2 text-sm"><strong>Experimental work price · {verify.shadow.status}</strong> {verify.shadow.reason}
           {verify.shadow.net_mc != null && <> {verify.shadow.net_mc} millicents at 0.10 credits per accepted row.</>} No wallet posting.</p>}
+        {verify && (verify.work_quote || verify.work_journal) &&
+          <WorkJournalView key={id} job={id} verify={verify} admin={role === 'admin'} refresh={refreshJournal}/>}
         {verify?.statement && <StatementView bill={verify.statement} />}
         {verify?.provenance === 'simulated' && <p className="muted mt-2">This workload ran on simulated capacity: its telemetry is modelled, so these checks exercise the pipeline but prove nothing about real hardware.</p>}
         {role === 'admin' && <details className="mt-2"><summary>Admin CLI · inspect this job</summary>
@@ -817,4 +821,29 @@ function platformPage(page: string, id: string | undefined, role: string) {
   if (page === 'scheduler') return <SchedulerPage />;
   if (page === 'reputation') return <ReputationPage />;
   return <FleetPage role={role} />;
+}
+
+function WorkJournalView({job, verify, admin, refresh}: {job:string; verify:Verify; admin:boolean; refresh:()=>void}) {
+  const [count, change] = useState(1);
+  const j = verify.work_journal;
+  const close = (n:number) => void act('Shadow journal updated', () =>
+    send('POST', '/workloads/'+job+'/shadow?refund_through='+n), refresh);
+  return <details className="mt-3">
+    <summary>Work journal sandbox / {j?.source ?? verify.work_quote?.source}</summary>
+    <p>Persistent exercise only. No funds move. Simulated runs assume every requested row succeeds. Physical estimates require signed evidence and replay agreement.</p>
+    {!j && <p>{verify.work_quote?.accepted} rows at 0.10 credits each. The producer gets 80%.</p>}
+    {!j && admin && <Button onClick={()=>close(0)}>Record sandbox close</Button>}
+    {j && <>
+      <p role="status">{j.reconciled ? 'Balanced' : 'Divergence detected. Stop and investigate.'} / {j.accepted} accepted / {j.refunded} refunded</p>
+      <p>Millicents held {j.held_mc}, released {j.released_mc}, net {j.net_mc}</p>
+      <TableScroll label="Work journal"><table><caption>Sandbox entries in millicents</caption>
+        <thead><tr><th>Transaction</th><th>Project</th><th>Producer</th><th>Platform</th></tr></thead>
+        <tbody>{j.transactions.map(t=><tr key={t.id}><td>{t.id}</td><td>{t.delta.project}</td><td>{t.delta.producer}</td><td>{t.delta.platform}</td></tr>)}</tbody>
+      </table></TableScroll>
+      {admin && j.reconciled && j.refunded < j.accepted && <>
+        <label>Refund the first N rows, including earlier refunds<input type="number" min={j.refunded+1} max={j.accepted} value={count} onChange={e=>change(+e.target.value)}/></label>
+        <Button disabled={!Number.isInteger(count)||count<=j.refunded||count>j.accepted} onClick={()=>close(count)}>Record sandbox reversal</Button>
+      </>}
+    </>}
+  </details>;
 }

@@ -528,3 +528,18 @@ class Agreement(Base):
     trace: Mapped[list] = mapped_column(JSON, default=list)
     findings: Mapped[dict | None] = mapped_column(JSON)
     created_at: Mapped[float] = mapped_column(Float, default=time.time)
+
+
+class ShadowEntry(Base):
+    """Append-only sandbox entries. Never included in project wallet balances."""
+    __tablename__ = 'p_shadow_entries'
+    id: Mapped[str] = mapped_column(String(32), primary_key=True, default=uid)
+    org_id: Mapped[str] = mapped_column(String(32))
+    project_id: Mapped[str] = mapped_column(String(32))
+    workload_id: Mapped[str] = mapped_column(ForeignKey('p_workloads.id'))
+    actor_id: Mapped[str] = mapped_column(String(32))
+    created_at: Mapped[float] = mapped_column(Float, default=time.time)
+    refunded: Mapped[int] = mapped_column(Integer)
+    payload: Mapped[dict] = mapped_column(JSON)
+    digest: Mapped[str] = mapped_column(String(64))
+    __table_args__ = (UniqueConstraint('workload_id', 'refunded', name='uq_shadow_prefix'),)

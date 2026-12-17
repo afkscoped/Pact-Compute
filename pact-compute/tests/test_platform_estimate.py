@@ -152,3 +152,51 @@ def test_batch_manifest():
     assert not aggregate(spec, [a,b])['complete']
     simulated = aggregate(dict(spec, group_mode='simulated'), [a,b])
     assert simulated['complete'] and not simulated['manifest_sha256']
+
+
+def test_shadow_close_and_refund_are_durable_and_serialized(admin):
+    from concurrent.futures import ThreadPoolExecutor
+    from pact.db import session
+    from pact.platform.models import Workload
+    from pact.platform import shadow_journal as journal
+    pool = f'bill{SUFFIX}'
+    dep = admin.post('/api/v2/departments', json=dict(slug=pool, name='Journal')).json()
+    project = admin.post('/api/v2/projects', json=dict(department_id=dep['id'], slug=pool, name='Journal',
+                                                      quota=1, limit=1, pool=pool)).json()
+    admin.post(f'/api/v2/credits/projects/{project["id"]}/fund', json={'credits': 10}).raise_for_status()
+    admin.post('/api/v2/nodes/simulated', json=dict(node_id=pool, pool=pool, count=1)).raise_for_status()
+    response = admin.post('/api/v2/workloads', json=dict(project_id=project['id'], template='embeddings',
+                                                        pool=pool, params=dict(images=120)))
+    response.raise_for_status()
+    job = response.json()['id']
+    path = '/api/v2/workloads/' + job
+    assert admin.post(path+'/shadow').status_code == 409
+    admin.post(path+'/cancel').raise_for_status()
+    with session(write=True) as db:
+        w = db.get(Workload, job)
+        w.status, w.provenance = 'succeeded', 'simulated'
+    before = admin.get(path+'/verify').json()['statement']
+    assert admin.post(path+'/shadow?refund_through=3').status_code == 409
+    def submit(target):
+        r = admin.post(path+'/shadow', params={'refund_through':target})
+        r.raise_for_status()
+        return r.json()
+    with ThreadPoolExecutor(2) as pool:
+        for n in (0,5):
+            a,b = pool.map(submit,[n,n])
+            assert a == b and a['reconciled'] and not a['posted']
+    assert len(a['transactions']) == 2 and a['net_mc'] == 1150000
+    assert submit(2) == a
+    assert admin.post(path+'/shadow?refund_through=121').status_code == 409
+    verify = admin.get(path+'/verify').json()
+    assert verify['work_journal'] == a
+    assert verify['statement'] == before
+    with pytest.raises(RuntimeError):
+        with session(write=True) as db:
+            journal.change(db, db.get(Workload, job), 'fixture', None, 6)
+            raise RuntimeError('simulated interruption before commit')
+    assert submit(5) == a
+    with session() as db:
+        records = journal.entries(db, db.get(Workload, job))
+        records[0].payload['delta']['project'] += 1
+        assert not journal.reconcile(records)['reconciled']

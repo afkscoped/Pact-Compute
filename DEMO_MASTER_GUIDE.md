@@ -53,6 +53,12 @@ $env:PACT_OWNER_TEMP_C = Read-Host 'Owner-approved stop temperature in C'
 
 Verify heartbeat, temperature freshness, throttle flags, clock offset, free storage, model cache and available VRAM. Inspect alerts in the host browser. A stale reading, thermal warning, reclaim or missing sensor requires immediate cancellation. Keep a person at the worker. The local guard covers workload processes, not an already running challenge. Its physical stop latency needs validation. Do not run unattended. Use a single pinned short probe before considering paired work. Confirm job ID, physical placement, distinct parent, fence, signed receipt, terminal status, charge and hold release. Separate bookings do not establish synchronous training. Do not claim five-device overlap from three machines.
 
+### Reconcile a sandbox close
+
+After upgrading the isolated demo, submit a 12-row simulated embedding batch with one worker. As admin, open its successful job and expand Work journal sandbox. Record the close once and refund the first five rows. Reload and check 70,000 millicents net, 56,000 for the producer and 14,000 for the platform. The journal assumes all synthetic rows succeed. It is separate from the actual time tariff. Refund targets are cumulative. Repeating a target cannot add another credit. Check the original statement and each signed amount in the sandbox. A digest detects accidental changes but does not authenticate the parties.
+
+PostgreSQL deployment requires the host to back up and migrate through 0011 before starting this revision. Downgrade to 0010 refuses to discard existing journal rows. Never perform that rehearsal on the hub.
+
 ### Split a batch
 
 Open My compute, choose Cluster and slicing, select Vision lab and expand Distribute a synthetic embedding batch. Reopen the whole batch from any shard in Batch activity. Compare the OpenB snapshots and recorded timelines below the builder. Preview 16 rows on two simulated workers in twin. Check the row ranges, holds and pending reasons before submitting. Follow each link for progress, verification and the posted charge. Use one worker to rehearse half-share placement on the fractional simulated machine. Only capacity is simulated. Reservations use the selected demo wallet.

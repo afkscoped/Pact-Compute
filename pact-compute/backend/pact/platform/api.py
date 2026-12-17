@@ -679,54 +679,75 @@ def verify_workload(workload_id: str, p: P):
     challenges on its GPUs, telemetry consistency and fingerprint, interval statuses, and what was charged."""
     with session() as db:
         w = workload_or_404(db, p, workload_id)
-        receipts = [{'seq': r.seq, 'payload': r.payload, 'prev_hash': r.prev_hash, 'hash': r.hash, 'signature': r.signature}
-                    for r in db.scalars(select(Receipt).where(Receipt.workload_id == w.id).order_by(Receipt.seq))]
-        node_keys = {n.id: n.public_key for n in db.scalars(select(Node).where(Node.id.in_([pl['node_id'] for pl in w.placement] or ['-'])))}
-        key = next(iter(node_keys.values()), None) if len(node_keys) == 1 else None
-        chain = verification.verify_receipts(receipts, key, workload_id=w.id) if receipts else {'ok': None, 'detail': 'No progress receipts.'}
-        if receipts and not key and chain.get('ok'):
-            chain['ok'] = None
-        gpu_ids = [pl['gpu_id'] for pl in w.placement]
-        challenges = [{'id': c.id, 'gpu_id': c.gpu_id, 'status': c.status, 'size': c.size, 'deadline_ms': c.deadline_ms, 'issued_at': c.issued_at,
-                       'detail': c.detail} for c in db.scalars(select(Challenge).where(
-                          (Challenge.workload_id == w.id) | (Challenge.gpu_id.in_(gpu_ids or ['-']) & (Challenge.issued_at >= (w.admitted_at or w.created_at) - 60)
-                                                             & (Challenge.issued_at <= (w.finished_at or time.time())))).order_by(Challenge.issued_at))]
-        by_gpu = {}
-        for s in inventory.workload_samples(db, w.id):
-            by_gpu.setdefault(s.gpu_id, []).append({'at': s.at, **s.metrics})
-        if not by_gpu and w.started_at:  # nothing persisted yet (or simulated telemetry, which is never stored): live buffer
-            end = w.finished_at or time.time()
-            for gid in gpu_ids:
-                live = [{**m, 'at': at} for at, m in inventory.HUB.series(gid, w.started_at) if at <= end]
-                if live:
-                    by_gpu[gid] = live
-        specs = {gid: catalog.gpus().get(g.catalog_id) for gid in gpu_ids if (g := db.get(Gpu, gid))}
-        processes = verification.process_check({gid: by_gpu.get(gid, []) for gid in gpu_ids}, w.id, w.fence, w.started_at, w.finished_at)
-        physics = verification.physics_multi({gid: (rows, specs.get(gid)) for gid, rows in by_gpu.items()}, processes) \
-            or {'status': 'unknown', 'findings': ['No telemetry yet.']}
-        first = next(iter(by_gpu), None)
-        fp = verification.fingerprint(by_gpu[first], w.kind, specs.get(first)) if first else {'status': 'unknown'}
-        fingerprint_shared = processes['gpus'].get(first, {}).get('shared_gpu', False)
-        statuses = dict(db.execute(select(MeterInterval.status, func.count()).where(MeterInterval.workload_id == w.id).group_by(MeterInterval.status)).all())
-        verdict = 'verified'
-        if chain.get('ok') is False or any(c['status'] == 'failed' for c in challenges):
-            verdict = 'failed'
-        elif processes['status'] == 'absent' or statuses.get('suspect') or physics['status'] == 'suspect' or (not fingerprint_shared and fp.get('status') == 'suspect'):
-            verdict = 'suspect'
-        elif w.provenance == 'simulated':
-            verdict = 'simulated'  # twin capacity: modelled telemetry, nothing to prove
-        elif not by_gpu or chain.get('ok') is not True:
-            verdict = 'unverified'
-        from .work_tariff import shadow
-        return {'shadow': shadow(w, chain, statuses), 'workload': allocation.workload_view(db, w), 'verdict': verdict, 'provenance': w.provenance, 'node_public_keys': node_keys,
-                'receipts': {'count': len(receipts), **chain, 'last': receipts[-1]['payload'] if receipts else None},
-                'statement': metering.statement(db, w),
-                'sample_count': sum(len(rows) for rows in by_gpu.values()),
-                'challenges': challenges, 'physics': physics, 'fingerprint': fp, 'process': processes, 'intervals': statuses,
-                'reexecution': w.verification.get('reexecution', {'status': 'not_sampled'}),
-                'charged_cents': w.charged_cents, 'disputed_cents': w.disputed_cents,
-                'gpus': [{'id': g.id, 'model': g.model, 'reputation': round(verification.reputation(g.rep_alpha, g.rep_beta), 3),
-                          'passport': g.passport.get('check')} for g in (db.get(Gpu, i) for i in gpu_ids) if g]}
+        from . import shadow_journal as journal
+        report = _verification_report(db, w)
+        report['work_journal'] = journal.reconcile(journal.entries(db, w))
+        report['work_quote'] = journal.quote(w, report)
+        return report
+
+
+@router.post('/workloads/{workload_id}/shadow')
+def settle_shadow(workload_id: str, p: P, refund_through: int = Query(0, ge=0, le=100000)):
+    from . import shadow_journal as journal
+    need(p, 'admin', scope='admin')
+    with session(write=True) as db:
+        w = workload_or_404(db, p, workload_id)
+        try:
+            quote = None if refund_through else journal.quote(w, _verification_report(db, w))
+            return journal.change(db, w, p.id, quote, refund_through)
+        except ValueError as exc:
+            raise HTTPException(409, str(exc)) from exc
+
+
+def _verification_report(db, w):
+    receipts = [{'seq': r.seq, 'payload': r.payload, 'prev_hash': r.prev_hash, 'hash': r.hash, 'signature': r.signature}
+                for r in db.scalars(select(Receipt).where(Receipt.workload_id == w.id).order_by(Receipt.seq))]
+    node_keys = {n.id: n.public_key for n in db.scalars(select(Node).where(Node.id.in_([pl['node_id'] for pl in w.placement] or ['-'])))}
+    key = next(iter(node_keys.values()), None) if len(node_keys) == 1 else None
+    chain = verification.verify_receipts(receipts, key, workload_id=w.id) if receipts else {'ok': None, 'detail': 'No progress receipts.'}
+    if receipts and not key and chain.get('ok'):
+        chain['ok'] = None
+    gpu_ids = [pl['gpu_id'] for pl in w.placement]
+    challenges = [{'id': c.id, 'gpu_id': c.gpu_id, 'status': c.status, 'size': c.size, 'deadline_ms': c.deadline_ms, 'issued_at': c.issued_at,
+                   'detail': c.detail} for c in db.scalars(select(Challenge).where(
+                      (Challenge.workload_id == w.id) | (Challenge.gpu_id.in_(gpu_ids or ['-']) & (Challenge.issued_at >= (w.admitted_at or w.created_at) - 60)
+                                                         & (Challenge.issued_at <= (w.finished_at or time.time())))).order_by(Challenge.issued_at))]
+    by_gpu = {}
+    for s in inventory.workload_samples(db, w.id):
+        by_gpu.setdefault(s.gpu_id, []).append({'at': s.at, **s.metrics})
+    if not by_gpu and w.started_at:  # nothing persisted yet (or simulated telemetry, which is never stored): live buffer
+        end = w.finished_at or time.time()
+        for gid in gpu_ids:
+            live = [{**m, 'at': at} for at, m in inventory.HUB.series(gid, w.started_at) if at <= end]
+            if live:
+                by_gpu[gid] = live
+    specs = {gid: catalog.gpus().get(g.catalog_id) for gid in gpu_ids if (g := db.get(Gpu, gid))}
+    processes = verification.process_check({gid: by_gpu.get(gid, []) for gid in gpu_ids}, w.id, w.fence, w.started_at, w.finished_at)
+    physics = verification.physics_multi({gid: (rows, specs.get(gid)) for gid, rows in by_gpu.items()}, processes) \
+        or {'status': 'unknown', 'findings': ['No telemetry yet.']}
+    first = next(iter(by_gpu), None)
+    fp = verification.fingerprint(by_gpu[first], w.kind, specs.get(first)) if first else {'status': 'unknown'}
+    fingerprint_shared = processes['gpus'].get(first, {}).get('shared_gpu', False)
+    statuses = dict(db.execute(select(MeterInterval.status, func.count()).where(MeterInterval.workload_id == w.id).group_by(MeterInterval.status)).all())
+    verdict = 'verified'
+    if chain.get('ok') is False or any(c['status'] == 'failed' for c in challenges):
+        verdict = 'failed'
+    elif processes['status'] == 'absent' or statuses.get('suspect') or physics['status'] == 'suspect' or (not fingerprint_shared and fp.get('status') == 'suspect'):
+        verdict = 'suspect'
+    elif w.provenance == 'simulated':
+        verdict = 'simulated'  # twin capacity: modelled telemetry, nothing to prove
+    elif not by_gpu or chain.get('ok') is not True:
+        verdict = 'unverified'
+    from .work_tariff import shadow
+    return {'shadow': shadow(w, chain, statuses), 'workload': allocation.workload_view(db, w), 'verdict': verdict, 'provenance': w.provenance, 'node_public_keys': node_keys,
+            'receipts': {'count': len(receipts), **chain, 'last': receipts[-1]['payload'] if receipts else None},
+            'statement': metering.statement(db, w),
+            'sample_count': sum(len(rows) for rows in by_gpu.values()),
+            'challenges': challenges, 'physics': physics, 'fingerprint': fp, 'process': processes, 'intervals': statuses,
+            'reexecution': w.verification.get('reexecution', {'status': 'not_sampled'}),
+            'charged_cents': w.charged_cents, 'disputed_cents': w.disputed_cents,
+            'gpus': [{'id': g.id, 'model': g.model, 'reputation': round(verification.reputation(g.rep_alpha, g.rep_beta), 3),
+                      'passport': g.passport.get('check')} for g in (db.get(Gpu, i) for i in gpu_ids) if g]}
 
 
 @router.get('/workloads/{workload_id}/receipts')
