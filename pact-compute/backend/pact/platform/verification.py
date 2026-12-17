@@ -273,13 +273,24 @@ def _periodic_copy(rows):
 
 # ---------------------------------------------------------------- L4: workload fingerprint
 
-CENTROIDS = {  # features: mean util, util variability, power ratio, memory ratio
+OLD_CENTROIDS = {  # hand-set before calibration; features: mean util, util variability, power ratio, memory ratio
     'training': (0.90, 0.08, 0.80, 0.70),
     'inference': (0.45, 0.45, 0.45, 0.50),
     'burn': (0.99, 0.01, 0.97, 0.40),
     'idle': (0.02, 0.50, 0.12, 0.10),
     'mining-like': (0.05, 0.20, 0.75, 0.30),
 }
+
+
+def _calibrated_centroids():
+    """Centroids refitted from real labelled windows (calibration.json, see calibration.refit_centroids): burn and idle
+    are measured, training is calibrated, inference and mining-like are still the modelled values above."""
+    from . import calibration
+    cents = ((calibration.load() or {}).get('fingerprint') or {}).get('centroids')
+    return {k: tuple(v) for k, v in cents.items()} if cents else dict(OLD_CENTROIDS)
+
+
+CENTROIDS = _calibrated_centroids()
 EXPECTED = {'train': ('training', 'burn'), 'distributed': ('training',), 'batch': ('training', 'inference', 'burn'),
             'inference': ('inference', 'training', 'idle'), 'interactive': ('inference', 'idle', 'training')}
 

@@ -1,0 +1,672 @@
+{
+ "config": {
+  "trace": "openb (Alibaba GPU cluster, real trace)",
+  "grid": "NESO GB recorded October 2025 (real trace), half-hourly",
+  "nodes": 8,
+  "hours": 36,
+  "offered_load": 0.5,
+  "slack_hours": 6,
+  "seeds": 20,
+  "min_saving": 0.05,
+  "policy": "carbon_aware.plan (window), decided at arrival from the 24 h forecast",
+  "power_model": "calibrated:cal-6b142b991a",
+  "bootstrap": "10000 resamples of seeds, percentile 95 % CI"
+ },
+ "summary": {
+  "job_co2_saved_pct": {
+   "mean": 4.6549,
+   "ci95": [
+    3.5654,
+    5.7828
+   ],
+   "n": 20
+  },
+  "job_co2_saved_kg": {
+   "mean": 0.4085,
+   "ci95": [
+    0.2727,
+    0.5577
+   ],
+   "n": 20
+  },
+  "fleet_co2_saved_pct": {
+   "mean": 3.7619,
+   "ci95": [
+    2.8182,
+    4.7348
+   ],
+   "n": 20
+  },
+  "p95_delay_h": {
+   "agnostic": {
+    "mean": 2.7505,
+    "ci95": [
+     0.6549,
+     5.5715
+    ],
+    "n": 20
+   },
+   "aware": {
+    "mean": 6.7991,
+    "ci95": [
+     5.6045,
+     8.785
+    ],
+    "n": 20
+   }
+  },
+  "deadline_miss_pct": {
+   "agnostic": {
+    "mean": 5.7913,
+    "ci95": [
+     0.9509,
+     13.6703
+    ],
+    "n": 20
+   },
+   "aware": {
+    "mean": 12.2793,
+    "ci95": [
+     5.1958,
+     22.5237
+    ],
+    "n": 20
+   }
+  },
+  "deadline_misses_total": {
+   "agnostic": 641,
+   "aware": 1272,
+   "judged_jobs": 9576
+  }
+ },
+ "seeds": [
+  {
+   "seed": 0,
+   "carbon_offset_slots": 878,
+   "agnostic": {
+    "job_carbon_kg": 7.693,
+    "fleet_carbon_kg": 9.0,
+    "energy_kwh": 82.7,
+    "p95_delay_h": 1.3303333333333334,
+    "deadline_jobs": 523,
+    "deadline_misses": 4,
+    "deferred_jobs": 0,
+    "jobs_completed": 1193,
+    "runtime_s": 5.85
+   },
+   "aware": {
+    "job_carbon_kg": 7.391,
+    "fleet_carbon_kg": 8.7,
+    "energy_kwh": 80.9,
+    "p95_delay_h": 5.067027777777778,
+    "deadline_jobs": 523,
+    "deadline_misses": 20,
+    "deferred_jobs": 173,
+    "jobs_completed": 1188,
+    "runtime_s": 8.9
+   },
+   "job_co2_saved_kg": 0.302,
+   "job_co2_saved_pct": 3.926,
+   "fleet_co2_saved_pct": 3.333
+  },
+  {
+   "seed": 1,
+   "carbon_offset_slots": 120,
+   "agnostic": {
+    "job_carbon_kg": 6.931,
+    "fleet_carbon_kg": 8.5,
+    "energy_kwh": 127.9,
+    "p95_delay_h": 0.008083333333333333,
+    "deadline_jobs": 592,
+    "deadline_misses": 2,
+    "deferred_jobs": 0,
+    "jobs_completed": 1517,
+    "runtime_s": 2.99
+   },
+   "aware": {
+    "job_carbon_kg": 6.58,
+    "fleet_carbon_kg": 8.1,
+    "energy_kwh": 126.2,
+    "p95_delay_h": 5.406527777777778,
+    "deadline_jobs": 592,
+    "deadline_misses": 13,
+    "deferred_jobs": 555,
+    "jobs_completed": 1505,
+    "runtime_s": 5.96
+   },
+   "job_co2_saved_kg": 0.351,
+   "job_co2_saved_pct": 5.064,
+   "fleet_co2_saved_pct": 4.706
+  },
+  {
+   "seed": 2,
+   "carbon_offset_slots": 1066,
+   "agnostic": {
+    "job_carbon_kg": 3.817,
+    "fleet_carbon_kg": 5.0,
+    "energy_kwh": 77.6,
+    "p95_delay_h": 0.008333333333333333,
+    "deadline_jobs": 388,
+    "deadline_misses": 0,
+    "deferred_jobs": 0,
+    "jobs_completed": 1174,
+    "runtime_s": 1.62
+   },
+   "aware": {
+    "job_carbon_kg": 3.722,
+    "fleet_carbon_kg": 4.9,
+    "energy_kwh": 78.4,
+    "p95_delay_h": 5.355611111111111,
+    "deadline_jobs": 388,
+    "deadline_misses": 4,
+    "deferred_jobs": 262,
+    "jobs_completed": 1172,
+    "runtime_s": 3.41
+   },
+   "job_co2_saved_kg": 0.095,
+   "job_co2_saved_pct": 2.489,
+   "fleet_co2_saved_pct": 2.0
+  },
+  {
+   "seed": 3,
+   "carbon_offset_slots": 1018,
+   "agnostic": {
+    "job_carbon_kg": 15.571,
+    "fleet_carbon_kg": 18.3,
+    "energy_kwh": 131.6,
+    "p95_delay_h": 0.008333333333333333,
+    "deadline_jobs": 271,
+    "deadline_misses": 2,
+    "deferred_jobs": 0,
+    "jobs_completed": 1140,
+    "runtime_s": 3.47
+   },
+   "aware": {
+    "job_carbon_kg": 14.645,
+    "fleet_carbon_kg": 17.4,
+    "energy_kwh": 128.5,
+    "p95_delay_h": 5.43675,
+    "deadline_jobs": 271,
+    "deadline_misses": 12,
+    "deferred_jobs": 175,
+    "jobs_completed": 1132,
+    "runtime_s": 3.42
+   },
+   "job_co2_saved_kg": 0.926,
+   "job_co2_saved_pct": 5.947,
+   "fleet_co2_saved_pct": 4.918
+  },
+  {
+   "seed": 4,
+   "carbon_offset_slots": 862,
+   "agnostic": {
+    "job_carbon_kg": 2.676,
+    "fleet_carbon_kg": 3.9,
+    "energy_kwh": 41.1,
+    "p95_delay_h": 0.9346944444444445,
+    "deadline_jobs": 148,
+    "deadline_misses": 0,
+    "deferred_jobs": 0,
+    "jobs_completed": 382,
+    "runtime_s": 5.47
+   },
+   "aware": {
+    "job_carbon_kg": 2.592,
+    "fleet_carbon_kg": 3.8,
+    "energy_kwh": 40.6,
+    "p95_delay_h": 5.121555555555555,
+    "deadline_jobs": 148,
+    "deadline_misses": 0,
+    "deferred_jobs": 302,
+    "jobs_completed": 321,
+    "runtime_s": 1.07
+   },
+   "job_co2_saved_kg": 0.084,
+   "job_co2_saved_pct": 3.139,
+   "fleet_co2_saved_pct": 2.564
+  },
+  {
+   "seed": 5,
+   "carbon_offset_slots": 989,
+   "agnostic": {
+    "job_carbon_kg": 4.789,
+    "fleet_carbon_kg": 6.8,
+    "energy_kwh": 55.8,
+    "p95_delay_h": 4.36325,
+    "deadline_jobs": 314,
+    "deadline_misses": 0,
+    "deferred_jobs": 0,
+    "jobs_completed": 877,
+    "runtime_s": 20.8
+   },
+   "aware": {
+    "job_carbon_kg": 4.412,
+    "fleet_carbon_kg": 6.4,
+    "energy_kwh": 53.2,
+    "p95_delay_h": 6.229305555555555,
+    "deadline_jobs": 314,
+    "deadline_misses": 75,
+    "deferred_jobs": 404,
+    "jobs_completed": 806,
+    "runtime_s": 4.62
+   },
+   "job_co2_saved_kg": 0.377,
+   "job_co2_saved_pct": 7.872,
+   "fleet_co2_saved_pct": 5.882
+  },
+  {
+   "seed": 6,
+   "carbon_offset_slots": 709,
+   "agnostic": {
+    "job_carbon_kg": 22.459,
+    "fleet_carbon_kg": 26.2,
+    "energy_kwh": 113.3,
+    "p95_delay_h": 21.42813888888889,
+    "deadline_jobs": 649,
+    "deadline_misses": 463,
+    "deferred_jobs": 0,
+    "jobs_completed": 1629,
+    "runtime_s": 179.36
+   },
+   "aware": {
+    "job_carbon_kg": 22.178,
+    "fleet_carbon_kg": 25.9,
+    "energy_kwh": 112.2,
+    "p95_delay_h": 23.325388888888888,
+    "deadline_jobs": 649,
+    "deadline_misses": 593,
+    "deferred_jobs": 638,
+    "jobs_completed": 1629,
+    "runtime_s": 146.52
+   },
+   "job_co2_saved_kg": 0.281,
+   "job_co2_saved_pct": 1.251,
+   "fleet_co2_saved_pct": 1.145
+  },
+  {
+   "seed": 7,
+   "carbon_offset_slots": 65,
+   "agnostic": {
+    "job_carbon_kg": 6.861,
+    "fleet_carbon_kg": 8.5,
+    "energy_kwh": 98.1,
+    "p95_delay_h": 3.2046388888888893,
+    "deadline_jobs": 509,
+    "deadline_misses": 51,
+    "deferred_jobs": 0,
+    "jobs_completed": 1276,
+    "runtime_s": 26.04
+   },
+   "aware": {
+    "job_carbon_kg": 6.731,
+    "fleet_carbon_kg": 8.4,
+    "energy_kwh": 97.6,
+    "p95_delay_h": 9.2285,
+    "deadline_jobs": 509,
+    "deadline_misses": 118,
+    "deferred_jobs": 542,
+    "jobs_completed": 1266,
+    "runtime_s": 20.09
+   },
+   "job_co2_saved_kg": 0.13,
+   "job_co2_saved_pct": 1.895,
+   "fleet_co2_saved_pct": 1.176
+  },
+  {
+   "seed": 8,
+   "carbon_offset_slots": 1064,
+   "agnostic": {
+    "job_carbon_kg": 7.5,
+    "fleet_carbon_kg": 8.9,
+    "energy_kwh": 140.2,
+    "p95_delay_h": 0.04002777777777777,
+    "deadline_jobs": 305,
+    "deadline_misses": 6,
+    "deferred_jobs": 0,
+    "jobs_completed": 1132,
+    "runtime_s": 4.76
+   },
+   "aware": {
+    "job_carbon_kg": 7.317,
+    "fleet_carbon_kg": 8.7,
+    "energy_kwh": 138.5,
+    "p95_delay_h": 5.38875,
+    "deadline_jobs": 305,
+    "deadline_misses": 14,
+    "deferred_jobs": 173,
+    "jobs_completed": 1131,
+    "runtime_s": 5.26
+   },
+   "job_co2_saved_kg": 0.183,
+   "job_co2_saved_pct": 2.44,
+   "fleet_co2_saved_pct": 2.247
+  },
+  {
+   "seed": 9,
+   "carbon_offset_slots": 369,
+   "agnostic": {
+    "job_carbon_kg": 14.04,
+    "fleet_carbon_kg": 17.1,
+    "energy_kwh": 107.7,
+    "p95_delay_h": 0.028583333333333336,
+    "deadline_jobs": 980,
+    "deadline_misses": 1,
+    "deferred_jobs": 0,
+    "jobs_completed": 1800,
+    "runtime_s": 4.06
+   },
+   "aware": {
+    "job_carbon_kg": 13.829,
+    "fleet_carbon_kg": 16.9,
+    "energy_kwh": 108.0,
+    "p95_delay_h": 5.499833333333334,
+    "deadline_jobs": 980,
+    "deadline_misses": 37,
+    "deferred_jobs": 676,
+    "jobs_completed": 1799,
+    "runtime_s": 16.51
+   },
+   "job_co2_saved_kg": 0.211,
+   "job_co2_saved_pct": 1.503,
+   "fleet_co2_saved_pct": 1.17
+  },
+  {
+   "seed": 10,
+   "carbon_offset_slots": 1236,
+   "agnostic": {
+    "job_carbon_kg": 4.527,
+    "fleet_carbon_kg": 5.3,
+    "energy_kwh": 71.5,
+    "p95_delay_h": 16.93872222222222,
+    "deadline_jobs": 377,
+    "deadline_misses": 69,
+    "deferred_jobs": 0,
+    "jobs_completed": 1087,
+    "runtime_s": 21.75
+   },
+   "aware": {
+    "job_carbon_kg": 4.43,
+    "fleet_carbon_kg": 5.3,
+    "energy_kwh": 70.1,
+    "p95_delay_h": 7.0193055555555555,
+    "deadline_jobs": 377,
+    "deadline_misses": 68,
+    "deferred_jobs": 214,
+    "jobs_completed": 1088,
+    "runtime_s": 16.64
+   },
+   "job_co2_saved_kg": 0.097,
+   "job_co2_saved_pct": 2.143,
+   "fleet_co2_saved_pct": 0.0
+  },
+  {
+   "seed": 11,
+   "carbon_offset_slots": 751,
+   "agnostic": {
+    "job_carbon_kg": 14.177,
+    "fleet_carbon_kg": 17.3,
+    "energy_kwh": 74.1,
+    "p95_delay_h": 3.03025,
+    "deadline_jobs": 322,
+    "deadline_misses": 18,
+    "deferred_jobs": 0,
+    "jobs_completed": 1089,
+    "runtime_s": 16.11
+   },
+   "aware": {
+    "job_carbon_kg": 13.181,
+    "fleet_carbon_kg": 16.3,
+    "energy_kwh": 70.3,
+    "p95_delay_h": 7.086166666666667,
+    "deadline_jobs": 322,
+    "deadline_misses": 82,
+    "deferred_jobs": 389,
+    "jobs_completed": 996,
+    "runtime_s": 8.87
+   },
+   "job_co2_saved_kg": 0.996,
+   "job_co2_saved_pct": 7.025,
+   "fleet_co2_saved_pct": 5.78
+  },
+  {
+   "seed": 12,
+   "carbon_offset_slots": 693,
+   "agnostic": {
+    "job_carbon_kg": 15.531,
+    "fleet_carbon_kg": 19.7,
+    "energy_kwh": 83.9,
+    "p95_delay_h": 0.008333333333333333,
+    "deadline_jobs": 455,
+    "deadline_misses": 0,
+    "deferred_jobs": 0,
+    "jobs_completed": 1224,
+    "runtime_s": 1.67
+   },
+   "aware": {
+    "job_carbon_kg": 14.927,
+    "fleet_carbon_kg": 19.1,
+    "energy_kwh": 82.1,
+    "p95_delay_h": 5.381083333333334,
+    "deadline_jobs": 455,
+    "deadline_misses": 1,
+    "deferred_jobs": 308,
+    "jobs_completed": 1178,
+    "runtime_s": 2.51
+   },
+   "job_co2_saved_kg": 0.604,
+   "job_co2_saved_pct": 3.889,
+   "fleet_co2_saved_pct": 3.046
+  },
+  {
+   "seed": 13,
+   "carbon_offset_slots": 1007,
+   "agnostic": {
+    "job_carbon_kg": 8.922,
+    "fleet_carbon_kg": 11.0,
+    "energy_kwh": 74.1,
+    "p95_delay_h": 0.008194444444444445,
+    "deadline_jobs": 858,
+    "deadline_misses": 0,
+    "deferred_jobs": 0,
+    "jobs_completed": 1595,
+    "runtime_s": 2.87
+   },
+   "aware": {
+    "job_carbon_kg": 7.996,
+    "fleet_carbon_kg": 10.0,
+    "energy_kwh": 72.6,
+    "p95_delay_h": 5.484694444444445,
+    "deadline_jobs": 858,
+    "deadline_misses": 39,
+    "deferred_jobs": 480,
+    "jobs_completed": 1557,
+    "runtime_s": 4.53
+   },
+   "job_co2_saved_kg": 0.926,
+   "job_co2_saved_pct": 10.379,
+   "fleet_co2_saved_pct": 9.091
+  },
+  {
+   "seed": 14,
+   "carbon_offset_slots": 1055,
+   "agnostic": {
+    "job_carbon_kg": 3.071,
+    "fleet_carbon_kg": 3.9,
+    "energy_kwh": 55.8,
+    "p95_delay_h": 0.007861111111111112,
+    "deadline_jobs": 537,
+    "deadline_misses": 0,
+    "deferred_jobs": 0,
+    "jobs_completed": 1105,
+    "runtime_s": 1.7
+   },
+   "aware": {
+    "job_carbon_kg": 2.84,
+    "fleet_carbon_kg": 3.7,
+    "energy_kwh": 54.3,
+    "p95_delay_h": 5.348333333333334,
+    "deadline_jobs": 537,
+    "deadline_misses": 2,
+    "deferred_jobs": 423,
+    "jobs_completed": 1095,
+    "runtime_s": 2.71
+   },
+   "job_co2_saved_kg": 0.231,
+   "job_co2_saved_pct": 7.522,
+   "fleet_co2_saved_pct": 5.128
+  },
+  {
+   "seed": 15,
+   "carbon_offset_slots": 212,
+   "agnostic": {
+    "job_carbon_kg": 3.003,
+    "fleet_carbon_kg": 3.9,
+    "energy_kwh": 37.2,
+    "p95_delay_h": 0.007861111111111112,
+    "deadline_jobs": 209,
+    "deadline_misses": 0,
+    "deferred_jobs": 0,
+    "jobs_completed": 640,
+    "runtime_s": 1.33
+   },
+   "aware": {
+    "job_carbon_kg": 2.947,
+    "fleet_carbon_kg": 3.8,
+    "energy_kwh": 37.2,
+    "p95_delay_h": 5.04913888888889,
+    "deadline_jobs": 209,
+    "deadline_misses": 1,
+    "deferred_jobs": 87,
+    "jobs_completed": 632,
+    "runtime_s": 1.52
+   },
+   "job_co2_saved_kg": 0.056,
+   "job_co2_saved_pct": 1.865,
+   "fleet_co2_saved_pct": 2.564
+  },
+  {
+   "seed": 16,
+   "carbon_offset_slots": 747,
+   "agnostic": {
+    "job_carbon_kg": 15.562,
+    "fleet_carbon_kg": 19.1,
+    "energy_kwh": 80.1,
+    "p95_delay_h": 3.0161944444444444,
+    "deadline_jobs": 340,
+    "deadline_misses": 21,
+    "deferred_jobs": 0,
+    "jobs_completed": 1296,
+    "runtime_s": 19.82
+   },
+   "aware": {
+    "job_carbon_kg": 14.487,
+    "fleet_carbon_kg": 18.0,
+    "energy_kwh": 76.1,
+    "p95_delay_h": 6.462444444444444,
+    "deadline_jobs": 340,
+    "deadline_misses": 74,
+    "deferred_jobs": 393,
+    "jobs_completed": 1191,
+    "runtime_s": 10.65
+   },
+   "job_co2_saved_kg": 1.075,
+   "job_co2_saved_pct": 6.908,
+   "fleet_co2_saved_pct": 5.759
+  },
+  {
+   "seed": 17,
+   "carbon_offset_slots": 985,
+   "agnostic": {
+    "job_carbon_kg": 8.887,
+    "fleet_carbon_kg": 11.0,
+    "energy_kwh": 76.4,
+    "p95_delay_h": 0.007861111111111112,
+    "deadline_jobs": 646,
+    "deadline_misses": 0,
+    "deferred_jobs": 0,
+    "jobs_completed": 1359,
+    "runtime_s": 2.58
+   },
+   "aware": {
+    "job_carbon_kg": 8.232,
+    "fleet_carbon_kg": 10.3,
+    "energy_kwh": 73.7,
+    "p95_delay_h": 5.480944444444445,
+    "deadline_jobs": 646,
+    "deadline_misses": 15,
+    "deferred_jobs": 371,
+    "jobs_completed": 1338,
+    "runtime_s": 6.41
+   },
+   "job_co2_saved_kg": 0.655,
+   "job_co2_saved_pct": 7.37,
+   "fleet_co2_saved_pct": 6.364
+  },
+  {
+   "seed": 18,
+   "carbon_offset_slots": 806,
+   "agnostic": {
+    "job_carbon_kg": 5.938,
+    "fleet_carbon_kg": 8.0,
+    "energy_kwh": 63.4,
+    "p95_delay_h": 0.11419444444444445,
+    "deadline_jobs": 331,
+    "deadline_misses": 0,
+    "deferred_jobs": 0,
+    "jobs_completed": 953,
+    "runtime_s": 1.92
+   },
+   "aware": {
+    "job_carbon_kg": 5.665,
+    "fleet_carbon_kg": 7.7,
+    "energy_kwh": 62.5,
+    "p95_delay_h": 5.4366666666666665,
+    "deadline_jobs": 331,
+    "deadline_misses": 8,
+    "deferred_jobs": 306,
+    "jobs_completed": 951,
+    "runtime_s": 2.41
+   },
+   "job_co2_saved_kg": 0.273,
+   "job_co2_saved_pct": 4.598,
+   "fleet_co2_saved_pct": 3.75
+  },
+  {
+   "seed": 19,
+   "carbon_offset_slots": 70,
+   "agnostic": {
+    "job_carbon_kg": 5.381,
+    "fleet_carbon_kg": 6.5,
+    "energy_kwh": 75.3,
+    "p95_delay_h": 0.5156666666666667,
+    "deadline_jobs": 822,
+    "deadline_misses": 4,
+    "deferred_jobs": 0,
+    "jobs_completed": 1424,
+    "runtime_s": 4.46
+   },
+   "aware": {
+    "job_carbon_kg": 5.065,
+    "fleet_carbon_kg": 6.2,
+    "energy_kwh": 73.4,
+    "p95_delay_h": 7.174305555555556,
+    "deadline_jobs": 822,
+    "deadline_misses": 96,
+    "deferred_jobs": 728,
+    "jobs_completed": 1406,
+    "runtime_s": 13.63
+   },
+   "job_co2_saved_kg": 0.316,
+   "job_co2_saved_pct": 5.873,
+   "fleet_co2_saved_pct": 4.615
+  }
+ ],
+ "references": [
+  "Wiesner, Behnke, Scheinert, Gontarska, Thamsen. Let's Wait Awhile: How Temporal Workload Shifting Can Reduce Carbon Emissions in the Cloud. Middleware 2021.",
+  "Radovanovic et al. Carbon-Aware Computing for Datacenters. IEEE Transactions on Power Systems, 2022.",
+  "Henderson et al. Towards the Systematic Reporting of the Energy and Carbon Footprints of Machine Learning. JMLR 2020.",
+  "Lacoste, Luccioni, Schmidt, Dandres. Quantifying the Carbon Emissions of Machine Learning. 2019 (arXiv:1910.09700)."
+ ],
+ "provenance": "simulated (twin) on real traces; power calibrated; PUE not applied (relative comparison)",
+ "date": "2026-12-17"
+}

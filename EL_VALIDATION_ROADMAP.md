@@ -13,6 +13,8 @@ A checked item means the named artifact or observation exists. An unchecked item
 
 - [x] Offline implementation - Matched-demand diagnostics. Run python scripts/compare_s2.py from pact-compute. See reports/s2/2026-12-17.md for strict outcome counts and pending ages. The twin-validation study separately groups some failures with waits. No extra seed or binding data is inferred. Remote research uses the web console only. Test with pytest tests/test_el_replay.py tests/test_results_registry.py. T17, T18 and T20 remain partial.
 
+- [x] Offline implementation - Integrated calibration and carbon scenarios. Merged the calibration-carbon branch into the local integration branch alongside the 3D timeline. Run pytest tests/test_calibration_carbon.py tests/test_results_registry.py. See reports/calibration/validation.md and reports/carbon/carbon-eval.md. The 20-seed GB scenario is distinct from the five-seed paper study. Device generalization, local emissions and T11 live validation remain open.
+
 ## 1. Test register first
 
 ### 1.1 Freeze the reference before changes

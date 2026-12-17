@@ -23,10 +23,13 @@ SOURCES = {
     'twin': ROOT / 'paper' / 'data' / 'twin_results.json',
     'twin_validation': ROOT / 'reports' / 'twin-validation' / 'twin_validation.json',
     'campus': ROOT / 'reports' / 'campus' / 'PACT_CAMPUS_RESULTS.md',
+    'calibration': ROOT / 'reports' / 'calibration' / 'validation.json',
+    'carbon': ROOT / 'reports' / 'carbon' / 'carbon-eval.json',
 }
 OBJECTIVES = {
     'fair': 'Fair scheduling', 'rules': 'Rules checked', 'billing': 'Billing verified', 'misuse': 'Misuse detected',
     'carbon': 'Energy and carbon', 'scale': 'Scale on the real KAI scheduler', 'real': 'Real GPU runs',
+    'calibration': 'Simulated GPUs calibrated to real ones',
 }
 
 
@@ -228,12 +231,54 @@ def campus_entries():
     return out
 
 
+def calibration_entries():
+    """Validation of the simulated-GPU calibration: fit on one real GPU, predict the other; and the 13 Dec runs held out."""
+    path = SOURCES['calibration']
+    d = json.loads(path.read_text(encoding='utf-8'))
+    v, cmd = d['validation'], 'cd pact-compute && python scripts/fit_calibration.py'
+    note = f'Fit {d["fit_id"]}; MAPE on 2-3 W idle readings is large by construction (MAE in the note). See reports/calibration/validation.md.'
+    out = []
+    for p in v['leave_one_gpu_out']:
+        pair = f'{p["fit_on"]}-to-{p["test_on"]}'
+        out.append(entry(f'calibration-{pair}-power-mape', 'calibration', f'Power predicted on {p["test_on"]} from a fit on {p["fit_on"]}: MAPE',
+                         p['power']['mape_pct'], '%', 'calibrated', path, cmd, n=p['n_test'],
+                         note=f'MAE {p["power"]["mae_w"]} W; the old hand-set model {p["power"]["old_model_mape_pct"]} %. ' + note))
+        if p['utilisation'].get('idle'):
+            out.append(entry(f'calibration-{pair}-idle-util-ks', 'calibration', f'Idle utilisation distribution on {p["test_on"]} from a fit on {p["fit_on"]}: KS distance',
+                             p['utilisation']['idle']['ks'], 'KS (0 = identical)', 'calibrated', path, cmd, n=p['utilisation']['idle']['n'], note=note))
+        t = p['temperature']
+        if t.get('mape_pct') is not None:
+            out.append(entry(f'calibration-{pair}-temp-mape', 'calibration', f'Temperature predicted on {p["test_on"]} from a fit on {p["fit_on"]}: MAPE',
+                             t['mape_pct'], '%', 'calibrated', path, cmd, n=p['n_test'],
+                             note=f'With the test site\'s ambient: {t["site_ambient"]["mape_pct"]} %; old model {t["old_model_mape_pct"]} %. ' + note))
+    h = v.get('temporal_holdout')
+    if h:
+        out.append(entry('calibration-holdout-burn-power-mape', 'calibration', 'GTX 1650 gemm-burn power, 13 Dec runs held out: MAPE', h['power_mape_pct'], '%',
+                         'calibrated', path, cmd, n=h['runs'], note=f'Predicted {h["predicted_mean_power_w"]} W; the old hand-set model {h["old_model_power_w"]} W ({h["old_model_power_mape_pct"]} %).'))
+    return out
+
+
+def carbon_entries():
+    """Carbon-aware vs carbon-agnostic in the digital twin on openb and recorded NESO data (scripts/carbon_eval.py)."""
+    path = SOURCES['carbon']
+    d = json.loads(path.read_text(encoding='utf-8'))
+    s, c = d['summary'], d['config']
+    cmd = f'cd pact-compute && python scripts/carbon_eval.py --seeds {c["seeds"]} --nodes {c["nodes"]} --hours {c["hours"]} --load {c["offered_load"]} --slack {c["slack_hours"]}'
+    note = f'Digital twin, openb + NESO GB recorded, {c["nodes"]} nodes, {c["hours"]} h, {c["seeds"]} paired seeds; power {c["power_model"]}.'
+    mk = lambda id, claim, b, unit: entry(id, 'carbon', claim, b['mean'], unit, 'simulated', path, cmd, ci95=b['ci95'], n=b['n'], note=note)  # noqa: E731
+    return [mk('carbon-aware-job-co2-saved', 'CO2 attributable to jobs saved by carbon-aware deferral', s['job_co2_saved_pct'], '%'),
+            mk('carbon-p95-delay-agnostic', 'p95 start delay of batch/training jobs, carbon-agnostic', s['p95_delay_h']['agnostic'], 'h'),
+            mk('carbon-p95-delay-aware', 'p95 start delay of batch/training jobs, carbon-aware', s['p95_delay_h']['aware'], 'h'),
+            mk('carbon-deadline-miss-agnostic', 'Deadline misses, carbon-agnostic', s['deadline_miss_pct']['agnostic'], '% of jobs'),
+            mk('carbon-deadline-miss-aware', 'Deadline misses, carbon-aware (herding into the cleanest slot)', s['deadline_miss_pct']['aware'], '% of jobs')]
+
+
 @lru_cache(maxsize=1)
 def _build(stamp):
     entries, missing = [], []
     for name, fn in (('s1', s1_entries), ('s2', s2_entries), ('verifier', verifier_entries), ('real_gpu', real_gpu_entries),
                      ('openb_gpu', openb_gpu_entries), ('twin', twin_entries), ('twin_validation', twin_validation_entries),
-                     ('campus', campus_entries)):
+                     ('campus', campus_entries), ('calibration', calibration_entries), ('carbon', carbon_entries)):
         try:
             entries += fn()
         except (OSError, KeyError, ValueError, IndexError) as error:
