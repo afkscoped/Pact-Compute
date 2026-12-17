@@ -33,7 +33,9 @@ def eligibility(db, node, now):
     temp = metrics.get('temp_c')
     if (type(temp) not in (float, int) or not 0 <= temp < node.labels['guarded_embeddings']
             or not isinstance(metrics.get('throttle'), list)
-            or any('thermal' in x or 'slowdown' in x for x in metrics['throttle'])):
+            or metrics.get('throttle_available') is False
+            or any(not isinstance(x, str) or 'thermal' in x.lower() or 'slowdown' in x.lower()
+                   for x in metrics['throttle'])):
         return 'Thermal limit or unavailable telemetry'
     if (metrics.get('mem_free_mib') or 0) < 2048:
         return 'Need 2048 MiB of free memory including reserve'
@@ -104,14 +106,63 @@ def distribute(db, actor, project, body, commit=False):
     return result
 
 
-def summary(db, original):
+def cohort(db, original):
     """Read one admission cohort. Exclude verifier replicas and never infer output from time."""
     spec = original.spec
     jobs = list(db.scalars(select(Workload).where(
         Workload.org_id == original.org_id, Workload.project_id == original.project_id,
         Workload.member_id == original.member_id, Workload.kind != 'verification',
         Workload.spec['group_digest'].as_string() == spec['group_digest'])))
-    return aggregate(spec, jobs)
+    return jobs
+
+
+def summary(db, original):
+    return aggregate(original.spec, cohort(db, original))
+
+
+def batch_ready(db, job, now):
+    """Release original physical shards together only after every pinned agent has polled."""
+    if job.kind == 'verification' or job.spec.get('group_mode') != 'real':
+        return True
+    release = job.spec.get('dispatch_release')
+    if release:
+        if release['fence'] != job.fence or not 0 <= now-release['at'] <= 8:
+            allocation.stop(db, job, 'cancelled', 'Batch launch window expired. Preview a fresh batch.')
+            return False
+        return True
+    peers = cohort(db, job)
+    failure = None
+    if len(peers) != job.spec.get('group_workers') or any(p.status not in ('pending','admitted') for p in peers):
+        failure = 'Batch membership changed before release.'
+    elif now - min(p.created_at for p in peers) > 30:
+        failure = 'Batch admission timed out before all workers were ready.'
+    elif any(p.status == 'pending' for p in peers):
+        return False
+    else:
+        allocation.set_json(job, 'spec', 'dispatch_ready', {'fence':job.fence, 'at':now})
+        if any(p.spec.get('dispatch_ready', {}).get('fence') != p.fence
+               or not 0 <= now-p.spec['dispatch_ready']['at'] <= 5 for p in peers):
+            return False
+        devices = set()
+        for p in peers:
+            node = db.get(Node, p.spec.get('node_id'))
+            if (not node or node.org_id != job.org_id or node.provenance != 'real'
+                    or len(p.placement) != 1 or p.placement[0]['node_id'] != node.id or node.id in devices):
+                failure = 'Batch placement changed before release.'
+                break
+            devices.add(node.id)
+            failure = eligibility(db, node, now)
+            if failure:
+                break
+    if failure:
+        for p in peers:
+            if p.status in ('pending', 'admitted'):
+                allocation.stop(db, p, 'cancelled', failure)
+        return False
+    for p in peers:
+        allocation.set_json(p, 'spec', 'dispatch_release', {'fence':p.fence, 'at':now})
+        allocation.event(db, p, 'BatchReady', 'All physical workers admitted and responsive.', released_at=now)
+    return True
 
 
 def aggregate(spec, jobs):

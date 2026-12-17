@@ -618,6 +618,12 @@ def tick(db, org_id, now=None, cluster=None):
     from . import simulated
     summary['simulated'] = simulated.tick(db, org_id, now)
     nodes = {n.id: n for n in db.scalars(select(Node).where(Node.org_id == org_id))}
+    # A fully pending group may never receive an agent poll. Release its holds on timeout.
+    for w in db.scalars(select(Workload).where(Workload.org_id == org_id,
+            Workload.status.in_(('pending','admitted')), Workload.kind != 'verification',
+            Workload.created_at < now-30, Workload.spec['group_mode'].as_string() == 'real')):
+        if not w.spec.get('dispatch_release') or w.spec['dispatch_release']['fence'] != w.fence:
+            stop(db, w, 'cancelled', 'Batch timed out waiting for worker readiness.')
     # Node loss, owner reclaim, stuck stops, runtime limits.
     for w in list(db.scalars(select(Workload).where(Workload.org_id == org_id, Workload.status.in_(ACTIVE)))):
         node_ids = {p['node_id'] for p in w.placement}
@@ -949,7 +955,9 @@ def commands_for(db, node, now):
             continue
         if w.status == 'admitted':
             if w.spec.get('group_id'):
-                from .groups import eligibility
+                from .groups import eligibility, batch_ready
+                if not batch_ready(db, w, now):
+                    continue
                 reason = eligibility(db, node, now)
                 if w.spec.get('group_mode') != node.provenance or reason:
                     finish(db, w, 'cancelled', reason or 'Group provenance changed.')

@@ -52,6 +52,8 @@ A checked item means the named artifact or observation exists. An unchecked item
 
 - [x] Offline implementation - T23 generated shard transport. Migration 0012 stores bounded synthetic embedding files by job and fence. The server validates digest, layout and numerical summary. The submitter or admin can download the ordered NPY after independent agreement. Four fixture tests include two signed synthetic reports, stale attempts and access denial. User-supplied inputs and live validation remain pending. Rehearse all three modes per member.
 
+- [x] Offline implementation - Physical group readiness barrier. Original physical shards require admission, distinct pinned devices, fresh polls and rechecked eligibility before release. Unreleased batches time out after 30 seconds. Independent verification has its own scheduling path. Actual application start skew and overlapping service remain unmeasured. Retest all three modes per laptop.
+
 ## 1. Test register first
 
 ### 1.1 Freeze the reference before changes

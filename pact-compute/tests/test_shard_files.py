@@ -123,3 +123,32 @@ def test_signed_shard_storage_and_access(world):
     with pytest.raises(HTTPException) as exc:
         batch_output(wid,world['ravi'])
     assert exc.value.status_code == 404
+
+
+def test_batch_release_requires_current_ready_attempts(monkeypatch):
+    from pact.platform import groups
+    def peer(name):
+        return SimpleNamespace(spec=dict(node_id=name,group_mode='real',group_workers=2),
+            kind='batch',org_id='o',created_at=100,status='admitted',fence=1,placement=[dict(node_id=name)])
+    a,b = peer('a'),peer('b')
+    db = SimpleNamespace(get=lambda cls,k:SimpleNamespace(id=k,org_id='o',provenance='real'))
+    monkeypatch.setattr(groups,'cohort',lambda *_:[a,b])
+    monkeypatch.setattr(groups,'eligibility',lambda *_:None)
+    monkeypatch.setattr(groups.allocation,'event',lambda *args,**kw:None)
+    monkeypatch.setattr(groups.allocation,'set_json',lambda w,col,k,v:w.spec.update({k:v}))
+    monkeypatch.setattr(groups.allocation,'stop',lambda db,w,target,msg:setattr(w,'status',target))
+    b.status = 'pending'
+    assert not groups.batch_ready(db,a,101)
+    b.status = 'admitted'
+    assert not groups.batch_ready(db,a,102)
+    a.fence += 1
+    assert not groups.batch_ready(db,b,103)
+    assert not groups.batch_ready(db,a,109)
+    assert groups.batch_ready(db,b,110)
+    assert a.spec['dispatch_release']['at'] == b.spec['dispatch_release']['at'] == 110
+    assert groups.batch_ready(db,a,111)
+    assert not groups.batch_ready(db,a,119)
+    assert a.status == 'cancelled'
+    a,b = peer('a'),peer('b')
+    assert not groups.batch_ready(db,a,131)
+    assert a.status == b.status == 'cancelled'

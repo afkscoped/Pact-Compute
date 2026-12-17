@@ -21,7 +21,7 @@ def _record(db, original, **data):
 def _create(db, original, excluded):
     from .allocation import event
     spec = copy.deepcopy(original.spec)
-    for key in ('stop_target', 'stop_requested_at', 'node_id'):
+    for key in ('stop_target', 'stop_requested_at', 'node_id', 'dispatch_ready', 'dispatch_release'):
         spec.pop(key, None)
     target = spec.pop('verify_on', None)
     if target and target not in excluded:
