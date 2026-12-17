@@ -1826,6 +1826,12 @@ def calibration_report(_p: P):
 
 # ---------------------------------------------------------------- Results registry
 
+@router.get('/results/replay')
+def replay_results(_p: P):
+    from . import evidence
+    return evidence.archive_series()
+
+
 @router.get('/results/registry')
 def results_registry(_p: P):
     """Every headline result with its source file, SHA-256, command, provenance and interval (pact.platform.evidence).

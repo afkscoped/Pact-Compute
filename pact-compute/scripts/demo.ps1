@@ -1,4 +1,4 @@
-param([switch]$Stop, [switch]$NoGpu, [switch]$Refresh, [switch]$NoBrowser)
+param([switch]$PrepareOnly, [switch]$Stop, [switch]$NoGpu, [switch]$Refresh, [switch]$NoBrowser)
 $ErrorActionPreference = 'Stop'
 $root = Split-Path $PSScriptRoot -Parent
 Set-Location -LiteralPath $root
@@ -12,7 +12,7 @@ if ($Stop) {
 $arguments = @('scripts/demo.py')
 if ($NoGpu) { $arguments += '--no-gpu' }
 if ($NoBrowser) { $arguments += '--no-browser' }
-if (-not $Refresh -and (Test-Path -LiteralPath $appPython)) {
+if (-not $PrepareOnly -and -not $Refresh -and (Test-Path -LiteralPath $appPython)) {
     & $appPython @arguments --open-existing
     if ($LASTEXITCODE -ne 3) { exit $LASTEXITCODE }
 }
@@ -73,6 +73,7 @@ try {
     & npm.cmd run build
     if ($LASTEXITCODE) { throw 'Frontend build failed.' }
 } finally { Pop-Location }
+if ($PrepareOnly) { exit 0 }
 $env:PACT_DEMO_GPU_PYTHON = $python
 & $appPython @arguments
 exit $LASTEXITCODE

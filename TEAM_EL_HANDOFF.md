@@ -1,5 +1,14 @@
 # Team handoff: the teachers' changes, 17–18 Dec 2026 (owner, Teammate A Nithesh, Teammate B Sashank)
 
+## Mandatory three-laptop demo gate
+
+Every subsequent handoff must carry this gate forward. Sashank, Nithesh and Sohan each run pact-demo.cmd independently. Follow [DEMO_MASTER_GUIDE.md](DEMO_MASTER_GUIDE.md). Record the revision, UTC interval, hardware, failures and redacted evidence separately per presenter. Shared access is web-only with individual accounts. Keep Nithesh's T07, T10 and T25 validation separate.
+
+- [x] Added isolated local and replay profiles, a shared server profile, private browser join, diagnostics, profile stop and archive reset. Local API smoke on this development machine verified five sign-ins per profile, seven seeded workloads, one proposal and four archive series after restart.
+- [ ] Each presenter verifies admin, producer, consumer and reviewer paths, GPU slicing and clustering, billing, verification, research replay and disconnected use.
+- [ ] Rehearse host transfer with a single writer and original device identities. Validate eligible local file inference under owner limits. GTX 1650 remains monitor-only.
+
+
 **17 Dec EL update** — Read [the implementation audit](EL_IMPLEMENTATION_AUDIT.md) before the earlier instructions below. The GPU implementation at f2b4ba7 adds targeted placement, replay tooling, agent measurements and a paced single-card OpenB proxy. Physical replay agreement, simultaneous five-device load and L4 recalibration remain unproven. Owner should reconcile the results registry with the slides. B should supply matched KAI traces and configuration. A should validate telemetry before fitting L4.
 
 Use the [release checks at the top of the upgrade plan](EL_UPGRADE_PLAN.md) for current priorities, hardware limits and evidence requirements. Earlier schedules and slide numbers are historical.

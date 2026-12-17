@@ -138,7 +138,7 @@ def health():
         db.execute(select(Organization.id).limit(1))
     with engine.connect() as connection:
         migrations = schema.status(connection, sqlite)
-    return {'status': 'ok', 'database': 'sqlite' if sqlite else 'postgresql', 'migrations': migrations}
+    return {'status': 'ok', 'demo_profile': os.getenv('PACT_DEMO_PROFILE', ''), 'database': 'sqlite' if sqlite else 'postgresql', 'migrations': migrations}
 
 
 def limit_auth_attempts(request, bucket, limit, detail):

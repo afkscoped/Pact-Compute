@@ -142,6 +142,7 @@ V2_POLICY = {
     ('GET', '/api/v2/carbon/receipts/{workload_id}'): (AUTHED, None),  # object-level: workload_or_404
     ('POST', '/api/v2/carbon/plan'): (AUTHED, None),  # what-if, writes nothing
     ('GET', '/api/v2/calibration'): (AUTHED, None),  # how the simulated GPUs were calibrated, same for every tenant
+    ('GET', '/api/v2/results/replay'): (AUTHED, None),
     ('GET', '/api/v2/results/registry'): (AUTHED, None),  # committed research results, same for every tenant
     # cluster and twin
     ('POST', '/api/v2/cluster/build'): (AUTHED, OPS),  # quotas and the Kubernetes switch: admin only (inside)

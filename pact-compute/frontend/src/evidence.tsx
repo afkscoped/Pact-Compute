@@ -2,6 +2,7 @@
 // misuse detected) plus energy, scale and real GPUs, the live demo that shows it, the numbers that back it (read from
 // the results registry, each with its source file, hash, provenance and interval), the tests that prove it, and its
 // honest limits. Live cards use the registry. The dated field report is an independent snapshot. See /api/v2/results/registry.
+import { ArchiveReplay } from './archive-replay';
 import { CheckCircle2, ExternalLink, FileCheck2 } from 'lucide-react';
 import { Page, Panel, message } from './shared';
 import { Card } from './ui';
@@ -98,6 +99,7 @@ export function EvidencePage() {
   const { data, error } = useV2<Registry>('/results/registry');
   const entries = data?.entries ?? [];
   return <Page title="Four objectives and results" subtitle="Each objective: the question it answers, how PACT does it, a live demo, the numbers that back it and their limits.">
+    <ArchiveReplay />
     <Card className="p-4">
       <a className="font-semibold text-primary underline" href="/assets/physical-study.html" target="_blank" rel="noopener noreferrer">Open the GPU field report and billing tables (new tab)</a>
       <p className="text-sm text-muted">17 December 2026 snapshot · Physical jobs, scheduler replays and simulated studies are shown separately. Compare execution, signed evidence and credits.</p>

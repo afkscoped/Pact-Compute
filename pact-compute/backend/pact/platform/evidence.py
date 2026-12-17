@@ -5,6 +5,7 @@ Each entry names its source file and SHA-256, the command that regenerates it, t
 real trace, calibrated, modelled, simulated) and, where several seeds exist, a 95 % bootstrap interval. A missing or
 changed source file shows up as a missing entry or a different hash instead of a stale number.
 """
+import csv
 import hashlib
 import json
 import random
@@ -50,6 +51,25 @@ def entry(id, objective, claim, value, unit, provenance, path, command, ci95=Non
     return {'id': id, 'objective': objective, 'objective_title': OBJECTIVES[objective], 'claim': claim,
             'value': value, 'unit': unit, 'ci95': ci95, 'n': n, 'provenance': provenance,
             'source': path.relative_to(ROOT).as_posix(), 'sha256': sha(path), 'command': command, 'note': note}
+
+
+def archive_series():
+    path = ROOT / 'reports/calibration/real-telemetry.csv'
+    series = {}
+    with path.open(encoding='utf-8-sig', newline='') as stream:
+        for row in csv.DictReader(stream):
+            key = row['catalog_id']
+            series.setdefault(key, []).append([float(row['t_s']), *[float(row[k]) if row[k] else None
+                                               for k in ('power_w', 'temp_c', 'util')]])
+    output = [dict(title='Recorded NVML - ' + name, fields=['Board W', 'Temperature C', 'Utilization %'],
+                   rows=rows, source=path.relative_to(ROOT).as_posix(), sha256=sha(path)) for name, rows in series.items()]
+    for path in sorted(SOURCES['s1'].glob('*-20n-s1-*.json')):
+        data = json.loads(path.read_text())
+        output.append(dict(title='Archived KAI on simulated GPUs - ' + path.stem[-1].upper(),
+                           fields=['Allocated GPUs', 'Waiting jobs', 'Fragmentation fraction'],
+                           rows=[[r[k] for k in ('t', 'allocated_gpus', 'waiting_jobs', 'fragmentation')] for r in data['series']],
+                           source=path.relative_to(ROOT).as_posix(), sha256=sha(path)))
+    return output
 
 
 def s1_entries():

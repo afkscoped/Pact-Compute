@@ -1,5 +1,6 @@
 """Persistent local faculty demo, isolated from the configured teammate database."""
 import argparse
+from contextlib import closing
 import hashlib
 import json
 import os
@@ -16,9 +17,13 @@ import webbrowser
 import psutil
 
 ROOT = Path(__file__).resolve().parents[1]
-STATE = ROOT / '.local' / 'faculty-demo'
+PROFILE = os.getenv('PACT_DEMO_PROFILE', 'faculty-demo')
+PORTS = {'faculty-demo': 8767, 'independent': 8771, 'shared': 8772, 'replay': 8773}
+if PROFILE not in PORTS:
+    raise SystemExit('Invalid demo profile')
+STATE = ROOT / '.local' / PROFILE
 HOST = '127.0.0.1'
-PORT = 8767
+PORT = PORTS[PROFILE]
 URL = f'http://{HOST}:{PORT}'
 SIGN_IN_URL = f'{URL}/?start=sign-in'
 START_REQUIRED = 3  # Exit status for the PowerShell launcher's preflight.
@@ -46,11 +51,11 @@ def check_port():
 
 def show_demo(args, already_running=False):
     status = 'already running' if already_running else 'running'
-    print(f'Faculty demo {status}. Open the sign-in page at {SIGN_IN_URL}')
+    print(f'{PROFILE} demo {status}. Open the sign-in page at {SIGN_IN_URL}')
     print(f'Admin password (admin_password): {STATE / "local-credentials.json"}')
     print(f'Producer and consumer passwords: {STATE / "market-credentials.json"}')
     print(f'GPU platform researcher passwords: {PLATFORM_ACCOUNTS}')
-    print('Stop with run-demo.cmd -Stop. GPU readiness is shown in the console.')
+    print('Stop with option 6 in pact-demo.cmd.' if PROFILE != 'faculty-demo' else 'Stop with run-demo.cmd -Stop.')
     if not args.no_browser:
         webbrowser.open_new_tab(SIGN_IN_URL)
 
@@ -126,7 +131,7 @@ def seed_platform(env):
     done = subprocess.run([sys.executable, 'scripts/platform_demo.py', '--server', URL], cwd=ROOT, env=env,
                           capture_output=True, text=True)
     if done.returncode:
-        print('GPU platform demo data could not be seeded (the market demo still works):', (done.stdout + done.stderr)[-400:])
+        print('GPU platform seed failed. Check the API log in the active demo profile.')
         return
     accounts = {}
     for line in done.stdout.splitlines():
@@ -182,6 +187,23 @@ def add_demo_scenarios(env):
           '| real-trace twin run', 'started' if done['twin_openb'] < 300 else f'failed ({done["twin_openb"]})')
 
 
+def seed_agreement(env):
+    marker = STATE / 'sample-agreement.json'
+    if marker.exists():
+        return
+    with closing(platform_client('admin', env['PACT_ADMIN_PASSWORD'])) as client:
+        project = next(p for p in client.get('/projects').json() if p['slug'] == 'vision-lab')
+        response = client.post('/offers', json={'pool': 'twin', 'profile': 'whole', 'max_count': 1,
+                               'rate_credits_hour': 1, 'hours': 720, 'terms': 'Simulated classroom offer'})
+        response.raise_for_status()
+        offer = response.json()['id']
+    with closing(platform_client('priya', json.loads(PLATFORM_ACCOUNTS.read_text())['priya'])) as client:
+        response = client.post('/agreements', json={'offer_id': offer, 'project_id': project['id'],
+                               'text': 'Jobs must use 1 GPU. Maximum rate is 3 credits per GPU-hour.', 'hours': 1})
+        response.raise_for_status()
+        marker.write_text(json.dumps({'agreement': response.json()['id']}))
+
+
 def join_real_gpu(env, python):
     """Enroll this machine's GPU on the GPU platform as a node owned by demo-producer (pool `campus`), measure its passport,
     and publish demo-producer's offer for it, so real and simulated GPUs are scheduled side by side. Each step runs once."""
@@ -227,9 +249,13 @@ def main():
     parser.add_argument('--no-gpu', action='store_true')
     parser.add_argument('--no-browser', action='store_true')
     args = parser.parse_args()
+    if PROFILE in ('replay', 'shared') or (PROFILE == 'independent' and not os.getenv('PACT_OWNER_TEMP_C')):
+        args.no_gpu = True
     STATE.mkdir(parents=True, exist_ok=True)
     registry = STATE / 'processes.json'
     if args.stop:
+        if not registry.exists():
+            check_port()
         if registry.exists():
             for row in reversed(json.loads(registry.read_text())):
                 try:
@@ -256,8 +282,12 @@ def main():
         credentials.write_text(json.dumps({k: secrets.token_urlsafe(32) for k in
             ('admin_password', 'runner_token', 'signing_secret')}, indent=2))
     secret = json.loads(credentials.read_text())
-    extra = os.getenv('PACT_EXTRA_ORIGINS') or tailnet_origin()
-    env = {**os.environ, 'PACT_EXTRA_ORIGINS': extra, 'PYTHONPATH': str(ROOT / 'backend'), 'PYTHONUTF8': '1',
+    extra = (os.getenv('PACT_EXTRA_ORIGINS') or tailnet_origin()) if PROFILE in ('faculty-demo', 'shared') else ''
+    if PROFILE == 'shared' and not extra:
+        raise SystemExit('Connect Tailscale before starting a shared host.')
+    base = os.environ if PROFILE == 'faculty-demo' else {k: v for k, v in os.environ.items()
+        if not k.startswith('PACT_') or k in ('PACT_DEMO_PROFILE', 'PACT_OWNER_TEMP_C')}
+    env = {**base, 'PACT_EXTRA_ORIGINS': extra, 'PYTHONPATH': str(ROOT / 'backend'), 'PYTHONUTF8': '1',
            'PACT_STATE_DIR': str(STATE), 'PACT_DATABASE_URL': 'sqlite:///' + (STATE / 'demo.db').as_posix(),
            'PACT_DB_TLS': '0', 'PACT_URL': URL, 'PACT_SECURE_COOKIE': '0',
            'PACT_ARTIFACT_BACKEND': 'local', 'PACT_SOURCE_DIR': str(ROOT.parent / 'PACT-Compute-data-preflight'),
@@ -265,13 +295,16 @@ def main():
            'PACT_RUNNER_GRID_ZONE': '', 'PACT_GPU_PYTHON': os.getenv('PACT_DEMO_GPU_PYTHON', sys.executable), 'PACT_GPU_ENGINE': 'driver',
            'PACT_ADMIN_PASSWORD': secret['admin_password'], 'PACT_RUNNER_TOKEN': secret['runner_token'],
            'PACT_SIGNING_SECRET': secret['signing_secret'], 'TORCH_HOME': str(STATE / 'torch')}
+    if PROFILE != 'faculty-demo':
+        env.update(PACT_LIVE_CARBON='0', PACT_CAMPUS_OFFLINE='1', PYTHON_DOTENV_DISABLED='1')
     if extra:
-        print(f'Teammates on the private network can also use {extra} (after `tailscale serve --bg 8767`).')
+        print(f'Teammates on the private network can also use {extra} (after `tailscale serve --bg {PORT}`).')
     def run(*command):
-        subprocess.run([sys.executable, *command], cwd=ROOT, env=env, check=True)
+        subprocess.run([sys.executable, *command], cwd=ROOT, env=env, check=True,
+                       stdout=subprocess.DEVNULL if PROFILE != 'faculty-demo' else None)
     for command in ('init', 'import', 'market-demo'):
         run('-m', 'pact.cli', command)
-    if not (STATE / 'evaluations' / 'publication-study.json').exists():
+    if PROFILE == 'faculty-demo' and not (STATE / 'evaluations' / 'publication-study.json').exists():
         run('-m', 'pact.cli', 'publication-study', '--seeds', '20', '--jobs', '90')
         run('-m', 'pact.cli', 'benchmark')
     if not args.no_gpu:
@@ -280,8 +313,15 @@ def main():
         if not weights.exists() and cached.exists():
             weights.parent.mkdir(parents=True, exist_ok=True)
             shutil.copyfile(cached, weights)
-        subprocess.run([env['PACT_GPU_PYTHON'], 'backend/pact/gpu_task.py', 'prepare', '--engine', 'driver'], cwd=ROOT, env=env, check=True)
-        env['PACT_MODEL_WEIGHTS_SHA256'] = hashlib.sha256(weights.read_bytes()).hexdigest()
+        try:
+            subprocess.run([env['PACT_GPU_PYTHON'], 'backend/pact/gpu_task.py', 'prepare', '--engine', 'driver'],
+                           cwd=ROOT, env=env, check=True, timeout=180)
+            env['PACT_MODEL_WEIGHTS_SHA256'] = hashlib.sha256(weights.read_bytes()).hexdigest()
+        except (OSError, subprocess.SubprocessError):
+            if PROFILE != 'independent':
+                raise
+            print('GPU preparation unavailable. Check the local thermal-stop marker, driver and model cache. Continuing in simulation.')
+            args.no_gpu = True
     children = []
     try:
         commands = [('api', ['uvicorn', 'pact.api:app', '--host', HOST, '--port', str(PORT)])]
@@ -305,6 +345,8 @@ def main():
         else:
             raise RuntimeError('API did not become ready.')
         seed_platform(env)
+        if PROFILE != 'faculty-demo' and not PLATFORM_ACCOUNTS.exists():
+            raise RuntimeError('Platform seed incomplete. Inspect the isolated profile before restarting.')
         try:
             refresh_exchange_offers()
         except Exception as error:  # demo-producer can still publish an offer on the Capacity page
@@ -317,8 +359,12 @@ def main():
             add_demo_scenarios(env)
         except Exception as error:  # the demo still starts; the scenarios can be made by hand on the Rules and Twin pages
             print(f'The demo scenarios could not be added: {error}')
-        python = agent_python()
-        if args.no_gpu or not python:
+        if PROFILE != 'faculty-demo':
+            seed_agreement(env)
+        python = agent_python() if PROFILE == 'faculty-demo' else None
+        if PROFILE != 'faculty-demo':
+            print('Platform capacity is simulated. Native file inference:', 'off' if args.no_gpu else 'local GPU')
+        elif args.no_gpu or not python:
             print('The real GPU is not joined to the GPU platform (needs -NoGpu off and a CUDA PyTorch environment: '
                   'pact-compute/.venv-agent or PACT_DEMO_AGENT_PYTHON). Simulated GPUs still run.')
         else:

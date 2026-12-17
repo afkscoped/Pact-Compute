@@ -15,6 +15,7 @@ import ctypes
 import hashlib
 import io
 import json
+import subprocess
 import threading
 import time
 from pathlib import Path
@@ -23,6 +24,38 @@ from pathlib import Path
 MODEL = 'MobileNetV3-Large IMAGENET1K_V2'
 EMBEDDINGS = 'image-embeddings-v1'
 CLASSIFICATION = 'image-classification-v1'
+
+
+def safe_reading(line, limit):
+    name, temp, flags = (s.strip() for s in line.strip().split(','))
+    return (('RTX 4050' in name or 'RTX 3060' in name) and 0 <= float(temp) < limit
+            and not int(flags, 0) & (0x8 | 0x20 | 0x40 | 0x80))
+
+
+def guard_native():
+    if os.getenv('PACT_DEMO_PROFILE') != 'independent':
+        return
+    limit = float(os.environ['PACT_OWNER_TEMP_C'])
+    incident = Path(os.environ['PACT_STATE_DIR']) / 'thermal-stop'
+    def check():
+        try:
+            result = subprocess.run(['nvidia-smi', '--query-gpu=name,temperature.gpu,clocks_event_reasons.active',
+                                     '--format=csv,noheader,nounits'], text=True, capture_output=True, check=True,
+                                    timeout=2, creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0))
+            if not incident.exists() and safe_reading(result.stdout, limit):
+                return
+        except (OSError, ValueError, subprocess.SubprocessError):
+            pass
+        try:
+            incident.write_text('Thermal warning or telemetry unavailable. Inspect before restarting.')
+        finally:
+            os._exit(125)
+    def watch():
+        while True:
+            time.sleep(0.75)
+            check()
+    check()
+    threading.Thread(target=watch, daemon=True).start()
 
 
 def guard_parent(pid, timeout):
@@ -181,6 +214,7 @@ if __name__ == '__main__':
     cli.add_argument('--timeout', type=float)
     cli.add_argument('--engine', choices=['driver', 'torch'], default='driver')
     args = cli.parse_args()
+    guard_native()
     if args.command == 'execute':
         guard_parent(args.parent, args.timeout)
         execute(args.input, args.output, args.engine)

@@ -475,4 +475,15 @@ function App() {
   return user ? <Shell user={user} logout={logout} /> : <Login signIn={setUser} />;
 }
 
-createRoot(document.getElementById('root')!).render(<App />);
+function DemoBanner() {
+  const [mode, setMode] = useState('');
+  useEffect(() => {
+    fetch('/api/health').then(r => r.json()).then(v => setMode(v.demo_profile)).catch(() => {});
+  }, []);
+  const text = mode === 'replay' ? 'Offline replay · Archived observations and simulated nodes only' :
+    mode === 'independent' ? 'Independent demo · Simulated fleet · Native file jobs require a ready local runner' :
+    mode === 'shared' ? 'Shared server · Check job provenance before reporting results' : '';
+  return text ? <aside className="bg-primary-soft px-4 py-2 text-center text-sm text-text">{text} · <a className="underline" href="#/lab/evidence">Research replay</a></aside> : null;
+}
+
+createRoot(document.getElementById('root')!).render(<><DemoBanner /><App /></>);

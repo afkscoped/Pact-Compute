@@ -420,7 +420,7 @@ def _on_kubernetes(cfg, pool):
 
 
 def _kubernetes_hint(pools):
-    return f'Choose a pool to use the GPUs that Kubernetes schedules ({", ".join(pools[:5])}{", ..." if len(pools) > 5 else ""}).'
+    return f'Choose a pool to use the GPUs that Kubernetes schedules ({", ".join(pools)}).'
 
 
 def _explain_kubernetes(why, req, cfg, kept):
