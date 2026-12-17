@@ -1,4 +1,5 @@
 // My compute (consumers, researchers, anyone who runs work): a live home and the request-a-GPU wizard.
+import { BatchRequest } from './batch';
 import { useEffect, useMemo, useState } from 'react';
 import { ArrowRight, Boxes, Check, Clock3, Coins, Cpu, Gauge, Layers, Plus, Rocket, Terminal } from 'lucide-react';
 import { toast } from 'sonner';
@@ -140,6 +141,7 @@ export function RequestWizard() {
   if (me && !me.projects.length) return <Page title="Request a GPU" subtitle="Choose what to run, how much GPU and for how long; see the price and the wait before anything is held.">
     <Notice type="info">You are not a member of any project yet. Ask an administrator to add you to one; then you can request GPUs here.</Notice></Page>;
   return <Page title="Request a GPU" subtitle="Choose what to run, how much GPU and for how long; see the price and the wait before anything is held.">
+    <BatchRequest key={form.project_id} project={form.project_id} />
     <ol className="flex flex-wrap gap-2" aria-label="Steps">{STEPS.map((label, i) => <li key={label}>
       <button type="button" onClick={() => setStep(i)} aria-current={step === i ? 'step' : undefined}
         className={cn('flex items-center gap-2 rounded-full border px-3 py-1.5 text-[12.5px] font-semibold transition-colors',

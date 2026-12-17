@@ -26,6 +26,8 @@ A checked item means the named artifact or observation exists. An unchecked item
 
 - [x] Offline implementation - Bill trace and replay compatibility. The authenticated job verification view now includes the submission quote, ledger entries, release, non-verified charges and dispute states. Embedding workers bind input order, model, precision, seed and batch size to signed results. Unmatched manifests or counts cannot clear a new physical embedding replay. Numeric comparison still samples the summary. Test with pytest tests/test_el_guard.py tests/test_platform_reexecution.py tests/test_platform_estimate.py. T06 physical validation and T01-T04 unit settlement remain open.
 
+- [x] Offline implementation - Transactional synthetic batch admission. In Request a GPU preview row ranges and combined holds. The API rolls back all holds on partial failure and refuses repeated group IDs. Physical workers require local opt-in and a thermal guard. See DEMO_MASTER_GUIDE.md. Run pytest tests/test_platform_estimate.py. T23 remains open for signed aggregate outputs and measured overlap. No physical placement was attempted.
+
 ## 1. Test register first
 
 ### 1.1 Freeze the reference before changes

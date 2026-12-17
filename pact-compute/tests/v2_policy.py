@@ -73,6 +73,8 @@ V2_POLICY = {
     ('POST', '/api/v2/agreements/{agreement_id}/cancel'): (AUTHED, None),  # the parties or an administrator
     # workloads (project membership decides)
     ('GET', '/api/v2/templates'): (AUTHED, None),
+    ('POST', '/api/v2/batch/preview'): (AUTHED, None),
+    ('POST', '/api/v2/batch/submit'): (AUTHED, NOT_AUDITOR),
     ('POST', '/api/v2/workloads'): (AUTHED, NOT_AUDITOR),
     ('POST', '/api/v2/workloads/estimate'): (AUTHED, None),  # read-only quote; project membership decides
     ('GET', '/api/v2/workloads'): (AUTHED, None),
@@ -184,6 +186,8 @@ BODIES = {
     '/api/v2/grants/request': {'project_id': 'nope', 'pool': 'nope', 'hours': 1},
     '/api/v2/grants/{grant_id}/extend': {'hours': 1},
     '/api/v2/grants/{grant_id}/revoke': {'reason': 'probe'},
+    '/api/v2/batch/preview': {'project_id': 'nope', 'pool': 'twin', 'request_id': 'a' * 32},
+    '/api/v2/batch/submit': {'project_id': 'nope', 'pool': 'twin', 'request_id': 'a' * 32},
     '/api/v2/workloads': {'project_id': 'nope', 'template': 'gemm-burn'},
     '/api/v2/workloads/estimate': {'project_id': 'nope', 'template': 'gemm-burn'},
     '/api/v2/nodes/enrollments': {'node_id': 'probe-node', 'name': 'Probe'},

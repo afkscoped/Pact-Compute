@@ -561,6 +561,34 @@ class WorkloadBody(BaseModel):
     finish_within_hours: float | None = Field(default=None, gt=0, le=72)  # carbon-aware: may wait for a cleaner grid within this
 
 
+class BatchBody(BaseModel):
+    project_id: str
+    pool: str = Field(min_length=1, max_length=40)
+    mode: Literal['simulated', 'real'] = 'simulated'
+    profile: Literal['whole', 'fraction-0.5'] = 'whole'
+    workers: int = Field(default=2, ge=1, le=5)
+    rows: int = Field(default=16, ge=1, le=128)
+    request_id: str = Field(pattern=r'^[a-f0-9]{32}$')
+    digest: str | None = None
+
+
+@router.post('/batch/preview')
+def batch_preview(body: BatchBody, p: P):
+    from .groups import distribute
+    with session() as db:
+        return distribute(db, p, project_or_404(db, p, body.project_id), body)
+
+
+@router.post('/batch/submit')
+def batch_submit(body: BatchBody, p: P):
+    from .groups import distribute
+    write_scope(p, 'workloads:write')
+    with session(write=True) as db:
+        project = project_or_404(db, p, body.project_id)
+        db.scalar(select(Project).where(Project.id == project.id).with_for_update())
+        return distribute(db, p, project, body, commit=True)
+
+
 @router.post('/workloads')
 def submit_workload(body: WorkloadBody, p: P):
     write_scope(p, 'workloads:write')

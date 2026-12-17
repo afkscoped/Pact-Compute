@@ -15,6 +15,9 @@ def main():
     n, batch = int(p.get('images', 20000)), int(p.get('batch_size', 128))
     if dev.type == 'cpu':
         n, batch = min(n, 512), 32
+    offset = p.get('row_start', 0)
+    if type(offset) is not int or not 0 <= offset < 128:
+        raise ValueError('Invalid row offset')
     seed = sdk.seed(p)
     torch.manual_seed(seed)
     model = torchvision.models.mobilenet_v3_large(num_classes=1000)
@@ -31,7 +34,11 @@ def main():
     with torch.no_grad(), torch.autocast(dev.type, dtype=torch.float16, enabled=dev.type == 'cuda'):
         while done < n and not sdk.stop_requested():
             size = min(batch, n - done)
-            images = torch.rand(size, 3, 224, 224, generator=gen)
+            if p.get('group_version') == 1:
+                images = torch.stack([torch.rand(3, 224, 224, generator=gen.manual_seed(seed + offset + done + i))
+                                      for i in range(size)])
+            else:
+                images = torch.rand(size, 3, 224, 224, generator=gen)
             inputs.update(images.numpy().tobytes())
             images = images.to(dev)
             rows.append(model(images).float().cpu().numpy())
@@ -51,7 +58,7 @@ def main():
         summary = np.concatenate([norms, cosines]).tolist()
         if not np.isfinite(array).all() or array.shape != (n, 960):
             raise ValueError('Incomplete or non-finite embedding batch')
-        manifest = dict(version=1, template='embeddings', model=model_hash.hexdigest(),
+        manifest = dict(version=1, row_start=offset, template='embeddings', model=model_hash.hexdigest(),
                         inputs=inputs.hexdigest(), preprocessing='synthetic-f32-chw-224-v1',
                         batch=batch, precision='fp16' if dev.type == 'cuda' else 'fp32')
         sdk.result(sdk.summary_digest(summary), summary, seed=seed, rows=done, manifest=manifest,

@@ -268,6 +268,8 @@ def cmd_run(args):
                     'reclaimed': bool(cfg.get('reclaimed') or (guard and guard.incident))}
             if first:
                 body['inventory'] = probe.inventory()
+                if guard and os.getenv('PACT_ALLOW_EMBEDDING_GROUPS') == '1':
+                    body['inventory']['guarded_embeddings'] = guard.limit
                 # Unmeasured passports still finish burn-in; the platform then uses catalogue estimates and lower trust.
                 body['passport'] = cfg.get('passport') or [{'index': g['index'], 'measured': False} for g in body['inventory']['gpus']]
                 body['checks'] = passive_checks(workdir) + health.results()
@@ -289,6 +291,9 @@ def cmd_run(args):
                     spec = command['workload']
                     print(f'start {spec["name"]} ({spec["template"]}) on GPU {spec["gpu_indices"]} attempt fence {spec["fence"]}')
                     reason = guard.reason(spec['gpu_indices'], time.monotonic()) if guard else None
+                    if spec.get('params', {}).get('group_version') and (
+                            not guard or os.getenv('PACT_ALLOW_EMBEDDING_GROUPS') != '1'):
+                        reason = 'Owner has not enabled guarded embedding groups'
                     executor.start(spec, refusal='Owner reclaim' if load().get('reclaimed') else reason)
                 elif command['type'] == 'stop':
                     executor.stop(command['id'], command.get('fence'), command.get('grace_s', 30))

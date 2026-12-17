@@ -938,6 +938,12 @@ def commands_for(db, node, now):
         if not mine:
             continue
         if w.status == 'admitted':
+            if w.spec.get('group_id'):
+                from .groups import eligibility
+                reason = eligibility(db, node, now)
+                if w.spec.get('group_mode') != node.provenance or reason:
+                    finish(db, w, 'cancelled', reason or 'Group provenance changed.')
+                    continue
             indices = [int(p['gpu_id'].rsplit(':', 1)[1]) for p in mine]
             tpl = get_template(w.template)
             commands.append({'type': 'start', 'workload': {

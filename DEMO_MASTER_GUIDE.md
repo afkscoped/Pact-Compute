@@ -51,6 +51,12 @@ $env:PACT_OWNER_TEMP_C = Read-Host 'Owner-approved stop temperature in C'
 
 Verify heartbeat, temperature freshness, throttle flags, clock offset, free storage, model cache and available VRAM. Inspect alerts in the host browser. A stale reading, thermal warning, reclaim or missing sensor requires immediate cancellation. Keep a person at the worker. The local guard covers workload processes, not an already running challenge. Its physical stop latency needs validation. Do not run unattended. Use a single pinned short probe before considering paired work. Confirm job ID, physical placement, distinct parent, fence, signed receipt, terminal status, charge and hold release. Separate bookings do not establish synchronous training. Do not claim five-device overlap from three machines.
 
+### Split a batch
+
+In Compute → Request a GPU select the project in step 3 and expand Distribute a synthetic embedding batch. Preview 16 rows on two simulated workers in twin. Check the row ranges, holds and pending reasons before submitting. Follow each link for progress, verification and the posted charge. Use one worker to rehearse half-share placement on the fractional simulated machine. Only capacity is simulated. Reservations use the selected demo wallet.
+
+For physical synthetic batches each cleared owner must explicitly set $env:PACT_ALLOW_EMBEDDING_GROUPS = '1' in the same guarded worker shell before startup. Opt in only after a local stop drill. Each machine must report a unique GPU, whole mode, fresh heartbeat and temperature, no throttling, and free VRAM including reserve. A 1650 is excluded. Select physical and the correct pool, then inspect every selected owner. There is no fallback to simulation. Dispatch may differ in time between machines. This test uses generated data with seeded weights. It cannot classify uploaded files or establish synchronized training.
+
 ### Designate a different host
 
 Option 2 starts a separate SQLite classroom server on loopback and detects the host's private origin. It does not publish anything itself. On a designated fresh host only, check tailscale serve status for an existing upstream. When clear, use tailscale serve --bg 8772 and confirm private Serve, the intended upstream and Funnel disabled. Do not redirect an existing host during service. Create individual member accounts, a funded project and scoped memberships through People and access. Never seed over a production database.

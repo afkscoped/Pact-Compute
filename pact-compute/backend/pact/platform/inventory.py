@@ -201,6 +201,8 @@ def node_for_token(db, raw):
 
 
 def update_inventory(db, node, inventory):
+    limit = inventory.get('guarded_embeddings')
+    node.labels = {**node.labels, 'guarded_embeddings': limit if type(limit) in (float, int) and 0 < limit < 100 else None}
     if inventory.get('fraction_mode') == 'memory-limit + time-slicing':
         node.labels = {**node.labels, 'fraction_mode': inventory['fraction_mode']}
     node.os = (inventory.get('os') or '')[:80] or node.os

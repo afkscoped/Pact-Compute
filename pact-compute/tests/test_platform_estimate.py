@@ -87,3 +87,37 @@ def test_estimate_needs_project_membership(admin):
         assert client.post('/api/v2/auth/login', json={'username': outsider['username'], 'password': outsider['temporary_password']}).status_code == 200
         r = client.post('/api/v2/workloads/estimate', json={'project_id': project['id'], 'template': 'gemm-burn'})
         assert r.status_code == 403
+
+
+def test_group_preview_and_atomic_rollback(admin, monkeypatch):
+    from pact.platform import allocation
+    pool = f'g{SUFFIX}'
+    dept = admin.post('/api/v2/departments', json={'slug': pool, 'name': 'Group'}).json()
+    project = admin.post('/api/v2/projects', json={'department_id': dept['id'], 'slug': pool, 'name': 'Group',
+                                                   'quota': 2, 'limit': 2, 'pool': pool}).json()
+    admin.post(f'/api/v2/credits/projects/{project["id"]}/fund', json={'credits': 10}).raise_for_status()
+    for n in ('a', 'b'):
+        admin.post('/api/v2/nodes/simulated', json={'node_id': pool+n, 'pool': pool, 'count': 1, 'sharing': 'fraction'}).raise_for_status()
+    data = dict(project_id=project['id'], pool=pool, request_id='b'*32, rows=17)
+    preview = '/api/v2/batch/preview'
+    submit = '/api/v2/batch/submit'
+    assert admin.post(preview, json={**data, 'workers': 3}).status_code == 409
+    assert admin.post(preview, json={**data, 'mode': 'real'}).status_code == 409
+    plan = admin.post(preview, json=data).json()
+    assert [(s['start'], s['end']) for s in plan['shards']] == [(0, 8), (8, 17)]
+    assert admin.post(submit, json=data).status_code == 409
+    data['digest'] = plan['digest']
+    original = allocation.submit
+    def fail_second(*args, **kw):
+        if kw['node_id'] == plan['shards'][1]['node']:
+            raise allocation.AllocationError(409, 'Second worker refused')
+        return original(*args, **kw)
+    monkeypatch.setattr(allocation, 'submit', fail_second)
+    assert admin.post(submit, json=data).status_code == 409
+    assert admin.get('/api/v2/workloads', params={'project': project['id']}).json() == []
+    monkeypatch.setattr(allocation, 'submit', original)
+    result = admin.post(submit, json=data)
+    assert result.status_code == 200, result.text
+    assert admin.post(submit, json=data).status_code == 409
+    for shard in result.json()['shards']:
+        admin.post('/api/v2/workloads/' + shard['job'] + '/cancel').raise_for_status()
