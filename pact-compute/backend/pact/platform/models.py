@@ -5,7 +5,7 @@ Timestamps are Unix seconds (float), as in the rest of the project. Credit amoun
 """
 import time
 
-from sqlalchemy import JSON, Boolean, Float, ForeignKey, Index, Integer, String, Text, UniqueConstraint
+from sqlalchemy import JSON, LargeBinary, Boolean, Float, ForeignKey, Index, Integer, String, Text, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column
 
 from ..db import Base, uid
@@ -543,3 +543,10 @@ class ShadowEntry(Base):
     payload: Mapped[dict] = mapped_column(JSON)
     digest: Mapped[str] = mapped_column(String(64))
     __table_args__ = (UniqueConstraint('workload_id', 'refunded', name='uq_shadow_prefix'),)
+
+
+class EmbeddingShard(Base):
+    __tablename__ = 'p_embedding_shards'
+    workload_id: Mapped[str] = mapped_column(ForeignKey('p_workloads.id'), primary_key=True)
+    fence: Mapped[int] = mapped_column(Integer, primary_key=True)
+    content: Mapped[bytes] = mapped_column(LargeBinary)

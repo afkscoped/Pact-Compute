@@ -61,8 +61,16 @@ def main():
         manifest = dict(version=1, row_start=offset, template='embeddings', model=model_hash.hexdigest(),
                         inputs=inputs.hexdigest(), preprocessing='synthetic-f32-chw-224-v1',
                         batch=batch, precision='fp16' if dev.type == 'cuda' else 'fp32')
+        extra = {}
+        if (p.get('group_version') == 1 and 0 < done <= 128
+                and os.getenv('PACT_ALLOW_EMBEDDING_GROUPS') == '1' and dev.type == 'cuda'):
+            import base64
+            import io
+            buffer = io.BytesIO()
+            np.save(buffer, array, allow_pickle=False)
+            extra['shard_bytes'] = base64.b64encode(buffer.getvalue()).decode('ascii')
         sdk.result(sdk.summary_digest(summary), summary, seed=seed, rows=done, manifest=manifest,
-                   output_sha256=digest)
+                   output_sha256=digest, **extra)
     print(f'wrote {array.shape} embeddings sha256={digest[:16]}', flush=True)
 
 

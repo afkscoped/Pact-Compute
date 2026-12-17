@@ -34,6 +34,7 @@ class Task:
         self.process_created_at = None
         self.progress = {}
         self.result = None
+        self.shard = None
         self.reader = None
         self.checkpoint = _inside(spec.get('checkpoint'), workdir)  # resume only from this agent's own work tree
         self.logs, self.receipts = [], []
@@ -130,6 +131,7 @@ class Task:
                     if verification.compare_results(data, data)['status'] == 'incomplete':
                         self.logs.append('Rejected malformed result summary')
                         continue
+                    self.shard = data.pop('shard_bytes', None)
                     self.result = data
                     self._receipt({'workload': self.id, 'fence': self.fence, 'result': data, 'at': data.get('at')})
 
@@ -179,11 +181,16 @@ class Task:
     def report(self):
         state = self.poll()
         with self.lock:
+            if getattr(self, '_terminal_shard_report', None):
+                return self._terminal_shard_report
             out = {'id': self.id, 'fence': self.fence, 'state': state, 'started_at': self.started_at, 'progress': self.progress or None,
                    'checkpoint': self.checkpoint, 'receipts': self.receipts[:50], 'log_tail': self.logs[-200:] or None, 'message': self.message,
                    'result': self.result}
             if len(self.receipts) > 50 and state in ('succeeded', 'failed', 'stopped'):
                 out['state'] = 'running'  # deliver the complete chain before the final report
+            if out['state'] == 'succeeded' and self.spec.get('collect_shard') and self.shard:
+                out['shard_bytes'] = self.shard
+                self._terminal_shard_report = {k: v for k, v in out.items() if v is not None}
             self.receipts = self.receipts[50:]
             self.logs = []
         return {k: v for k, v in out.items() if v is not None}

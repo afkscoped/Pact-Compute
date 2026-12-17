@@ -185,7 +185,7 @@ def completed(db, w, base=None):
     base = settings.get(db, w.org_id, 'verification')['reexecution_base_rate'] if base is None else base
     gpus = [db.get(Gpu, p['gpu_id']) for p in w.placement]
     probability = 1.0 if base >= 1 else max((verification.sampling_rate(g.rep_alpha, g.rep_beta, base=base) for g in gpus if g), default=base)
-    if w.spec.get('verify_on'):
+    if w.spec.get('verify_on') or w.spec.get('group_mode') == 'real':
         probability = 1.0
     if random.Random(w.id).random() >= probability:
         _record(db, w, status='not_sampled', probability=probability)

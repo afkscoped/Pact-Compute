@@ -883,6 +883,11 @@ def apply_report(db, node, report, now):
         w.last_checkpoint = report['checkpoint']
     if report.get('receipts'):
         store_receipts(db, node, w, report['receipts'])
+    if state == 'succeeded' and w.spec.get('group_mode') == 'real' and w.kind != 'verification':
+        from .shard_files import collect
+        if not collect(db, w, report.get('shard_bytes')):
+            state = 'failed'
+            report = {**report, 'message': 'Missing or invalid signed embedding output.'}
     if report.get('log_tail'):
         from . import logs
         logs.append(w.id, report['log_tail'])
@@ -955,6 +960,7 @@ def commands_for(db, node, now):
                 'id': w.id, 'fence': w.fence, 'name': w.name, 'template': w.template, 'module': tpl.get('module'), 'params': w.spec.get('params', {}),
                 'profile': w.spec.get('profile'), 'gpu_indices': indices, 'memory_fraction': mine[0].get('units') if str(w.spec.get('profile', '')).startswith('fraction-') else None,
                 'max_seconds': w.spec.get('max_seconds'), 'checkpoint': w.last_checkpoint, 'checkpoint_minutes': cfg['checkpoint_minutes'],
+                'collect_shard': w.spec.get('group_mode') == 'real' and w.kind != 'verification',
                 'world_size': len(w.placement), 'rank_offset': w.placement.index(mine[0]), 'receipt_head': _receipt_head(db, w.id)}})
         else:
             commands.append({'type': 'stop', 'id': w.id, 'fence': w.fence, 'reason': w.message, 'grace_s': cfg['preempt_grace_s']})

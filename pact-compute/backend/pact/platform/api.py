@@ -750,6 +750,23 @@ def _verification_report(db, w):
                       'passport': g.passport.get('check')} for g in (db.get(Gpu, i) for i in gpu_ids) if g]}
 
 
+@router.get('/workloads/{workload_id}/batch-output')
+def batch_output(workload_id: str, p: P):
+    import hashlib
+    from .shard_files import assemble
+    with session() as db:
+        w = workload_or_404(db, p, workload_id)
+        if p.via != 'session' or (p.id != w.member_id and p.role != 'admin'):
+            raise HTTPException(404, 'Workload not found.')
+        try:
+            output = assemble(db, w)
+        except ValueError as exc:
+            raise HTTPException(409, str(exc)) from exc
+        return Response(output, media_type='application/octet-stream', headers={
+            'Content-Disposition': 'attachment; filename="embeddings.npy"',
+            'Cache-Control': 'private, no-store', 'X-Content-SHA256': hashlib.sha256(output).hexdigest()})
+
+
 @router.get('/workloads/{workload_id}/receipts')
 def workload_receipts(workload_id: str, p: P):
     with session() as db:

@@ -84,6 +84,7 @@ V2_POLICY = {
     ('POST', '/api/v2/workloads/{workload_id}/resume'): (AUTHED, NOT_AUDITOR),
     ('GET', '/api/v2/workloads/{workload_id}/logs'): (AUTHED, None),
     ('GET', '/api/v2/workloads/{workload_id}/metrics'): (AUTHED, None),
+    ('GET', '/api/v2/workloads/{workload_id}/batch-output'): (AUTHED, None),
     ('GET', '/api/v2/workloads/{workload_id}/verify'): (AUTHED, None),
     ('GET', '/api/v2/workloads/{workload_id}/receipts'): (AUTHED, None),
     # fleet

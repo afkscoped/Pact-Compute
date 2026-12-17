@@ -319,7 +319,8 @@ export function WorkloadDetail({ id, role }: { id: string; role: string }) {
         <p>Charged {credits(w.batch.charged)} cr · disputed {credits(w.batch.disputed)} cr across original jobs</p>
         {w.batch.parts.map(p => <p key={p.job}><a className="underline" href={'#/platform/workloads/' + p.job}>Rows {p.start}–{p.end-1}</a> · {p.status}
           {p.sha256 && <code className="block break-all">{p.sha256}</code>}</p>)}
-        {w.batch.mode === 'simulated' ? <p>Simulation produces no embedding files.</p> : <p>Signed output references only. Check independent verification on each job.</p>}
+        {w.batch.mode === 'simulated' ? <p>Simulation produces no embedding files.</p> : <p>Each physical shard needs independent verification before the submitter or an administrator can download the assembled array.</p>}
+        {w.batch.manifest_sha256 && <a className="underline" href={'/api/v2/workloads/'+w.id+'/batch-output'}>Download verified embeddings (.npy)</a>}
         {w.batch.manifest_sha256 && <p>Manifest SHA-256 <code className="break-all">{w.batch.manifest_sha256}</code></p>}
       </Panel>}
       <Panel title="Placement and progress">

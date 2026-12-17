@@ -50,6 +50,8 @@ A checked item means the named artifact or observation exists. An unchecked item
 
 - [x] Offline implementation - Browser billing regression. All 24 console tests passed including a 12-row simulated job and a persistent five-row reversal after reload. The isolated backend run on the journal revision passed 1067 with 12 skipped. Repeat independent, shared and replay rehearsals on every laptop.
 
+- [x] Offline implementation - T23 generated shard transport. Migration 0012 stores bounded synthetic embedding files by job and fence. The server validates digest, layout and numerical summary. The submitter or admin can download the ordered NPY after independent agreement. Four fixture tests include two signed synthetic reports, stale attempts and access denial. User-supplied inputs and live validation remain pending. Rehearse all three modes per member.
+
 ## 1. Test register first
 
 ### 1.1 Freeze the reference before changes

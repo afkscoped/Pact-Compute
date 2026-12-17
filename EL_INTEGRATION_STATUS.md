@@ -7,7 +7,7 @@ Scope through d187c4a. A test below exercises part of a requirement. No row gran
 | T01 | tests/test_platform_process_accounting.py | Matched idle, decoder, active copy and unknown controls |
 | T02 | tests/test_work_tariff.py checks repeated ranges and partitioning within a quote | Independent job split and settlement comparison |
 | T03 | Tariff replay rejects discontinuous evidence | Terminal-state matrix at each billing boundary |
-| T04 | Duplicate event and reversal tests in test_work_tariff.py | Durable signed agreements, crash replay and concurrent close |
+| T04 | Duplicate event and reversal tests in test_work_tariff.py | Signed agreements and production recovery. Sandbox concurrent close and rollback covered in test_platform_estimate.py |
 | T05 | tests/test_policy_automata.py | Mutated fixtures matched to independent runtime events |
 | T06 | tests/test_platform_reexecution.py and test_el_guard.py | Full row-level reference comparison across cleared workers |
 | T07 | tests/test_verifier_eval.py supports offline analysis | Nithesh owns workload and device confusion matrices |
@@ -26,7 +26,7 @@ Scope through d187c4a. A test below exercises part of a requirement. No row gran
 | T20 | No new hardware run | Separate three- and five-device cohorts with common verified interval |
 | T21 | tests/test_slice_study.py and Results | Additional held-out windows and calibrated memory |
 | T22 | frontend/test/sharing.test.ts and Cluster and slicing | Cooperative execution on cleared hardware, isolation and quarter shares |
-| T23 | Batch preview, submission and coverage in tests/test_platform_estimate.py | Synchronized file transfer, output assembly and row verification |
+| T23 | Batch preview, submission and coverage in tests/test_platform_estimate.py | Synchronized starts, physical transfer validation and row verification on public inputs |
 | T24 | Manifest generation excludes simulated output | Live mirror, worker failure and virtual continuation experiment |
 | T25 | Browser reload and batch reopening checks | Nithesh owns gap injection, recovery, scoped export and clock drift |
 | T26 | Shadow journal and original workload totals displayed separately | Shared interval accounting with one parent energy measurement |
