@@ -886,8 +886,11 @@ def apply_report(db, node, report, now):
             _complete_stop(db, w, None)
         else:
             finish(db, w, state, report.get('message') or ('Completed.' if state == 'succeeded' else 'The workload exited with an error.'))
-    elif state == 'stopped' and w.status in STOPPING:
-        _complete_stop(db, w, report.get('message'))
+    elif state == 'stopped':
+        if w.status in STOPPING:
+            _complete_stop(db, w, report.get('message'))
+        elif w.status in ('admitted', 'running'):
+            finish(db, w, 'cancelled', report.get('message') or 'Local worker stopped the attempt.')
     return []
 
 
@@ -900,6 +903,8 @@ def store_receipts(db, node, w, receipts):
     same_attempt = last is not None and last.payload.get('fence') == (chain[0]['payload'].get('fence') if chain else None)
     check = verification.verify_receipts(chain, node.public_key, start=prev,
                                          last_step=(last.payload.get('step') or -1) if same_attempt else -1, workload_id=w.id)
+    if any(r['payload'].get('fence') != w.fence for r in chain):
+        check = {'ok': False, 'detail': 'Receipt fence does not match the active attempt.'}
     if not check['ok']:
         set_json(w, 'verification', 'receipts_ok', False)
         set_json(w, 'verification', 'receipts_detail', check['detail'])
@@ -914,7 +919,8 @@ def store_receipts(db, node, w, receipts):
                 and payload.get('fence') == w.fence and isinstance(payload.get('result'), dict)
                 and verification.compare_results(payload['result'], payload['result'])['status'] != 'incomplete'):
             set_json(w, 'verification', 'result', payload['result'])
-    set_json(w, 'verification', 'receipts_ok', True)
+    if w.verification.get('receipts_ok') is not False:
+        set_json(w, 'verification', 'receipts_ok', True)
     set_json(w, 'verification', 'receipts', seq + len(chain))
 
 

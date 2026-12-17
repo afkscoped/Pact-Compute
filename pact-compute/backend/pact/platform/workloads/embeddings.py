@@ -19,6 +19,11 @@ def main():
     torch.manual_seed(seed)
     model = torchvision.models.mobilenet_v3_large(num_classes=1000)
     model.classifier = torch.nn.Identity()
+    model_hash = hashlib.sha256()
+    for name, tensor in model.state_dict().items():
+        model_hash.update(name.encode())
+        model_hash.update(tensor.contiguous().numpy().tobytes())
+    inputs = hashlib.sha256()
     model = model.to(dev).eval()
     gen = torch.Generator().manual_seed(seed)
     out_path = os.path.join(sdk.workdir(), 'embeddings.npy')
@@ -26,7 +31,9 @@ def main():
     with torch.no_grad(), torch.autocast(dev.type, dtype=torch.float16, enabled=dev.type == 'cuda'):
         while done < n and not sdk.stop_requested():
             size = min(batch, n - done)
-            images = torch.rand(size, 3, 224, 224, generator=gen).to(dev)
+            images = torch.rand(size, 3, 224, 224, generator=gen)
+            inputs.update(images.numpy().tobytes())
+            images = images.to(dev)
             rows.append(model(images).float().cpu().numpy())
             done += size
             window_count += size
@@ -42,7 +49,13 @@ def main():
         norms = np.linalg.norm(fixed, axis=1)
         cosines = (fixed[1:9] @ fixed[0]) / np.maximum(norms[1:9] * norms[0], 1e-30)
         summary = np.concatenate([norms, cosines]).tolist()
-        sdk.result(sdk.summary_digest(summary), summary, seed=seed, rows=done)
+        if not np.isfinite(array).all() or array.shape != (n, 960):
+            raise ValueError('Incomplete or non-finite embedding batch')
+        manifest = dict(version=1, template='embeddings', model=model_hash.hexdigest(),
+                        inputs=inputs.hexdigest(), preprocessing='synthetic-f32-chw-224-v1',
+                        batch=batch, precision='fp16' if dev.type == 'cuda' else 'fp32')
+        sdk.result(sdk.summary_digest(summary), summary, seed=seed, rows=done, manifest=manifest,
+                   output_sha256=digest)
     print(f'wrote {array.shape} embeddings sha256={digest[:16]}', flush=True)
 
 

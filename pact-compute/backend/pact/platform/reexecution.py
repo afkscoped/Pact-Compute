@@ -83,11 +83,28 @@ def completed(db, w, base=None):
         if w.status != 'succeeded':
             _record(db, original, status='incomplete', reason=f'Re-execution {w.status}')
             return
+        if original.template == 'embeddings' and original.provenance == 'real':
+            for job in (original, w):
+                result = job.verification.get('result') or {}
+                manifest = result.get('manifest') or {}
+                params = original.spec.get('params', {})
+                if (not isinstance(manifest, dict) or manifest.get('version') != 1
+                        or manifest.get('template') != original.template or manifest.get('precision') != 'fp16'
+                        or manifest.get('batch') != params.get('batch_size')
+                        or result.get('rows') != params.get('images') or result.get('seed') != params.get('seed')
+                        or not job.verification.get('receipts_ok') or not manifest.get('inputs') or not manifest.get('model')
+                        or not result.get('output_sha256')):
+                    _record(db, original, status='incomplete', reason='Missing signed embedding manifest or incomplete batch.')
+                    return
         comparison = verification.compare_results(original.verification.get('result'), w.verification.get('result'))
         node = w.placement[0]['node_id'] if w.placement else None
         if current.get('first_run'):
             first = db.get(Workload, current['first_run'])
             other = verification.compare_results(first.verification.get('result'), w.verification.get('result'))
+            if 'incomplete' in (comparison['status'], other['status']):
+                _record(db, original, status='inconclusive', node=node, blame_assigned=False,
+                        reason='Replay evidence incomplete. Manual review required.')
+                return
             agrees_original = comparison['status'] in ('identical', 'equivalent')
             agrees_first = other['status'] in ('identical', 'equivalent')
             # Tolerance is not transitive; an ambiguous third result cannot identify a liar.

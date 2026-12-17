@@ -33,6 +33,12 @@ def compare_results(a, b, rel_tol=1e-3, abs_tol=1e-12):
     """Compare signed summaries; a matching claimed digest never overrides different numbers."""
     try:
         av, bv = a['summary'], b['summary']
+        for field in ('rows', 'seed', 'size', 'dtype', 'manifest'):
+            if field in a or field in b:
+                if a.get(field) is None or a.get(field) != b.get(field):
+                    return {'status': 'incomplete', 'reason': f'Incompatible replay {field}.'}
+        if 'rows' in a and (type(a['rows']) is not int or a['rows'] <= 0):
+            return {'status': 'incomplete', 'reason': 'Invalid row count.'}
         if not av or len(av) != len(bv) or len(av) > 1024:
             return {'status': 'incomplete'}
         if any(isinstance(x, bool) or not isinstance(x, (int, float)) or not math.isfinite(x) for x in [*av, *bv]):
@@ -368,17 +374,21 @@ def verify_receipts(receipts, public_key_pem=None, start='0' * 64, last_step=-1,
         if workload_id is not None and r['payload'].get('workload') != workload_id:
             return {'ok': False, 'at': i, 'detail': 'A receipt was signed for another workload (replayed evidence).'}
         if r['payload'].get('fence') != fence:  # a new attempt resumes from its checkpoint: steps restart there
-            fence, last_step = r['payload'].get('fence'), -1
+            incoming = r['payload'].get('fence')
+            if type(incoming) is not int or type(fence) is not int or incoming <= fence:
+                return {'ok': False, 'at': i, 'detail': 'Attempt fence went backwards or is missing.'}
+            fence, last_step = incoming, -1
         step = r['payload'].get('step', last_step)
         if step is None:
             step = last_step
-        if step < last_step:
+        if type(step) not in (int, float) or not math.isfinite(step) or step < last_step:
             return {'ok': False, 'at': i, 'detail': 'Training step went backwards.'}
         loss = r['payload'].get('loss')
-        if loss is not None and not math.isfinite(loss):
+        if loss is not None and (type(loss) not in (int, float) or not math.isfinite(loss)):
             return {'ok': False, 'at': i, 'detail': 'Loss is not a finite number.'}
         last_step, prev = step, r['hash']
-    return {'ok': True, 'count': len(receipts), 'head': prev, 'detail': f'{len(receipts)} receipts form an intact, signed chain.'}
+    detail = 'Signatures checked against node key.' if key is not None else 'Hash chain only. Node key unavailable.'
+    return {'ok': True, 'count': len(receipts), 'head': prev, 'detail': detail}
 
 
 # ---------------------------------------------------------------- reputation and sampling

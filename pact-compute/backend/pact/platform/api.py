@@ -656,6 +656,8 @@ def verify_workload(workload_id: str, p: P):
         node_keys = {n.id: n.public_key for n in db.scalars(select(Node).where(Node.id.in_([pl['node_id'] for pl in w.placement] or ['-'])))}
         key = next(iter(node_keys.values()), None) if len(node_keys) == 1 else None
         chain = verification.verify_receipts(receipts, key, workload_id=w.id) if receipts else {'ok': None, 'detail': 'No progress receipts.'}
+        if receipts and not key and chain.get('ok'):
+            chain['ok'] = None
         gpu_ids = [pl['gpu_id'] for pl in w.placement]
         challenges = [{'id': c.id, 'gpu_id': c.gpu_id, 'status': c.status, 'size': c.size, 'deadline_ms': c.deadline_ms, 'issued_at': c.issued_at,
                        'detail': c.detail} for c in db.scalars(select(Challenge).where(
@@ -685,10 +687,12 @@ def verify_workload(workload_id: str, p: P):
             verdict = 'suspect'
         elif w.provenance == 'simulated':
             verdict = 'simulated'  # twin capacity: modelled telemetry, nothing to prove
-        elif not by_gpu and not receipts:
+        elif not by_gpu or chain.get('ok') is not True:
             verdict = 'unverified'
         return {'workload': allocation.workload_view(db, w), 'verdict': verdict, 'provenance': w.provenance, 'node_public_keys': node_keys,
                 'receipts': {'count': len(receipts), **chain, 'last': receipts[-1]['payload'] if receipts else None},
+                'statement': metering.statement(db, w),
+                'sample_count': sum(len(rows) for rows in by_gpu.values()),
                 'challenges': challenges, 'physics': physics, 'fingerprint': fp, 'process': processes, 'intervals': statuses,
                 'reexecution': w.verification.get('reexecution', {'status': 'not_sampled'}),
                 'charged_cents': w.charged_cents, 'disputed_cents': w.disputed_cents,

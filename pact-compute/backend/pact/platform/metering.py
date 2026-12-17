@@ -8,7 +8,7 @@ Money flow (numbers only, no real money), all through the existing double-entry 
     open dispute for an operator;
   * when the workload ends the remaining hold is released ('release').
 Costs are computed in millicents (1/1000 cent) per interval and posted to the ledger in whole cents as they
-accumulate, so nothing is lost to rounding.
+accumulate. A final remainder under one cent is not posted.
 """
 import math
 import time
@@ -112,8 +112,37 @@ def place_hold(db, workload):
                                f'{(account.balance - account.held) / 100:.2f} are available. Ask a project lead or administrator to add credits.')
     ledger.post(db, account, 'hold', 0, f'phold:{workload.id}', held_delta=amount, ref_type='workload', ref_id=workload.id,
                 note=f'Maximum cost held for {workload.name}', actor_id=workload.member_id)
+    rates = settings.get(db, workload.org_id, 'rate_card')
+    agreed = _agreed_rate(db, workload)
+    workload.spec = {**workload.spec, 'quote_v1': {
+        'tariff': 'verified-time-v1', 'units': _requested_units(workload),
+        'source': 'agreement' if agreed is not None else 'rate card',
+        'agreed_cents_hour': agreed, 'producer_share': rates['producer_share'],
+        'quoted_rate': workload_rate(db, workload, rates), 'ceiling_cents': amount,
+        'available_before': account.balance - account.held + amount}}
     workload.hold_cents = amount
     return amount
+
+
+def statement(db, workload):
+    entries = list(db.scalars(select(LedgerEntry).where(
+        LedgerEntry.org_id == workload.org_id, LedgerEntry.ref_type == 'workload',
+        LedgerEntry.ref_id == workload.id).order_by(LedgerEntry.created_at, LedgerEntry.id)))
+    journal = []
+    for e in entries:
+        party = ('platform' if e.key.startswith('pfee:') else
+                 'reversal' if ':refund:' in e.key and e.kind == 'payout' else
+                 'producer' if e.kind == 'payout' else 'project')
+        journal.append(dict(at=e.created_at, party=party, kind=e.kind, cents=e.amount, held=e.held_delta))
+    reviews = [dict(status=d.status, cents=d.cents) for d in db.scalars(select(Dispute).where(
+        Dispute.org_id == workload.org_id, Dispute.workload_id == workload.id))]
+    windows = list(db.scalars(select(MeterInterval).where(MeterInterval.workload_id == workload.id)))
+    charged = sum(r.cost_millicents for r in windows if r.charged)
+    return dict(quote=workload.spec.get('quote_v1'), journal=journal, reviews=reviews,
+                posted_cents=workload.charged_cents, held_cents=sum(e.held_delta for e in entries),
+                net_cents=sum(e.amount for e in entries), billable_mc=charged,
+                remainder_mc=charged % 1000, window_count=len(windows),
+                override_mc=sum(r.cost_millicents for r in windows if r.charged and r.status != 'verified'))
 
 
 def release_hold(db, workload):

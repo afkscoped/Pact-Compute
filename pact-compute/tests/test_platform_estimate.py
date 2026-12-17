@@ -57,6 +57,16 @@ def test_estimate_quotes_without_writing(admin):
     funded = admin.post('/api/v2/workloads/estimate', json=body).json()
     assert funded['available_cents'] == 5000 and funded['affordable'] is True
 
+    created = admin.post('/api/v2/workloads', json=body).json()
+    url = '/api/v2/workloads/' + created['id']
+    bill = admin.get(url + '/verify').json()['statement']
+    assert bill['held_cents'] == funded['max_cost_cents']
+    assert bill['quote']['available_before'] == 5000
+    assert admin.post(url + '/cancel').is_success
+    released = admin.get(url + '/verify').json()['statement']
+    assert released['net_cents'] == released['held_cents'] == 0
+    assert [e['kind'] for e in released['journal']] == ['hold', 'release']
+
     too_many = admin.post('/api/v2/workloads/estimate', json={**body, 'count': 3}).json()
     assert too_many['outlook'] == 'no_capacity' and too_many['borrowed'] is True  # 3 GPUs over a quota of 1
 

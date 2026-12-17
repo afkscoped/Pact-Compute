@@ -24,6 +24,8 @@ A checked item means the named artifact or observation exists. An unchecked item
 
 - [x] Offline implementation - Integrated calibration and carbon scenarios. Merged the calibration-carbon branch into the local integration branch alongside the 3D timeline. Run pytest tests/test_calibration_carbon.py tests/test_results_registry.py. See reports/calibration/validation.md and reports/carbon/carbon-eval.md. The 20-seed GB scenario is distinct from the five-seed paper study. Device generalization, local emissions and T11 live validation remain open.
 
+- [x] Offline implementation - Bill trace and replay compatibility. The authenticated job verification view now includes the submission quote, ledger entries, release, non-verified charges and dispute states. Embedding workers bind input order, model, precision, seed and batch size to signed results. Unmatched manifests or counts cannot clear a new physical embedding replay. Numeric comparison still samples the summary. Test with pytest tests/test_el_guard.py tests/test_platform_reexecution.py tests/test_platform_estimate.py. T06 physical validation and T01-T04 unit settlement remain open.
+
 ## 1. Test register first
 
 ### 1.1 Freeze the reference before changes

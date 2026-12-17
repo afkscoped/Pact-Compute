@@ -27,3 +27,10 @@ def test_duration():
     assert probe_duration({'duration_s': 60}) == 60
     with pytest.raises(ValueError):
         probe_duration({'duration_s': 10}, 9)
+
+
+@pytest.mark.parametrize('field,changed', [('rows', 65), ('seed', 7), ('manifest', {'model': 'changed'})])
+def test_matching_prefix_does_not_clear_different_batch(field, changed):
+    from pact.platform.verification import compare_results
+    a = dict(rows=64, seed=1, manifest={'model': 'a'}, summary=[1.0]*72)
+    assert compare_results(a, {**a, field: changed})['status'] == 'incomplete'

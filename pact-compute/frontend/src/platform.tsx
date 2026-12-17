@@ -263,11 +263,37 @@ function SubmitWorkload({ onDone }: { onDone: () => void }) {
   </Panel>;
 }
 
-type Verify = { verdict: string; provenance: string; receipts: { count: number; ok: boolean | null; detail?: string }; challenges: { id: string; status: string; size: number; deadline_ms: number; issued_at: number; detail: string }[];
+type Statement = {
+  quote?: { tariff: string; units: number; source: string; quoted_rate: number; producer_share: number; available_before: number; ceiling_cents: number };
+  journal: { at: number; party: string; kind: string; cents: number; held: number }[];
+  reviews: { status: string; cents: number }[];
+  posted_cents: number; held_cents: number; net_cents: number; billable_mc: number; remainder_mc: number; window_count: number; override_mc: number;
+};
+
+function StatementView({ bill }: { bill: Statement }) {
+  const q = bill.quote;
+  return <details className="mt-3 text-sm"><summary>Trace this bill</summary>
+    <h4>Agreement and tariff</h4>
+    <p>{q ? `${q.tariff} · ${q.source} · ${q.units} GPU units · ${q.quoted_rate} cents/hour quoted · ${q.producer_share * 100}% producer share at submission` : 'No saved quote for this job.'}</p>
+    <h4>Reservation</h4>
+    <p>{q && `${q.available_before} cents available before, ${q.ceiling_cents} reserved. `}{bill.held_cents} cents still held.</p>
+    <h4>Evidence windows</h4>
+    <p>{bill.window_count} windows · {bill.billable_mc} billable millicents · {bill.remainder_mc} below the next cent. Window decisions precede the final review.</p>
+    {bill.override_mc > 0 && <strong>Charged outside verified windows: {bill.override_mc} millicents. Exclude from strict verified-only comparisons.</strong>}
+    <h4>Journal</h4>
+    <table><caption>{bill.posted_cents} cents posted · net across parties {bill.net_cents} cents</caption>
+      <thead><tr><th>Party</th><th>Entry</th><th>Cents</th><th>Hold change</th></tr></thead>
+      <tbody>{bill.journal.map((e,i) => <tr key={i}><td>{e.party}</td><td>{e.kind}</td><td>{e.cents}</td><td>{e.held}</td></tr>)}</tbody>
+    </table>
+    <h4>Review</h4><p>{bill.reviews.map(r => r.status + ' ' + r.cents + ' cents').join(', ') || 'No dispute recorded.'}</p>
+  </details>;
+}
+
+type Verify = { statement?: Statement; sample_count: number; verdict: string; provenance: string; receipts: { count: number; ok: boolean | null; detail?: string }; challenges: { id: string; status: string; size: number; deadline_ms: number; issued_at: number; detail: string }[];
   physics: { status: string; findings?: string[] }; fingerprint: { status: string; label?: string; expected?: string }; intervals: Record<string, number>;
   process?: { status: string; detail: string; shared_gpu: boolean };
   reexecution?: { status: string; node?: string; rel_diff?: number; reason?: string };
-  gpus: { id: string; model: string; reputation: number; passport: string | null }[]; charged_cents: number; disputed_cents: number };
+  gpus: { id: string; model: string; reputation: number; passport: { status?: string } | null }[]; charged_cents: number; disputed_cents: number };
 type Metrics = { live: Record<string, ({ at: number } & GpuMetrics)[]>; intervals: MeterLine[] };
 
 export function WorkloadDetail({ id, role }: { id: string; role: string }) {
@@ -300,15 +326,17 @@ export function WorkloadDetail({ id, role }: { id: string; role: string }) {
       <Panel title="Verification" subtitle="Was the GPU work real? Signed receipts, timed GEMM challenges, power physics and a workload fingerprint.">
         {!verify ? <p className="muted">Checking…</p> : <dl className="form-facts">
           <div><dt>Verdict</dt><dd><Badge tone={verdictTone}>{verify.verdict}</Badge></dd></div>
-          <div><dt>Receipts</dt><dd>{verify.receipts.count} signed, chain {verify.receipts.ok == null ? 'not started' : verify.receipts.ok ? 'intact' : 'BROKEN: ' + (verify.receipts.detail ?? '')}</dd></div>
-          <div><dt>Challenges</dt><dd>{verify.challenges.length ? verify.challenges.map(c => `${c.status} (n=${c.size})`).join(', ') : 'none yet'}</dd></div>
-          <div><dt>Physics</dt><dd>{verify.physics.status}{verify.physics.findings?.length ? ': ' + verify.physics.findings.join('; ') : ''}</dd></div>
+          <div><dt>L1 · Passport</dt><dd>{verify.gpus.map(g => g.model + ' ' + (g.passport?.status ?? 'unobserved')).join(', ') || 'Unobserved'}</dd></div>
+          <div><dt>L5 · Receipts</dt><dd>{verify.receipts.count} records, chain {verify.receipts.ok == null ? verify.receipts.detail ?? 'not started' : verify.receipts.ok ? 'intact' : 'BROKEN: ' + (verify.receipts.detail ?? '')}</dd></div>
+          <div><dt>L2 · Challenges</dt><dd>{verify.challenges.length ? verify.challenges.map(c => `${c.status} (n=${c.size})`).join(', ') : 'none yet'}</dd></div>
+          <div><dt>L3 · Physics</dt><dd>{verify.sample_count} samples · {verify.physics.status}{verify.physics.findings?.length ? ': ' + verify.physics.findings.join('; ') : ''}</dd></div>
           <div><dt>GPU process</dt><dd>{verify.process ? `${verify.process.status}: ${verify.process.detail}` : 'Unknown: no process evidence.'}</dd></div>
           <div><dt>L6 re-execution</dt><dd>{verify.reexecution?.status ?? 'not_sampled'}{verify.reexecution?.node ? ` on ${verify.reexecution.node}` : ''}{verify.reexecution?.rel_diff != null ? `; max relative difference ${verify.reexecution.rel_diff}` : ''}{verify.reexecution?.reason ? `: ${verify.reexecution.reason}` : ''}</dd></div>
-          <div><dt>Fingerprint</dt><dd>{verify.fingerprint.status}{verify.fingerprint.label ? ` (looks like ${verify.fingerprint.label}, expected ${verify.fingerprint.expected})` : ''}</dd></div>
+          <div><dt>L4 · Fingerprint</dt><dd>{verify.fingerprint.status}{verify.fingerprint.label ? ` (looks like ${verify.fingerprint.label}, expected ${verify.fingerprint.expected})` : ''}</dd></div>
           <div><dt>10 s intervals</dt><dd>{Object.entries(verify.intervals).map(([k, v]) => `${v} ${k}`).join(' · ') || '—'}</dd></div>
           <div><dt>GPU trust</dt><dd>{verify.gpus.map(g => `${g.model} ${num(g.reputation * 100, 0)}%`).join(', ') || '—'}</dd></div>
         </dl>}
+        {verify?.statement && <StatementView bill={verify.statement} />}
         {verify?.provenance === 'simulated' && <p className="muted mt-2">This workload ran on simulated capacity: its telemetry is modelled, so these checks exercise the pipeline but prove nothing about real hardware.</p>}
         {role === 'admin' && <details className="mt-2"><summary>Admin CLI · inspect this job</summary>
           <pre className="overflow-auto">{`pact job ${w.id}\npact logs ${w.id}\npact verify ${w.id} --json`}</pre>
