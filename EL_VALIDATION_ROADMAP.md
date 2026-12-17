@@ -42,6 +42,8 @@ A checked item means the named artifact or observation exists. An unchecked item
 
 - [x] Offline implementation - T22 cooperative time-sharing simulator. Cluster and slicing models two backlogged jobs with 1 to 1 and 3 to 1 weights. View per-quantum overruns, switching costs and normalized service. The browser rehearsal uses two simulated nodes for the separate half-share request. Physical enforcement and isolation tests remain open. Rehearse all three modes per presenter.
 
+- [x] Offline implementation - Integration regression checkpoint. See [protocol status](EL_INTEGRATION_STATUS.md) for all 27 open acceptance gates. Backend pytest through 0418730 passed 1063 with 12 skipped and one Starlette deprecation warning. Frontend through d187c4a passed 89 unit tests and build. All 23 console browser tests passed before the final sharing control addition and the extended cluster test passed afterward. Launcher option 9 passed on both isolated profiles here. Each presenter still needs to validate all three modes.
+
 ## 1. Test register first
 
 ### 1.1 Freeze the reference before changes
