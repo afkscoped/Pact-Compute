@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { credits, send, useV2 } from './v2';
+import { PoolSelect } from './pools';
 import { Button } from './ui';
 
 type Plan = { mode: string; digest: string; hold: number; exclusions: {node: string; reason: string}[];
@@ -36,7 +37,7 @@ export function BatchRequest({project}: {project: string}) {
     <fieldset disabled={busy || submitted} className="grid gap-3 md:grid-cols-3">
       <label>Execution<select value={form.mode} onChange={e => set({mode:e.target.value, pool:e.target.value === 'real' ? 'campus':'twin', profile:'whole'})}>
         <option value="simulated">Simulation</option><option value="real">Physical · owner opt-in</option></select></label>
-      <label>Pool<input value={form.pool} onChange={e => set({pool:e.target.value})}/></label>
+      <label>Pool<PoolSelect value={form.pool} onChange={pool => set({pool})}/></label>
       <label>GPU per worker<select value={form.profile} onChange={e => set({profile:e.target.value})}>
         <option value="whole">Whole</option>{form.mode === 'simulated' && <option value="fraction-0.5">Half</option>}</select></label>
       <label>Workers<input type="number" min="1" max="5" value={form.workers} onChange={e=>set({workers:+e.target.value})}/></label>

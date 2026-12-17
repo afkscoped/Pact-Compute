@@ -158,7 +158,15 @@ def machines(db, org_id, pool=None, now=None):
                   else f'It has {free} MiB free and the model needs {need} MiB.' if free < need else None)
         out.append({'id': node.id, 'name': node.name, 'pool': node.pool, 'gpu': gpu.model if gpu else None, 'free_mib': free if fresh else None,
                     'needs_mib': need, 'rtt_ms': node.rtt_ms, 'eligible': reason is None, 'reason': reason or 'Ready for private files.'})
-    return sorted(out, key=lambda m: (not m['eligible'], m['name']))
+    # Simulated (KWOK-style) machines are listed too, never eligible: they have no GPU to read real pictures on, so any
+    # labels would be invented. Their capacity is used through Request a GPU, Cluster and slicing and offers instead.
+    sims = select(Node).where(Node.org_id == org_id, Node.kind == 'simulated', Node.lifecycle != 'retired')
+    for node in db.scalars(sims.where(Node.pool == pool) if pool else sims):
+        gpu = db.scalar(select(Gpu).where(Gpu.node_id == node.id).order_by(Gpu.index).limit(1))
+        out.append({'id': node.id, 'name': node.name, 'pool': node.pool, 'gpu': gpu.model if gpu else None, 'free_mib': None, 'needs_mib': need,
+                    'rtt_ms': None, 'eligible': False, 'simulated': True,
+                    'reason': 'Simulated (KWOK) GPU: it cannot read real pictures, so results would be invented. Use it on Request a GPU or Cluster and slicing.'})
+    return sorted(out, key=lambda m: (not m['eligible'], m.get('simulated', False), m['name']))
 
 
 def estimate(s, machine):

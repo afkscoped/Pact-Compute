@@ -8,6 +8,7 @@ import { date, Empty, LinkButton, Notice, num, pct, Page, Panel, Status, TableSc
 import { Button, Card } from './ui';
 import { Badge, Meter, Stat } from './ui/kit';
 import { cn } from './lib/cn';
+import { PoolSelect } from './pools';
 import { act, ago, ApiError, credits, READ_ALL, send, useLiveStatus, useV2, type Budget, type Dept, type Fleet, type GpuMetrics, type Grant, type Health,
   type Me, type NodeRow, type ProjectCredits, type Queue, type Template, type Workload } from './v2';
 import { enrollmentStage } from './enrollment';
@@ -256,7 +257,7 @@ function SubmitWorkload({ onDone }: { onDone: () => void }) {
         {(templates ?? []).filter(t => t.id !== 'trace-job' && t.id !== 'image-batch').map(t => <option key={t.id} value={t.id}>{t.title}</option>)}</select></Field>
       <Field label="GPU share"><select value={form.profile} onChange={e => setForm({ ...form, profile: e.target.value })}>{PROFILES.map(p => <option key={p}>{p}</option>)}</select></Field>
       <Field label="GPUs (gang)"><input type="number" min={1} max={64} value={form.count} onChange={e => setForm({ ...form, count: Number(e.target.value) })} /></Field>
-      <Field label="Pool" hint="Leave empty for the project's default pool."><input value={form.pool} onChange={e => setForm({ ...form, pool: e.target.value })} /></Field>
+      <Field label="Pool" hint="Real (campus) or simulated KWOK (twin) GPUs."><PoolSelect value={form.pool} empty="Project's default pool" onChange={pool => setForm({ ...form, pool })} /></Field>
       <Field label="Maximum hours"><input type="number" min={0.1} max={336} step={0.1} value={form.max_hours} onChange={e => setForm({ ...form, max_hours: Number(e.target.value) })} /></Field>
       {chosen && <p className="muted md:col-span-2">{chosen.description} Needs at least {num(chosen.min_vram_mib / 1024, 0)} GB of GPU memory; reports {chosen.metric}.</p>}
       <div className="button-row md:col-span-1 md:justify-end"><Button variant="primary" type="submit" disabled={busy || !form.project_id}>Submit</Button></div>
@@ -462,7 +463,7 @@ function GrantForm({ admin, projects, onDone }: { admin: boolean; projects: { id
     {!projects.length ? <Empty title="No project to request for">You are not in a project, so there is nothing to choose here. Sign in as a researcher (for example sashank or asha) or a student with a project (priya), or ask an administrator to add you to a project on People and access.</Empty> : <form className="stack" onSubmit={submit}>
       <Field label="Project"><select required value={form.project_id} onChange={e => setForm({ ...form, project_id: e.target.value })}>{projects.map(p => <option key={p.id} value={p.id}>{p.name} ({p.dept}/{p.slug})</option>)}</select></Field>
       <div className="grid grid-cols-3 gap-2">
-        <Field label="Pool"><input required value={form.pool} onChange={e => setForm({ ...form, pool: e.target.value })} /></Field>
+        <Field label="Pool"><PoolSelect required value={form.pool} onChange={pool => setForm({ ...form, pool })} /></Field>
         <Field label="Share"><select value={form.profile} onChange={e => setForm({ ...form, profile: e.target.value })}>{PROFILES.map(p => <option key={p}>{p}</option>)}</select></Field>
         <Field label="Count"><input type="number" min={1} max={64} value={form.count} onChange={e => setForm({ ...form, count: Number(e.target.value) })} /></Field>
       </div>
