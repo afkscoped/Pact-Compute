@@ -14,6 +14,14 @@ Use the [release checks at the top of the upgrade plan](EL_UPGRADE_PLAN.md) for 
 2. From `pact-compute/`, with `PACT_DATABASE_URL` pointing at it: `alembic upgrade head`.
 3. Check: `GET /api/health` reports `"migrations"`. `current` means ready. `behind` means run step 2. `ahead` means the database is newer than this code, so deploy the newer code. `unknown` means it was never migrated or the version cannot be read. The API also logs a warning at startup when the database is not current. SQLite reports `not_applicable`, because it creates its tables at startup.
 
+### 17 Dec 2026 - Probe duration and owner guard
+
+The quote and submit paths validate version 1 duration_s (1-60 seconds, default 12). The agent checks the allocation again. Set PACT_OWNER_TEMP_C only from the device owner's limit before starting the updated agent. Without it the optional temperature watchdog is off. With it, missing or stale readings during work, thermal slowdown or reaching the limit latch a stop until manual inspection and restart. Test with pytest tests/test_el_guard.py tests/test_platform_estimate.py. No physical acceptance yet. Keep new runs disabled until worker versions, stop latency and owner clearance are confirmed.
+
+### 17 Dec 2026 - Matched-demand diagnostics
+
+Run python scripts/compare_s2.py from pact-compute. See reports/s2/2026-12-17.md for strict outcome counts and pending ages. The twin-validation study separately groups some failures with waits. No extra seed or binding data is inferred. Remote research uses the web console only. Test with pytest tests/test_el_replay.py tests/test_results_registry.py. T17, T18 and T20 remain partial.
+
 ## Handoff status (branch `sasha/batch-1`, updated 12 Dec 2026)
 
 Everything below is on `sasha/batch-1`, which is not merged yet. A single pull request to `main` is planned.

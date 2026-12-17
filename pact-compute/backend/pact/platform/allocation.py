@@ -20,7 +20,7 @@ from . import audit_chain, catalog, feed, inventory, metering, orgtree, settings
 from .models import (Challenge, Department, Gpu, Grant, Node, PlatformRule, Project, ProjectMember, Queue, Receipt,
                      UserProfile, Workload, WorkloadEvent)
 from .scheduler import GpuState, QueueState, Request, Running, schedule
-from .workloads import PRIORITY, template as get_template
+from .workloads import PRIORITY, probe_duration, template as get_template
 
 ACTIVE = inventory.ACTIVE
 FINAL = ('succeeded', 'failed', 'cancelled', 'expired')
@@ -263,6 +263,14 @@ def submit(db, principal, project_id, template_name, name=None, profile=None, co
     if template_name == 'trace-job' and principal.role != 'admin':
         raise AllocationError(400, 'Trace jobs only run in the digital twin.')
     max_seconds = int(max_seconds or tpl['minutes'][1] * 60)
+    if template_name in ('memory-stream', 'idle-hold'):
+        params = dict(params or {})
+        if params.get('mode', tpl['params']['mode']) != tpl['params']['mode']:
+            raise AllocationError(400, 'Probe mode must match the template.')
+        try:
+            params['duration_s'] = probe_duration(params, max_seconds)
+        except ValueError as error:
+            raise AllocationError(400, str(error)) from error
     spec = {'profile': profile, 'count': count, 'pool': pool or queue.pool, 'max_seconds': max_seconds,
             'params': {**tpl['params'], **(params or {})}, 'min_vram_mib': tpl['min_vram_mib'], 'perf_estimate': 1.0}
     if node_id is not None:
@@ -312,7 +320,7 @@ def submit(db, principal, project_id, template_name, name=None, profile=None, co
     return workload
 
 
-def estimate(db, principal, project_id, template_name, profile=None, count=1, pool=None, max_seconds=None, now=None, node_id=None):
+def estimate(db, principal, project_id, template_name, profile=None, count=1, pool=None, max_seconds=None, now=None, node_id=None, params=None):
     """A quote for the request wizard: what a submission would hold and cost, and whether it could start now.
     Read-only (nothing is held or written). The wait outlook is a snapshot of the pool, not a promise: the scheduler
     decides at admission, and other people's work may arrive or finish first."""
@@ -338,6 +346,14 @@ def estimate(db, principal, project_id, template_name, profile=None, count=1, po
     pool = pool or queue.pool
     _validate_pin(db, principal.org_id, pool, node_id)
     max_seconds = int(max_seconds or tpl['minutes'][1] * 60)
+    if template_name in ('memory-stream', 'idle-hold'):
+        params = dict(params or {})
+        if params.get('mode', tpl['params']['mode']) != tpl['params']['mode']:
+            raise AllocationError(400, 'Probe mode must match the template.')
+        try:
+            params['duration_s'] = probe_duration(params, max_seconds)
+        except ValueError as error:
+            raise AllocationError(400, str(error)) from error
     rates = settings.get(db, principal.org_id, 'rate_card')
     rate = metering.rate_cents_hour(rates, tpl['kind'], units, 1.0, False)
     wallet = db.scalar(select(Wallet).where(Wallet.owner_key == f'{principal.org_id}:project:{project.id}'))  # no row yet = no credits

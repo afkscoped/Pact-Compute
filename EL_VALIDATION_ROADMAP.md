@@ -9,6 +9,10 @@ Start with [the measured report](pact-compute/frontend/physical-study.html), [or
 
 A checked item means the named artifact or observation exists. An unchecked item needs implementation or repeatable acceptance. For every closure attach commit, operator, UTC range, inputs, environment, commands, redacted outputs, counterexample, tests and rollback. Sohan owns host, experience, billing walkthrough and results. Nithesh leads thermal and sensor work. Sashank leads KAI and deployment. All three review replay, calibration and cross-device claims. These are proposed work assignments following the team handoff.
 
+- [x] Offline implementation - Probe duration and owner guard. The quote and submit paths validate version 1 duration_s (1-60 seconds, default 12). The agent checks the allocation again. Set PACT_OWNER_TEMP_C only from the device owner's limit before starting the updated agent. Without it the optional temperature watchdog is off. With it, missing or stale readings during work, thermal slowdown or reaching the limit latch a stop until manual inspection and restart. Test with pytest tests/test_el_guard.py tests/test_platform_estimate.py. No physical acceptance yet. Keep new runs disabled until worker versions, stop latency and owner clearance are confirmed.
+
+- [x] Offline implementation - Matched-demand diagnostics. Run python scripts/compare_s2.py from pact-compute. See reports/s2/2026-12-17.md for strict outcome counts and pending ages. The twin-validation study separately groups some failures with waits. No extra seed or binding data is inferred. Remote research uses the web console only. Test with pytest tests/test_el_replay.py tests/test_results_registry.py. T17, T18 and T20 remain partial.
+
 ## 1. Test register first
 
 ### 1.1 Freeze the reference before changes

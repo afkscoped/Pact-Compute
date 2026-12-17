@@ -210,18 +210,24 @@ class Executor:
         self.signer = signer
         self.tasks = {}
 
-    def start(self, spec):
+    def start(self, spec, refusal=None):
         if not SAFE_ID.fullmatch(str(spec.get('id', ''))):
             print(f'refusing a workload with an unsafe id: {str(spec.get("id"))[:80]!r}', flush=True)
             return None
         current = self.tasks.get(spec['id'])
-        if current and current.fence == spec['fence'] and not current.finished:
+        if current and current.fence == spec['fence']:
+            return current
+        if current and current.fence > spec['fence']:
             return current
         if current and not current.finished:
             current.request_stop(0)
+            return current  # wait for the old process to exit before accepting another fence
         task = Task(spec, self.workdir, self.signer)
         self.tasks[spec['id']] = task
-        task.start()
+        if refusal:
+            task.state, task.message = 'failed', refusal
+        else:
+            task.start()
         return task
 
     def stop(self, workload_id, fence, grace_s):

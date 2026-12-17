@@ -15,6 +15,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[4]  # repository root (pact-compute/backend/pact/platform -> repo)
 SOURCES = {
+    's2': ROOT / 'reports' / 's2' / 'comparison.json',
     's1': ROOT / 'reports' / 's1',
     'verifier': ROOT / 'reports' / 'verifier-eval' / 'verifier-eval-2026-12-15.json',
     'openb_gpu': ROOT / 'reports' / 'real-gpu' / 'gtx1650-openb-paced' / 'summary.json',
@@ -60,6 +61,29 @@ def s1_entries():
         out += [entry(f's1-{path.stem}-allocation', 'scale', f'GPU allocation under real KAI, {tag}', s['gpu_allocation'], 'share', prov, path, cmd, n=s['jobs_submitted'], note=note),
                 entry(f's1-{path.stem}-jain', 'fair', f'Jain fairness across projects under real KAI, {tag}', s['jain_fairness'], 'index (1 = equal)', prov, path, cmd, note=note),
                 entry(f's1-{path.stem}-wait-p95', 'scale', f'Waiting time p95 under real KAI, {tag}', w['p95'], 'seconds (trace time)', prov, path, cmd, n=w['n'], note=note)]
+    return out
+
+
+def s2_entries():
+    path = SOURCES['s2']
+    runs = json.loads(path.read_text())['runs']
+    out = []
+    for tag in ('a', 'b'):
+        run = runs[tag]
+        archive = json.loads((SOURCES['s1'] / f'2026-12-17-20n-s1-{tag}.json').read_text())
+        if hashlib.sha256(json.dumps(archive, sort_keys=True).encode()).hexdigest() != run['archive_digest']:
+            raise ValueError('Recompute S2 after archive change')
+        for key in ('kai', 'twin'):
+            m = run[key]
+            label = 'Archived KAI ' + tag.upper() if key == 'kai' else 'Embedded twin'
+            if key == 'twin' and tag == 'b':
+                continue
+            note = (f"{m['started']} started, {m['censored']} still waiting without a start. "
+                    f"First-start p50 / p95: {m['p50']} / {m['p95']} trace seconds among starts. "
+                    "One shared seed. No attempt bindings or device utilization.")
+            out.append(entry('s2-' + key + tag, 'scale', label + ' completed jobs by cutoff',
+                             m['outcomes']['completed'], 'jobs', 'simulated', path,
+                             'python scripts/compare_s2.py', n=m['submitted'], note=note))
     return out
 
 
@@ -207,7 +231,7 @@ def campus_entries():
 @lru_cache(maxsize=1)
 def _build(stamp):
     entries, missing = [], []
-    for name, fn in (('s1', s1_entries), ('verifier', verifier_entries), ('real_gpu', real_gpu_entries),
+    for name, fn in (('s1', s1_entries), ('s2', s2_entries), ('verifier', verifier_entries), ('real_gpu', real_gpu_entries),
                      ('openb_gpu', openb_gpu_entries), ('twin', twin_entries), ('twin_validation', twin_validation_entries),
                      ('campus', campus_entries)):
         try:
@@ -219,7 +243,7 @@ def _build(stamp):
 
 def registry():
     """The registry, rebuilt when any source file changes."""
-    stamp = tuple((str(p), p.stat().st_mtime) for p in SOURCES.values() if p.exists())
+    stamp = tuple((str(p), p.stat().st_mtime) for p in [*SOURCES.values(), *sorted(SOURCES['s1'].glob('*-s1*.json'))] if p.exists())
     return _build(stamp)
 
 

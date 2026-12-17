@@ -107,10 +107,13 @@ export function RequestWizard() {
   const { data: me } = useV2<Me>('/me');
   const { data: templates } = useV2<Template[]>('/templates');
   const [step, setStep] = useState(0);
-  const [form, setForm] = useState({ project_id: '', template: 'resnet50-train', profile: 'whole', count: 1, pool: '', node_id: '', max_hours: 1, name: '' });
+  const [form, setForm] = useState({ project_id: '', template: 'embeddings', profile: 'whole', count: 1, pool: '', node_id: '', max_hours: 0.25, duration_s: 12, name: '' });
   const [quote, setQuote] = useState<Estimate | null>(null);
   const [quoteError, setQuoteError] = useState('');
   const [busy, setBusy] = useState(false);
+  const probe = ['memory-stream', 'idle-hold'].includes(form.template);
+  const request = { ...form, duration_s: undefined, params: probe ? { probe_version: 1, duration_s: form.duration_s } : {},
+    pool: form.pool || null, node_id: form.node_id.trim() || null };
   const chosen = templates?.find(t => t.id === form.template);
   const choices = useMemo(() => (templates ?? []).filter(t => t.id !== 'trace-job'), [templates]);
   useEffect(() => { if (me?.projects.length && !form.project_id) setForm(f => ({ ...f, project_id: me.projects[0].id })); }, [me, form.project_id]);
@@ -118,7 +121,7 @@ export function RequestWizard() {
     if (!form.project_id) return;
     let current = true;
     const timer = window.setTimeout(() => {
-      v2<Estimate>('/workloads/estimate', { method: 'POST', body: JSON.stringify({ ...form, pool: form.pool || null, node_id: form.node_id.trim() || null, name: undefined }) })
+      v2<Estimate>('/workloads/estimate', { method: 'POST', body: JSON.stringify({ ...request, name: undefined }) })
         .then(q => { if (current) { setQuote(q); setQuoteError(''); } })
         .catch(failure => { if (current) { setQuote(null); setQuoteError(failure instanceof ApiError ? failure.message : String(failure)); } });
     }, 250);
@@ -127,13 +130,13 @@ export function RequestWizard() {
   async function submit() {
     setBusy(true);
     try {
-      const w = await send<Workload>('POST', '/workloads', { ...form, pool: form.pool || null, node_id: form.node_id.trim() || null, name: form.name || null });
+      const w = await send<Workload>('POST', '/workloads', { ...request, name: form.name || null });
       toast.success(`Submitted ${w.name}`);
       location.hash = '/platform/workloads/' + w.id;
     } catch (failure) { toast.error(failure instanceof Error ? failure.message : 'Submission failed.'); }
     finally { setBusy(false); }
   }
-  const set = (patch: Partial<typeof form>) => setForm(f => ({ ...f, ...patch }));
+  const set = (patch: Partial<typeof form>) => { setQuote(null); setQuoteError(''); setForm(f => ({ ...f, ...patch })); };
   if (me && !me.projects.length) return <Page title="Request a GPU" subtitle="Choose what to run, how much GPU and for how long; see the price and the wait before anything is held.">
     <Notice type="info">You are not a member of any project yet. Ask an administrator to add you to one; then you can request GPUs here.</Notice></Page>;
   return <Page title="Request a GPU" subtitle="Choose what to run, how much GPU and for how long; see the price and the wait before anything is held.">
@@ -146,7 +149,7 @@ export function RequestWizard() {
       <div className="grid content-start gap-4">
         {step === 0 && <Panel title="What do you want to run?" subtitle="Each template is real GPU code with a known metric; the platform measures it while it runs.">
           {!templates ? <p className="muted">Loading…</p> : <div className="grid gap-2.5 md:grid-cols-2">{choices.map(t =>
-            <button key={t.id} type="button" onClick={() => set({ template: t.id, max_hours: Math.max(0.25, Math.round(((t.minutes?.[1] ?? 60) / 60) * 4) / 4) })} aria-pressed={form.template === t.id}
+            <button key={t.id} type="button" onClick={() => set({ template: t.id, duration_s: 12, max_hours: ['memory-stream', 'idle-hold'].includes(t.id) ? 1 / 60 : Math.max(0.25, Math.round(((t.minutes?.[1] ?? 60) / 60) * 4) / 4) })} aria-pressed={form.template === t.id}
               className={cn('rounded-xl border p-3.5 text-left transition-colors', form.template === t.id ? 'border-primary-line bg-primary-soft' : 'border-border bg-panel-2 hover:border-border-strong')}>
               <div className="flex items-center justify-between gap-2"><strong className="text-[13px]">{t.title}</strong><Badge tone={form.template === t.id ? 'blue' : 'slate'}>{t.kind}</Badge></div>
               <p className="mt-1 text-[12px] leading-snug text-muted">{t.description}</p>
@@ -166,9 +169,12 @@ export function RequestWizard() {
           <div className="grid gap-3 md:grid-cols-2">
             <label>Project<select value={form.project_id} onChange={e => set({ project_id: e.target.value })}>{(me?.projects ?? []).map(p => <option key={p.id} value={p.id}>{p.name} ({p.slug})</option>)}</select></label>
             <label>Name (optional)<input maxLength={63} value={form.name} placeholder={`${form.template}-…`} onChange={e => set({ name: e.target.value })} /></label>
-            <label className="md:col-span-2">Time limit: <strong>{hoursText(form.max_hours * 3600)}</strong>
+            {probe ? <label>Probe duration in seconds
+              <input type="number" min={1} max={60} step={1} value={form.duration_s} onChange={e => set({ duration_s: Number(e.target.value) })} />
+              <small>Version 1 workers accept 1 to 60 seconds. The one-minute hold includes startup. Older agents run for 12 seconds.</small>
+            </label> : <label className="md:col-span-2">Time limit: <strong>{hoursText(form.max_hours * 3600)}</strong>
               <input type="range" min={0.25} max={24} step={0.25} value={form.max_hours} onChange={e => set({ max_hours: Number(e.target.value) })} className="accent-[var(--primary)]" />
-              <small>{chosen?.minutes ? `Typical for this template: ${chosen.minutes[0]}–${chosen.minutes[1]} min.` : ''} It stops at the limit and keeps its last checkpoint.</small></label>
+              <small>{chosen?.minutes ? `Typical for this template: ${chosen.minutes[0]}–${chosen.minutes[1]} min.` : ''} It stops at the limit and keeps its last checkpoint.</small></label>}
           </div>
         </Panel>}
         {step === 3 && <Panel title="Review and submit" subtitle="Nothing is held until you submit. You can cancel at any time; unused credits come back.">
@@ -179,10 +185,11 @@ export function RequestWizard() {
             <div><dt>Pool</dt><dd>{quote?.pool ?? (form.pool || 'project default')}</dd></div>
             <div><dt>Time limit</dt><dd>{hoursText(form.max_hours * 3600)}</dd></div>
             <div><dt>Project</dt><dd>{me?.projects.find(p => p.id === form.project_id)?.name ?? '—'}</dd></div>
-            <div><dt>Held now</dt><dd>{quote ? credits(quote.max_cost_cents) + ' cr (released if unused)' : '—'}</dd></div>
+            {probe && <div><dt>Probe target</dt><dd>{form.duration_s} s</dd></div>}
+            <div><dt>Maximum hold on submission</dt><dd>{quote ? credits(quote.max_cost_cents) + ' cr (released if unused)' : '—'}</dd></div>
           </dl>
           {quote && !quote.affordable && <Notice>The project has {credits(quote.available_cents)} credits available and this can cost up to {credits(quote.max_cost_cents)}. Shorten the time limit or ask your lead for credits.</Notice>}
-          <div className="button-row mt-3"><Button variant="primary" size="lg" disabled={busy || !form.project_id || (quote != null && !quote.affordable)} onClick={() => void submit()}>
+          <div className="button-row mt-3"><Button variant="primary" size="lg" disabled={busy || !form.project_id || !quote?.affordable || quote.outlook === 'no_capacity'} onClick={() => void submit()}>
             <Rocket size={16} />{busy ? 'Submitting…' : 'Submit workload'}</Button></div>
         </Panel>}
         <div className="flex justify-between">

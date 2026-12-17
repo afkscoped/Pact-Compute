@@ -46,7 +46,7 @@ const OBJECTIVES: Objective[] = [
 ];
 const EXTRA = [
   { key: 'carbon', title: 'Energy and carbon', to: '/lab/carbon', label: 'Energy and carbon' },
-  { key: 'scale', title: 'Scale on the real KAI scheduler (Teammate B)', to: '/platform/twin', label: 'Digital twin' },
+  { key: 'scale', title: 'KAI and the embedded twin on simulated GPUs', to: '/platform/twin', label: 'Digital twin' },
   { key: 'real', title: 'Real GPU runs (Teammate A\'s GTX 1650)', to: '/platform/fleet', label: 'Whole fleet' },
 ];
 
@@ -133,6 +133,11 @@ export function EvidencePage() {
       const mine = entries.filter(e => e.objective === x.key);
       return <Panel key={x.key} title={x.title} help="Supporting evidence"
         action={<a className="button secondary" href={'#' + x.to}>{x.label}<ExternalLink size={14} /></a>}>
+        {x.key === 'scale' && <details className="mb-3 text-sm"><summary>How to read the matched replay</summary>
+          <p>The two KAI runs and the twin use the same OpenB demand and topology. The twin releases evicted capacity immediately.
+          KAI includes controller and cleanup delays. Wait percentiles exclude jobs without a start. Compare completion counts alongside waits.</p>
+          <p>Allocation tracks reserved capacity. These jobs ran on simulated GPUs. Per-device placement agreement needs new binding logs.</p>
+        </details>}
         <ul className="grid gap-2 lg:grid-cols-2">{mine.map(e => <EntryRow key={e.id} e={e} />)}</ul>
       </Panel>;
     })}

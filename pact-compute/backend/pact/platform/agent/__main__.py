@@ -193,6 +193,27 @@ def cmd_run(args):
     stop = threading.Event()
 
     from .metrics import record
+    from .guard import Guard
+    limit = os.getenv('PACT_OWNER_TEMP_C')
+    guard = Guard(limit) if limit else None
+
+    def watchdog():
+        while not stop.wait(0.25):
+            try:
+                reclaimed = load().get('reclaimed', False)
+            except (OSError, ValueError):
+                reclaimed = True
+            for task in list(executor.tasks.values()):
+                if task.finished:
+                    continue
+                reason = 'Owner reclaim' if reclaimed else None
+                if guard:
+                    reason = guard.reason(task.spec.get('gpu_indices'), time.monotonic(), running=True) or reason
+                if reason:
+                    task.message = reason
+                    task.request_stop(0)
+
+    threading.Thread(target=watchdog, daemon=True).start()
 
     def sampler():
         failures = 0
@@ -201,6 +222,8 @@ def cmd_run(args):
             started = time.monotonic()
             try:
                 rows = executor.annotate_processes(probe.sample())
+                if guard:
+                    guard.observe(rows, started)
                 health.observe(rows)
                 with lock:
                     samples.extend(rows)
@@ -242,7 +265,7 @@ def cmd_run(args):
                 batch = list(samples)
                 samples.clear()
             body = {'clock': time.time(), 'rtt_ms': rtt, 'telemetry': batch, 'workloads': executor.reports(),
-                    'reclaimed': bool(cfg.get('reclaimed'))}
+                    'reclaimed': bool(cfg.get('reclaimed') or (guard and guard.incident))}
             if first:
                 body['inventory'] = probe.inventory()
                 # Unmeasured passports still finish burn-in; the platform then uses catalogue estimates and lower trust.
@@ -265,10 +288,13 @@ def cmd_run(args):
                 if command['type'] == 'start':
                     spec = command['workload']
                     print(f'start {spec["name"]} ({spec["template"]}) on GPU {spec["gpu_indices"]} attempt fence {spec["fence"]}')
-                    executor.start(spec)
+                    reason = guard.reason(spec['gpu_indices'], time.monotonic()) if guard else None
+                    executor.start(spec, refusal='Owner reclaim' if load().get('reclaimed') else reason)
                 elif command['type'] == 'stop':
                     executor.stop(command['id'], command.get('fence'), command.get('grace_s', 30))
                 elif command['type'] == 'challenge' and command['id'] not in busy_challenges:
+                    if load().get('reclaimed') or (guard and guard.reason([command.get('gpu_index', 0)], time.monotonic())):
+                        continue
                     busy_challenges.add(command['id'])
                     threading.Thread(target=answer, args=(command,), daemon=True).start()
             time.sleep(max(0.5, args.interval - (time.perf_counter() - started)))

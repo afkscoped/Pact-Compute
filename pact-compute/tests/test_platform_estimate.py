@@ -35,6 +35,10 @@ def test_estimate_quotes_without_writing(admin):
     assert admin.post('/api/v2/nodes/simulated', json={'node_id': f'qn{SUFFIX}', 'pool': pool, 'count': 2, 'sharing': 'fraction'}).status_code == 200
     body = {'project_id': project['id'], 'template': 'gemm-burn', 'profile': 'whole', 'count': 1, 'pool': pool, 'max_hours': 2}
 
+    for endpoint in ('/api/v2/workloads/estimate', '/api/v2/workloads'):
+        for params in ({'duration_s': 61}, {'duration_s': True}, {'duration_s': 1.2},
+                       {'mode': 'idle'}, {'probe_version': 2}, {'duration_s': 0}):
+            assert admin.post(endpoint, json={**body, 'template': 'memory-stream', 'params': params}).status_code == 400
     invalid = {**body, 'node_id': 'nonexistent'}
     for endpoint in ('/api/v2/workloads/estimate', '/api/v2/workloads'):
         assert admin.post(endpoint, json=invalid).status_code == 400

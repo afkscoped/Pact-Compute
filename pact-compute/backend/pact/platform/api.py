@@ -576,7 +576,7 @@ def estimate_workload(body: WorkloadBody, p: P):
     with session() as db:
         project = project_or_404(db, p, body.project_id)
         return allocation.estimate(db, p, project.id, body.template, body.profile, body.count, body.pool,
-                                   body.max_hours * 3600 if body.max_hours else None, node_id=body.node_id)
+                                   body.max_hours * 3600 if body.max_hours else None, node_id=body.node_id, params=body.params)
 
 
 @router.get('/workloads')

@@ -64,14 +64,14 @@ TEMPLATES = {
     },
     'memory-stream': {
         'title': 'Memory bandwidth probe', 'kind': 'batch', 'module': 'pact.platform.workloads.load_probe',
-        'min_vram_mib': 512, 'minutes': (1, 1), 'metric': 'GB/s', 'params': {'mode': 'stream'},
-        'description': 'Copy two 64 MiB buffers for 12 seconds to measure device memory bandwidth.',
+        'min_vram_mib': 512, 'minutes': (1, 1), 'metric': 'GB/s', 'params': {'mode': 'stream', 'duration_s': 12, 'probe_version': 1},
+        'description': 'Copy two 64 MiB buffers for 1-60 seconds (default 12) to measure device memory bandwidth.',
         'model': {'util': 0.8, 'power': 0.6, 'mem': 0.1, 'class': 'burn'},
     },
     'idle-hold': {
         'title': 'Idle allocation probe', 'kind': 'batch', 'module': 'pact.platform.workloads.load_probe',
         'min_vram_mib': 512, 'minutes': (1, 1), 'metric': 'copies', 'params': {'mode': 'idle'},
-        'description': 'Hold allocated memory without computing for 12 seconds to demonstrate idle detection.',
+        'description': 'Hold allocated memory without computing for 1-60 seconds (default 12) to demonstrate idle detection.',
         'model': {'util': 0.0, 'power': 0.12, 'mem': 0.1, 'class': 'idle'},
     },
     'trace-job': {
@@ -83,6 +83,17 @@ TEMPLATES = {
 }
 PRIORITY = {'inference': (90, False), 'interactive': (80, False), 'train': (50, True), 'distributed': (50, True), 'batch': (20, True),
             'verification': (1, True)}
+
+
+def probe_duration(params, limit=60):
+    version, seconds = params.get('probe_version', 1), params.get('duration_s', 12)
+    if type(version) is not int or version != 1:
+        raise ValueError('Unsupported probe version.')
+    if type(seconds) is not int or not 1 <= seconds <= 60:
+        raise ValueError('Probe duration must be an integer from 1 to 60 seconds.')
+    if limit < 1 or ('duration_s' in params and seconds > limit):
+        raise ValueError('Probe duration exceeds the allocation.')
+    return min(limit, seconds)
 
 
 def template(name):
