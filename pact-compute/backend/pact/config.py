@@ -16,6 +16,10 @@ if DATABASE.startswith(('postgres://', 'postgresql://')):
 DB_TLS = os.getenv('PACT_DB_TLS', '0') == '1'
 
 URL = os.getenv('PACT_URL', 'http://127.0.0.1:8765').rstrip('/')
+# Further browser origins allowed to make changes, for example the HTTPS address `tailscale serve` publishes on the team's
+# private network (https://<machine>.<tailnet>.ts.net). Comma-separated, exact origins only; nothing is matched by pattern.
+EXTRA_ORIGINS = frozenset(o.strip().rstrip('/') for o in os.getenv('PACT_EXTRA_ORIGINS', '').split(',')
+                          if o.strip().startswith(('https://', 'http://')))
 COOKIE_SECURE = os.getenv('PACT_SECURE_COOKIE', '0') == '1'
 FRONTEND = ROOT / 'frontend' / 'dist'
 GROQ_KEY = os.getenv('GROQ_API_KEY')

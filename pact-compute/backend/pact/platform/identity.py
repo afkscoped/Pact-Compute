@@ -215,6 +215,13 @@ def create_token(db, principal, name, scopes, days=None):
         raise AuthError(400, f'Unknown scopes: {", ".join(bad)}. Allowed: {", ".join(SCOPES)}.', 'bad_scope')
     if 'admin' in scopes and principal.role != 'admin':
         raise AuthError(403, 'Only administrators can create admin-scoped tokens.', 'forbidden')
+    if principal.role != 'admin' and any(s != 'read' for s in scopes):
+        # The command line and scripted write access are for administrators (teachers' requirement, 17 Dec 2026).
+        # Everyone else submits, verifies and manages work in the web console; read-only tokens stay available for
+        # dashboards such as Prometheus.
+        raise AuthError(403, 'Command-line and API write access is for administrators. Use the web console to submit, '
+                             'verify and manage work; other roles may create read-only tokens (for example for Prometheus).',
+                        'cli_admin_only')
     raw, prefix, digest = secrets_util.new_api_token()
     row = ApiToken(member_id=principal.id, org_id=principal.org_id, name=name, prefix=prefix, digest=digest, scopes=list(scopes),
                    expires_at=time.time() + days * 86400 if days else None)

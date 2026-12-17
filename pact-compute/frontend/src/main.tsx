@@ -49,6 +49,7 @@ const lab = () => import('./lab');
 const LabHome = lazy(() => lab().then(m => ({ default: m.LabHome })));
 const CarbonPage = lazy(() => lab().then(m => ({ default: m.CarbonPage })));
 const CalibrationPage = lazy(() => import('./calibration').then(m => ({ default: m.CalibrationPage })));
+const EvidencePage = lazy(() => import('./evidence').then(m => ({ default: m.EvidencePage })));
 
 type Theme = 'dark' | 'light';
 function initialTheme(): Theme {
@@ -82,7 +83,14 @@ function Brand({ compact = false }: { compact?: boolean }) {
     {!compact && <span>PACT<span className="mx-0.5 font-normal text-muted">/</span>Compute</span>}</a>;
 }
 
+const demoAccounts = [
+  ['admin', 'operations'], ['demo-producer', 'producer'],
+  ['demo-consumer', 'consumer'], ['demo-consumer-2', 'consumer'],
+  ['demo-reviewer', 'operations'], ['demo-reviewer-2', 'operations'],
+] as const;
+
 function Login({ signIn }: { signIn: (user: User) => void }) {
+  const localDemo = location.origin === 'http://127.0.0.1:8767';
   const [creating, setCreating] = useState(false);
   const [joining, setJoining] = useState(false);
   const [code, setCode] = useState('');
@@ -124,7 +132,7 @@ function Login({ signIn }: { signIn: (user: User) => void }) {
         go('/learn');
         signIn(user);
       } else {
-        signIn(await post<User>('/session', { username, password, workspace, code: needOtp ? otp.trim() : undefined }));
+        signIn(await post<User>('/session', { username: username.trim(), password, workspace, code: needOtp ? otp.trim() : undefined }));
       }
     }
     catch (failure) {
@@ -159,11 +167,24 @@ function Login({ signIn }: { signIn: (user: User) => void }) {
       <div><h2 id="login-title" className="text-[22px] font-semibold tracking-tight">{joining ? 'Join with an invitation' : creating ? 'Create your account' : 'Welcome back'}</h2>
         <p className="mt-1.5 text-[13px] text-muted">{joining ? 'Enter the code you were sent and choose a username and password. You will join the workspace that invited you.' : creating ? 'Create a workspace to offer GPU capacity or book it for your workloads.' : 'Sign in to the workspace assigned to your account.'}</p></div>
       {joining && <label>Invitation code<input value={code} required minLength={20} maxLength={100} autoComplete="off" spellCheck={false} onChange={event => setCode(event.target.value)} /></label>}
+      {localDemo && !creating && !joining && <label>Demo account
+        <select value={demoAccounts.find(([name, role]) => name === username && role === workspace)?.[0] ?? ''}
+          onChange={event => {
+            const account = demoAccounts.find(([name]) => name === event.target.value);
+            setUsername(account?.[0] ?? '');
+            setWorkspace(account?.[1] ?? '');
+            setPassword(''); setOtp(''); setNeedOtp(false); setError('');
+          }}>
+          <option value="">Enter manually</option>
+          {demoAccounts.map(([name]) => <option key={name} value={name}>{name}</option>)}
+        </select>
+        <small>Choose an account, then paste only its password without quotes or commas.</small>
+      </label>}
       {!joining && <label>{creating ? 'Account type' : 'Workspace'}<select value={workspace} required onChange={event => {
         const next = event.target.value;
         setWorkspace(next);
         setError('');
-        if (!creating) { setUsername(''); setPassword(''); setOtp(''); setNeedOtp(false); }
+        if (!creating) { setOtp(''); setNeedOtp(false); }
       }}>{!creating && <><option value="" disabled>Select your workspace</option><option value="operations">Operations and research</option></>}
         <option value="producer">Producer (GPU owner)</option><option value="consumer">Consumer (student)</option></select></label>}
       {creating && !joining && <label>Organization name<input value={organization} autoComplete="organization" required maxLength={100}
@@ -355,6 +376,7 @@ function Shell({ user, logout }: { user: User; logout: () => Promise<void> }) {
   else if (route_ === '/lab') screen = <LabHome role={user.role} />;
   else if (route_ === '/lab/carbon') screen = <CarbonPage />;
   else if (route_ === '/lab/calibration') screen = <CalibrationPage />;
+  else if (route_ === '/lab/evidence') screen = <EvidencePage />;
   else if (route_.startsWith('/platform')) screen = <PlatformRoute route={route_} role={user.role} />;
   else if (data) {
     const { jobs, runners, policies, runs, datasets, config } = data;

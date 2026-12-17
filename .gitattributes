@@ -3,6 +3,7 @@ PACT-Compute-data-preflight/** -text
 
 # Shell scripts run in WSL/Linux/containers: always LF, even in a Windows checkout
 *.sh text eol=lf
+*.pdf binary
 
-# Calibration fixture: calibration.json records its SHA-256
+# Calibration fixture: calibration.json records its SHA-256, so its bytes must not change on checkout
 reports/calibration/*.csv -text

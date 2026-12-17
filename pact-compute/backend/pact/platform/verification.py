@@ -29,7 +29,7 @@ K1, K2, K3 = 0x9E3779B1, 0x85EBCA77, 0xC2B2AE3D
 ROWS_CHECKED = 8
 
 
-def compare_results(a, b, rel_tol=1e-3, abs_tol=1e-4):
+def compare_results(a, b, rel_tol=1e-3, abs_tol=1e-12):
     """Compare signed summaries; a matching claimed digest never overrides different numbers."""
     try:
         av, bv = a['summary'], b['summary']
@@ -191,6 +191,10 @@ def passport_check(catalog_id, measured):
         detail += f'. Far below a {spec["name"]}: the device may not be what it claims.'
     ref = catalog.gpus()[catalog.REFERENCE_GPU]
     factor = measured['fp32_tflops'] / (ref['fp32_tflops'] * 0.55) if measured.get('fp32_tflops') else None
+    if measured.get('thermal_throttling') is True and status == 'mismatch':
+        status = 'retest'
+        factor = None
+        detail = 'Thermal slowdown during measurement. Cool the GPU and repeat the passport.'
     return {'status': status, 'detail': detail, 'ratios': {k: round(v, 3) for k, v in ratios.items()},
             'perf_factor': round(factor, 3) if factor else None}
 

@@ -4,6 +4,7 @@ benchmark, and the timed challenge solver.
 NVML is used through `nvidia-ml-py` (import name `pynvml`) when installed. Without it the agent parses
 `nvidia-smi --query-gpu` output, which works on Windows and Linux with only the NVIDIA driver installed.
 """
+from collections import Counter
 import hashlib
 import os
 import platform
@@ -45,6 +46,7 @@ class Probe:
         self.nvml = None
         self.source = 'none'
         self.energy_base = {}
+        self.errors = Counter()
         try:
             import pynvml
             pynvml.nvmlInit()
@@ -120,11 +122,22 @@ class Probe:
     def _nvml_sample(self, i, now):
         n = self.nvml
         h = n.nvmlDeviceGetHandleByIndex(i)
-        util = n.nvmlDeviceGetUtilizationRates(h)
-        mem = n.nvmlDeviceGetMemoryInfo(h)
-        sample = {'index': i, 'at': now, 'util': util.gpu, 'mem_util': util.memory, 'mem_used_mib': mem.used / 1048576,
-                  'mem_free_mib': mem.free / 1048576}
+        sample = {'index': i, 'at': now}
+        try:
+            util = n.nvmlDeviceGetUtilizationRates(h)
+            sample.update(util=util.gpu, mem_util=util.memory)
+        except Exception:
+            self.errors['nvmlDeviceGetUtilizationRates'] += 1
+        try:
+            mem = n.nvmlDeviceGetMemoryInfo(h)
+            sample.update(mem_used_mib=mem.used / 1048576, mem_free_mib=mem.free / 1048576)
+        except Exception:
+            self.errors['nvmlDeviceGetMemoryInfo'] += 1
         for key, call in (('power_w', lambda: n.nvmlDeviceGetPowerUsage(h) / 1000), ('power_limit_w', lambda: n.nvmlDeviceGetEnforcedPowerLimit(h) / 1000),
+                          ('fan_pct', lambda: n.nvmlDeviceGetFanSpeed(h)),
+                          ('pstate', lambda: f'P{n.nvmlDeviceGetPerformanceState(h)}'),
+                          ('pcie_tx_kbs', lambda: n.nvmlDeviceGetPcieThroughput(h, n.NVML_PCIE_UTIL_TX_BYTES)),
+                          ('pcie_rx_kbs', lambda: n.nvmlDeviceGetPcieThroughput(h, n.NVML_PCIE_UTIL_RX_BYTES)),
                           ('temp_c', lambda: n.nvmlDeviceGetTemperature(h, n.NVML_TEMPERATURE_GPU)),
                           ('sm_clock_mhz', lambda: n.nvmlDeviceGetClockInfo(h, n.NVML_CLOCK_SM)),
                           ('mem_clock_mhz', lambda: n.nvmlDeviceGetClockInfo(h, n.NVML_CLOCK_MEM)),
@@ -132,6 +145,8 @@ class Probe:
                           ('ecc_dbe', lambda: n.nvmlDeviceGetTotalEccErrors(h, n.NVML_MEMORY_ERROR_TYPE_UNCORRECTED, n.NVML_VOLATILE_ECC))):
             try:
                 sample[key] = call()
+                if key == 'energy_mj':
+                    sample['energy_source'] = 'nvml'
             except Exception:
                 pass
         try:

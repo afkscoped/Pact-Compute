@@ -76,6 +76,13 @@ class Task:
         if not self.spec.get('module'):
             self.state, self.message = 'failed', 'This template has no program to run on a node.'
             return
+        policy = os.getenv('PACT_ALLOWED_TEMPLATES')
+        if policy is not None:
+            template = self.spec.get('template')
+            if (template not in {s.strip() for s in policy.split(',')}
+                    or TEMPLATES.get(template, {}).get('module') != self.spec['module']):
+                self.state, self.message = 'failed', 'Refused by local workload policy.'
+                return
         if self.spec['module'] not in ALLOWED_MODULES:
             self.state, self.message = 'failed', f'Refused: {self.spec["module"]!r} is not a workload template shipped with this agent.'
             return

@@ -104,7 +104,7 @@
    "idle": 189
   }
  },
- "fit_id": "cal-0e03699719",
+ "fit_id": "cal-6b142b991a",
  "fitter_version": 1,
  "gpus": {
   "gtx-1650": {
@@ -635,6 +635,18 @@
    "sd_10s": 0.005,
    "sd_1s": 0.0158
   },
+  "idle-hold": {
+   "autocorr_1s": 0.8,
+   "fields": {
+    "footprint": "modelled (template minimum VRAM)",
+    "shape": "modelled (bursty service load, no trace yet)",
+    "util": "modelled (template assumption, no trace yet)"
+   },
+   "footprint_mib": 512.0,
+   "mean": 0.0,
+   "provenance": "modelled",
+   "sd_1s": 0.08
+  },
   "llm-inference": {
    "autocorr_1s": 0.8,
    "fields": {
@@ -656,6 +668,18 @@
    },
    "footprint_mib": 6000.0,
    "mean": 0.88,
+   "provenance": "modelled",
+   "sd_1s": 0.00115
+  },
+  "memory-stream": {
+   "autocorr_1s": 0.0,
+   "fields": {
+    "footprint": "modelled (template minimum VRAM)",
+    "shape": "borrowed from the measured gemm-burn trace",
+    "util": "modelled (template assumption, no trace yet)"
+   },
+   "footprint_mib": 512.0,
+   "mean": 0.8,
    "provenance": "modelled",
    "sd_1s": 0.00115
   },

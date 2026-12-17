@@ -206,8 +206,18 @@ def member_units(db, member_id):
                for p in w.placement)
 
 
+def _validate_pin(db, org_id, pool, node_id):
+    if node_id is None:
+        return
+    node = db.get(Node, node_id)
+    if not node or node.org_id != org_id or (pool and node.pool != pool):
+        raise AllocationError(400, 'Choose a node in the selected pool.', 'invalid_node')
+    if _backend_for(db, org_id, node.pool) != 'embedded':
+        raise AllocationError(400, 'Pinned placement requires an embedded pool.', 'invalid_node')
+
+
 def submit(db, principal, project_id, template_name, name=None, profile=None, count=1, pool=None, grant_id=None,
-           max_seconds=None, params=None, kind=None, preemptible=None, now=None, finish_within_s=None):
+           max_seconds=None, params=None, kind=None, preemptible=None, now=None, node_id=None, verify_on=None, finish_within_s=None):
     now = now or time.time()
     project = db.get(Project, project_id)
     if not project or project.org_id != principal.org_id:
@@ -260,6 +270,22 @@ def submit(db, principal, project_id, template_name, name=None, profile=None, co
         if kind not in FLEXIBLE_KINDS:
             raise AllocationError(400, 'Only batch and training jobs can wait for a cleaner grid; interactive and inference work never waits.')
         spec['carbon'] = {'deadline_at': now + float(finish_within_s), 'flexible': True}
+    if node_id is not None:
+        _validate_pin(db, principal.org_id, spec['pool'], node_id)
+        if grant and grant.pool and grant.pool != spec['pool']:
+            raise AllocationError(400, 'Pinned node must belong to the grant pool.')
+        spec['node_id'] = node_id
+    if verify_on is not None:
+        from .reexecution import ELIGIBLE
+        if principal.role != 'admin':
+            raise AllocationError(403, 'Only an administrator may force an independent replay.')
+        if not node_id or node_id == verify_on or template_name not in ELIGIBLE or count != 1:
+            raise AllocationError(400, 'Choose two distinct physical nodes and one GPU for GEMM or embeddings.')
+        _validate_pin(db, principal.org_id, spec['pool'], verify_on)
+        source, target = db.get(Node, node_id), db.get(Node, verify_on)
+        if source.pool != target.pool or any(n.provenance != 'real' for n in (source, target)):
+            raise AllocationError(400, 'Both replay nodes must be real and in the same pool.')
+        spec['verify_on'] = verify_on
     workload = Workload(org_id=principal.org_id, project_id=project.id, member_id=principal.id, queue_id=queue.id, grant_id=grant.id if grant else None,
                         name=(name or f'{template_name}-{int(now) % 100000}')[:63], template=template_name, kind=kind, priority_class=kind,
                         preemptible=preemptible, spec=spec, status='pending', deadline_at=now + max_seconds,
@@ -291,7 +317,7 @@ def submit(db, principal, project_id, template_name, name=None, profile=None, co
     return workload
 
 
-def estimate(db, principal, project_id, template_name, profile=None, count=1, pool=None, max_seconds=None, now=None):
+def estimate(db, principal, project_id, template_name, profile=None, count=1, pool=None, max_seconds=None, now=None, node_id=None):
     """A quote for the request wizard: what a submission would hold and cost, and whether it could start now.
     Read-only (nothing is held or written). The wait outlook is a snapshot of the pool, not a promise: the scheduler
     decides at admission, and other people's work may arrive or finish first."""
@@ -315,6 +341,7 @@ def estimate(db, principal, project_id, template_name, profile=None, count=1, po
     units = unit * count
     queue = orgtree.project_queue(db, project.id)
     pool = pool or queue.pool
+    _validate_pin(db, principal.org_id, pool, node_id)
     max_seconds = int(max_seconds or tpl['minutes'][1] * 60)
     rates = settings.get(db, principal.org_id, 'rate_card')
     rate = metering.rate_cents_hour(rates, tpl['kind'], units, 1.0, False)
@@ -323,7 +350,7 @@ def estimate(db, principal, project_id, template_name, profile=None, count=1, po
     qstates, gstates, running, pending, _ = build_state(db, principal.org_id, now)
     cluster_cfg = settings.get(db, principal.org_id, 'cluster')
     elsewhere = sorted({g.pool for g in gstates if pool is None and _on_kubernetes(cluster_cfg, g.pool)})  # KAI's GPUs: only for jobs that name the pool
-    in_pool = [g for g in gstates if g.schedulable and (pool is None or g.pool == pool) and g.pool not in elsewhere]
+    in_pool = [g for g in gstates if g.schedulable and (not node_id or g.node_id == node_id) and (pool is None or g.pool == pool) and g.pool not in elsewhere]
     used = {}
     for r in running:
         for gpu_id, _start in r.placement:
@@ -360,7 +387,7 @@ def estimate(db, principal, project_id, template_name, profile=None, count=1, po
             'max_seconds': max_seconds, 'rate_cents_hour': round(rate, 2),
             'borrowed_rate_cents_hour': round(metering.rate_cents_hour(rates, tpl['kind'], units, 1.0, True), 2),
             'max_cost_cents': max_cost, 'available_cents': available, 'affordable': available >= max_cost,
-            'pool_gpus': len(in_pool), 'suitable_gpus': len(big_enough), 'free_units': round(free_units, 3), 'waiting_ahead': ahead,
+            'node_id': node_id, 'pool_gpus': len(in_pool), 'suitable_gpus': len(big_enough), 'free_units': round(free_units, 3), 'waiting_ahead': ahead,
             'queue': {'name': queue.name, 'quota': queue.gpu_quota, 'used': round(in_use, 3)}, 'borrowed': borrowed,
             'outlook': outlook, 'message': message}
 
@@ -547,7 +574,8 @@ def build_state(db, org_id, now):
                 continue
             pending.append(Request(w.id, queue.name, w.spec.get('profile', 'whole'), w.spec.get('count', 1), w.spec.get('pool'),
                                    w.preemptible, PRIORITY[w.kind][0], w.created_at,
-                                   exclude_nodes=frozenset(w.spec.get('exclude_nodes', []))))
+                                   exclude_nodes=frozenset(w.spec.get('exclude_nodes', [])),
+                                   node_id=w.spec.get('node_id'), replay_source=w.spec.get('replay_source')))
         elif w.placement:
             running.append(Running(w.id, queue.name, w.spec.get('profile', 'whole'), [(p['gpu_id'], p.get('mig_start')) for p in w.placement],
                                    w.preemptible and w.status not in STOPPING, PRIORITY[w.kind][0], w.started_at or w.admitted_at or now,
@@ -789,18 +817,21 @@ def agent_sync(db, node, payload, now=None):
 
 
 def apply_passport(db, node, passports):
+    retest = False
     for item in passports:
         gpu = db.get(Gpu, f'{node.id}:{int(item.get("index", 0))}')
         if not gpu:
             continue
         result = verification.passport_check(gpu.catalog_id, item)
         gpu.passport = {**item, 'check': result}
+        if result['status'] == 'retest':
+            retest = True
         if item.get('measured') and result.get('perf_factor'):
             gpu.perf_factor = result['perf_factor']
         if result['status'] == 'mismatch':
             gpu.health = 'suspect'
             gpu.rep_alpha, gpu.rep_beta = verification.update_reputation(gpu.rep_alpha, gpu.rep_beta, False, 2)
-    if node.lifecycle == 'burn-in':
+    if node.lifecycle == 'burn-in' and not retest:
         node.lifecycle = 'ready'
         audit_chain.append(db, node.org_id, f'agent:{node.id}', 'node.ready', 'node', node.id, passports=len(passports))
 

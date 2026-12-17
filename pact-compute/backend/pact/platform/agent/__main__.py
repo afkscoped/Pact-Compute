@@ -133,8 +133,13 @@ def cmd_enroll(args):
 def cmd_benchmark(args):
     from .gpu import Probe, benchmark
     results = []
-    for g in Probe().inventory()['gpus']:
+    probe = Probe()
+    for g in probe.inventory()['gpus']:
+        before = probe.sample()
         r = benchmark(g['index'])
+        samples = [s for s in before + probe.sample() if s['index'] == g['index']]
+        if any('thermal' in flag for s in samples for flag in s.get('throttle', [])):
+            r['thermal_throttling'] = True
         r['index'] = g['index']
         results.append(r)
         print(json.dumps(r))
@@ -187,16 +192,28 @@ def cmd_run(args):
     health = HealthProbe(probe.nvml)
     stop = threading.Event()
 
+    from .metrics import record
+
     def sampler():
+        failures = 0
+        report_at = 0.0
         while not stop.is_set():
+            started = time.monotonic()
             try:
                 rows = executor.annotate_processes(probe.sample())
                 health.observe(rows)
                 with lock:
                     samples.extend(rows)
+                record(HOME / 'metrics', list(executor.tasks.values()), rows, probe.source)
+                if getattr(probe, 'errors', None) and time.monotonic() >= report_at:
+                    report_at = time.monotonic() + 60
+                    print(f'NVML read failures: {dict(probe.errors)}', file=sys.stderr)
+                    probe.errors.clear()
             except Exception as error:  # a sensor hiccup must not stop the agent
-                print(f'telemetry error: {error}', file=sys.stderr)
-            stop.wait(1.0)
+                failures += 1
+                if failures == 1 or failures % 60 == 0:
+                    print(f'telemetry error ({failures} total): {error}', file=sys.stderr)
+            stop.wait(max(0.05, 1.0 - (time.monotonic() - started)))
 
     threading.Thread(target=sampler, daemon=True).start()
     busy_challenges = set()
@@ -277,7 +294,10 @@ def main(argv=None):
     c.add_argument('state', choices=['on', 'off'])
     sub.add_parser('status')
     args = parser.parse_args(argv)
-    return {'doctor': cmd_doctor, 'enroll': cmd_enroll, 'run': cmd_run, 'benchmark': cmd_benchmark, 'reclaim': cmd_reclaim,
+    if args.command == 'benchmark':
+        cmd_benchmark(args)
+        return 0
+    return {'doctor': cmd_doctor, 'enroll': cmd_enroll, 'run': cmd_run, 'reclaim': cmd_reclaim,
             'status': cmd_status}[args.command](args)
 
 

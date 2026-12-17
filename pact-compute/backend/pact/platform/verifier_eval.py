@@ -173,6 +173,8 @@ def trial(rng, case, attacker, cpu_ms, cpu_passport, keys):
     chain = receipts(keys['old_workload'] if replayed_receipts else workload, key)
     pem = keys['pem']
     l6_sampled = rng.random() < verification.sampling_rate(*NEW_GPU_REP)
+    if any(s.get('thermal') for s in samples):
+        pp = dict(pp, thermal_throttling=True)
     flags = {
         'L1': verification.passport_check(claimed, pp)['status'] == 'mismatch',
         'L2': challenge > deadline,

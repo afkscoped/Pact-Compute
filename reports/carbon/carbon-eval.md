@@ -1,6 +1,6 @@
 # Carbon-aware vs carbon-agnostic scheduling (2026-12-17)
 
-Digital twin, openb (Alibaba GPU cluster, real trace), 8 nodes, 36 h, offered load 0.5, grid NESO GB recorded October 2025 (real trace), half-hourly. 20 seeds, paired (same jobs and grid for both policies). Deferrable = batch and training; slack 6 h (deadline = arrival + slack + runtime). Power model calibrated:cal-0e03699719. Light configuration chosen for a laptop; see the script docstring.
+Digital twin, openb (Alibaba GPU cluster, real trace), 8 nodes, 36 h, offered load 0.5, grid NESO GB recorded October 2025 (real trace), half-hourly. 20 seeds, paired (same jobs and grid for both policies). Deferrable = batch and training; slack 6 h (deadline = arrival + slack + runtime). Power model calibrated:cal-6b142b991a. Light configuration chosen for a laptop; see the script docstring.
 
 | Measure | Result |
 |---|---|

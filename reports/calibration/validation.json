@@ -104,7 +104,7 @@
    "idle": 189
   }
  },
- "fit_id": "cal-0e03699719",
+ "fit_id": "cal-6b142b991a",
  "validation": {
   "leave_one_gpu_out": [
    {
