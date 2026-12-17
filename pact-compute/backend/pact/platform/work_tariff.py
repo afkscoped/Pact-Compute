@@ -105,8 +105,10 @@ def shadow(workload, chain, windows):
         reason = 'Require verified meter windows without overrides.'
     elif workload.verification.get('reexecution', {}).get('status') not in ('identical','equivalent'):
         reason = 'Independent replay agreement unavailable.'
+    elif workload.verification['reexecution'].get('full_output_match') is not True:
+        reason = 'Independent full artifact digest match required.'
     else:
-        return dict(status='candidate', reason='Full declared batch with matching replay summary. Individual vectors remain unchecked.',
+        return dict(status='candidate', reason='Both signed workers reported matching full output digests. Files have not been retrieved.',
                     **replay(contract, [dict(fence=workload.fence, seq=0, start=0, end=rows,
                                              status='accepted', tariff=contract.digest)]))
     return dict(status='deferred', reason=reason, posted=False, net_mc=0)

@@ -29,6 +29,31 @@ K1, K2, K3 = 0x9E3779B1, 0x85EBCA77, 0xC2B2AE3D
 ROWS_CHECKED = 8
 
 
+def embedding_evidence(result, params):
+    """Validate a signed result against the requested shape and input domain."""
+    import re
+    import json
+    import hashlib
+    if not isinstance(result, dict) or not isinstance(result.get('manifest'), dict):
+        return False
+    m = result['manifest']
+    rows = params.get('images')
+    if (type(rows) is not int or rows <= 0 or type(result.get('rows')) is not int
+            or result['rows'] != rows or type(result.get('seed')) is not int or result['seed'] != params.get('seed')
+            or m.get('version') != 1 or m.get('template') != 'embeddings' or m.get('precision') != 'fp16'
+            or m.get('preprocessing') != 'synthetic-f32-chw-224-v1'
+            or m.get('row_start') != params.get('row_start', 0) or m.get('batch') != params.get('batch_size')
+            or not all(isinstance(h, str) and re.fullmatch('[a-f0-9]{64}', h)
+                       for h in (m.get('model'), m.get('inputs'), result.get('output_sha256')))):
+        return False
+    values = result.get('summary')
+    if (not isinstance(values, list) or len(values) != min(rows,64) + min(rows-1,8)
+            or compare_results(result, result)['status'] == 'incomplete'):
+        return False
+    encoded = json.dumps([round(float(x), 6) for x in values], separators=(',', ':'), allow_nan=False)
+    return hashlib.sha256(encoded.encode()).hexdigest() == result.get('digest')
+
+
 def compare_results(a, b, rel_tol=1e-3, abs_tol=1e-12):
     """Compare signed summaries; a matching claimed digest never overrides different numbers."""
     try:
@@ -46,6 +71,9 @@ def compare_results(a, b, rel_tol=1e-3, abs_tol=1e-12):
         diffs = [abs(x - y) for x, y in zip(av, bv)]
         relative = max(d / max(abs(x), abs(y), abs_tol) for d, x, y in zip(diffs, av, bv))
         equal = all(math.isclose(x, y, rel_tol=rel_tol, abs_tol=abs_tol) for x, y in zip(av, bv))
+        if equal and ('output_sha256' in a or 'output_sha256' in b):
+            if not a.get('output_sha256') or a['output_sha256'] != b.get('output_sha256'):
+                return {'status': 'incomplete', 'reason': 'Summaries agree but full artifact digests differ or are missing. Review numerical output.'}
         identical = av == bv and bool(a.get('digest')) and a.get('digest') == b.get('digest')
         return {'status': 'identical' if identical else 'equivalent' if equal else 'mismatch',
                 'rel_diff': relative, 'abs_diff': max(diffs), 'rel_tol': rel_tol, 'abs_tol': abs_tol}

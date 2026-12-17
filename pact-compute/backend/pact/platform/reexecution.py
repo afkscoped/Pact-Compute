@@ -71,6 +71,29 @@ def _dispute(db, original, comparison):
         'reexecution_mismatch', 'critical', f'workload {original.id}', reason, comparison=comparison))
 
 
+def independent_devices(db, jobs):
+    from cryptography.hazmat.primitives.serialization import load_pem_public_key
+    from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
+    devices, keys, nodes = set(), set(), set()
+    for job in jobs:
+        placement = job.placement[0]
+        gpu = db.get(Gpu, placement['gpu_id'])
+        node = db.get(Node, placement['node_id'])
+        if (not gpu or not node or gpu.node_id != node.id or node.org_id != job.org_id
+                or not node.public_key or not (gpu.uuid or '').strip()):
+            return False
+        try:
+            key = load_pem_public_key(node.public_key.encode())
+        except (ValueError, TypeError):
+            return False
+        if not isinstance(key, Ed25519PublicKey):
+            return False
+        keys.add(key.public_bytes_raw())
+        devices.add(gpu.uuid.strip().casefold())
+        nodes.add(node.id)
+    return len(keys) == len(devices) == len(nodes) == len(jobs)
+
+
 def completed(db, w, base=None):
     """Called once by finish; final state plus persisted marker makes duplicate reports harmless."""
     if w.kind == 'verification':
@@ -83,23 +106,27 @@ def completed(db, w, base=None):
         if w.status != 'succeeded':
             _record(db, original, status='incomplete', reason=f'Re-execution {w.status}')
             return
+        first = db.get(Workload, current['first_run']) if current.get('first_run') else None
+        if current.get('first_run') and (not first or first.org_id != original.org_id
+                                         or first.spec.get('reexecution_of') != original.id):
+            _record(db, original, status='inconclusive', reason='Missing first replay.', blame_assigned=False)
+            return
         if original.template == 'embeddings' and original.provenance == 'real':
-            for job in (original, w):
-                result = job.verification.get('result') or {}
-                manifest = result.get('manifest') or {}
-                params = original.spec.get('params', {})
-                if (not isinstance(manifest, dict) or manifest.get('version') != 1
-                        or manifest.get('template') != original.template or manifest.get('precision') != 'fp16'
-                        or manifest.get('batch') != params.get('batch_size')
-                        or result.get('rows') != params.get('images') or result.get('seed') != params.get('seed')
-                        or not job.verification.get('receipts_ok') or not manifest.get('inputs') or not manifest.get('model')
-                        or not result.get('output_sha256')):
+            jobs = [original, w] + ([first] if first else [])
+            for job in jobs:
+                if (job.provenance != 'real' or job.status != 'succeeded' or len(job.placement) != 1
+                        or job.verification.get('receipts_ok') is not True
+                        or not verification.embedding_evidence(job.verification.get('result'), original.spec['params'])):
                     _record(db, original, status='incomplete', reason='Missing signed embedding manifest or incomplete batch.')
                     return
+            if not independent_devices(db, jobs):
+                _record(db, original, status='incomplete', reason='Independent physical workers required.')
+                return
         comparison = verification.compare_results(original.verification.get('result'), w.verification.get('result'))
+        if original.template == 'embeddings' and original.provenance == 'real' and comparison['status'] in ('identical', 'equivalent'):
+            comparison['full_output_match'] = True
         node = w.placement[0]['node_id'] if w.placement else None
         if current.get('first_run'):
-            first = db.get(Workload, current['first_run'])
             other = verification.compare_results(first.verification.get('result'), w.verification.get('result'))
             if 'incomplete' in (comparison['status'], other['status']):
                 _record(db, original, status='inconclusive', node=node, blame_assigned=False,

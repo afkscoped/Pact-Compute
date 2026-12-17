@@ -46,6 +46,8 @@ A checked item means the named artifact or observation exists. An unchecked item
 
 - [x] Offline implementation - Persistent work journal sandbox. Migration 0011 adds append-only close and linked cumulative refund entries. Inspect an embedding job in Workloads. SQLite concurrency, interruption and tamper tests passed. Disposable PostgreSQL 16 upgrade, empty downgrade, upgrade and five integration tests passed. No wallet cutover or signed tariff agreement. Rehearse all three modes per presenter.
 
+- [x] Offline implementation - T06 physical replay acceptance. Equivalent summaries with different file digests now abstain. Automatic embedding acceptance checks the manifest, summary hash, full artifact digest and unique agent keys, nodes and GPU UUIDs across all votes. Forty-four targeted tests passed. Worker claims still need artifact retrieval and hardware validation. Rehearse all three demos per member.
+
 ## 1. Test register first
 
 ### 1.1 Freeze the reference before changes
