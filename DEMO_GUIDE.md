@@ -115,7 +115,12 @@ Notes
    - Other sentences stay as notes. Nothing is guessed.
 4. **Publish** → the offer shows "Owner's rules: at most 4 h per booking, at most 1 GPU(s) per booking" and
    "Free: all 4 GPU(s)".
-5. Already live on the demo server → an offer on `twin` at 2.0 credits per GPU-hour, 4 GPUs (its terms do not set a
+5. **Where it shows up after publishing**
+   - Owner (`demo-producer`) → **Offers and agreements** → panel **GPU offers** → the new row: pool, price, GPUs,
+     "until …", the owner's rules, "Free: all N GPU(s)".
+   - Students, researchers and admins → **My compute → Contract agreements** → same **GPU offers** panel, and the offer is in the **Offer** dropdown of **Write an agreement**.
+   - Admin → **Control room → Contract agreements** (same page) and **Integrity** (price changes are audited).
+6. Already live on the demo server → an offer on `twin` at 2.0 credits per GPU-hour, 4 GPUs (its terms do not set a
    per-booking limit; publish a new one as above to show the rules).
 
 **Using (consuming) an offer, and no double booking**
@@ -127,13 +132,27 @@ Notes
    - asking for more hours than the owner's limit → red: "The owner allows at most 4 h per booking".
    - the offer's GPUs already booked in those hours → red: "1 of the offer's 1 GPU(s) are already booked in this
      window (project vision-lab until 18 Dec 11:00); 0 left". Pick a later start or fewer GPUs.
-4. **Propose** → as `demo-producer` → **Accept** → a grant is created → the student's jobs on that pool run under it.
-5. Two people cannot hold the same GPUs at the same time:
+4. **Propose** → look:
+   - Student → same page → panel **Your agreements** → the row says "Clauses compiled, awaiting the producer".
+   - Owner → **Offers and agreements** → **Your agreements** → the same row with **Accept** / **Decline**.
+5. Owner → **Accept** → look:
+   - **Your agreements** → "Active: the grant is running"; open it → **Agreement protocol** (Drafted → Compiled →
+     Accepted → Activated) and **Clause compliance** (each clause kept or broken).
+   - **GPU offers** → "Booked: 1 GPU(s) by vision-lab until …; N of M free now".
+   - Student → **Grants and quotas** → panel **Time-bound grants** → a new active grant on that pool.
+6. Student runs work on it → **Request a GPU** → Pool = the offer's pool → **Submit** → look:
+   - **Workloads** → panel **Workload list** → the job, its machine (`dgx-a`/`dgx-b` for `twin`), "simulated" or "real".
+   - Open the job → **Placement and progress**, **Live metrics**, **Verification**, **Metering lines** (charged at the
+     offer's price).
+   - Student → **Overview** → panel **Credits by project** → credits go down.
+   - Owner → **My GPUs** → "earned …" goes up; admin → **Usage and budgets** → **Project credits** and **GPU usage by
+     project**.
+7. Two people cannot hold the same GPUs at the same time:
    - while one booking holds them, a second proposal for the same hours is refused;
    - if two were proposed before either was accepted, the owner can accept only the first; the second is refused
      with who holds the GPUs and until when.
-6. The offer list always shows "Booked: 1 GPU(s) by vision-lab until …; 3 of 4 free now".
-7. Already live on the demo server → `priya` has an active agreement on the `twin` offer, and an embeddings job ran
+8. The offer list always shows "Booked: 1 GPU(s) by vision-lab until …; 3 of 4 free now".
+9. Already live on the demo server → `priya` has an active agreement on the `twin` offer, and an embeddings job ran
    under it.
 
 **How the simulated numbers are made (and why they are believable)**
@@ -177,8 +196,9 @@ simulator was checked against our real GPUs (**Why these simulated numbers**), i
 2. **Use sample drawings** → tick `Lab RTX (real GPU)` → tick consent → **Run**.
 3. About 20 s → each picture's label, which machine did it, the duplicate drawing spotted.
 4. Upload one phone photo → same steps (large photos are shrunk automatically).
-5. **Workloads** → open the job → **Placement and progress** → **Heat and pacing** (temperature, batch size, normal /
-   paced / cooldown) → **Verification** → **Metering lines**.
+5. Look → same page → panel **Image results** (label per picture, machine, duplicates) → then **Workloads** → open
+   the job → **Placement and progress** → **Heat and pacing** (temperature, batch size, normal / paced / cooldown) →
+   **Verification** → **Metering lines**. Owner's side → **My GPUs** → the machine's jobs and "earned".
 6. Say → "The owner set a 75 °C stop. Jobs slow down as the card warms and stop at the limit."
 7. Delete the images when done (**Delete images**).
 
@@ -229,7 +249,11 @@ simulator was checked against our real GPUs (**Why these simulated numbers**), i
 
 **Step 9: classic exchange (optional, 3 min)**
 1. As `demo-consumer` (Consumer) → **GPU exchange** → an offer → **Request quote** → pick the agreement → **Get quote**
-   (maximum charge, expiry) → **Confirm reservation** (maximum held) → **Bookings** → receipt.
+   (maximum charge, expiry) → **Confirm reservation** (maximum held) → look:
+   - **Bookings** → **Booking history** → the new booking → open it → **Shared usage receipt**.
+   - **Job queue** → the job running on the real GPU → **Credits** → the hold, then the final charge.
+   - Seller side (`demo-producer`) → **Compute capacity** → **Publish capacity** is where classic-exchange slots are
+     published; they then appear to buyers on **GPU exchange** → **Capacity offers**.
 2. Say → "The booking holds the maximum; only the time used is paid."
 
 ## 6. Lending a GPU, and presenting from a teammate's laptop
@@ -275,6 +299,22 @@ simulator was checked against our real GPUs (**Why these simulated numbers**), i
 ## 7. Every tab explained
 
 Each row: what it shows → what to do → what to say. The page's own **How to use this page** box has the same steps.
+
+**After an action, where to look**
+
+| You did | Look here next |
+|---|---|
+| Published an offer (owner) | Offers and agreements → **GPU offers**; students see it in Contract agreements → **GPU offers** and the **Offer** dropdown |
+| Proposed an agreement (student) | Contract agreements → **Your agreements** (student and owner) |
+| Accepted it (owner) | **Your agreements** → Active; **GPU offers** → Booked; student's **Grants and quotas → Time-bound grants** |
+| Submitted a job | **Workloads → Workload list** → open it: **Placement and progress**, **Live metrics**, **Verification**, **Metering lines** |
+| Job charged | Student: **Overview → Credits by project**; owner: **My GPUs** "earned"; admin: **Usage and budgets** |
+| Ran private images | Private images → **Image results**; then Workloads for the job |
+| Added a person / put them in a project | People and access → **Directory** / **Project membership**; their own login then shows the project |
+| Granted GPUs (admin) | **Grants and quotas → Time-bound grants**; Control room queue and **Allocation timeline** |
+| Booked on the classic exchange | **Bookings → Booking history** → receipt; **Job queue**; **Credits** (hold, then charge) |
+| Published classic-exchange capacity (owner) | **Compute capacity → Publish capacity**; buyers see it on **GPU exchange → Capacity offers** |
+| Started GPU lending on a laptop | **Whole fleet** / **GPU fleet** → the machine Ready; **Private images → Choose machines** → "Ready for private files" |
 
 ### Top bar
 
