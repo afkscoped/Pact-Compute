@@ -167,8 +167,8 @@ Notes
 | Demand and waiting times in the digital twin | The real Alibaba GPU-cluster trace (`openb`) |
 | Carbon | Real NESO grid carbon history |
 
-Not from a dataset → the jobs on the live `twin` pool are the ones people submit (plus two long demo jobs running
-now: `bert-finetune-long-demo` on 2 GPUs, `llm-inference-long-demo` on 1).
+Not from a dataset → the jobs on the live `twin` pool are the ones people submit (plus long demo jobs so the
+simulated tiles are busy: `bert-finetune-long-demo` on 2 GPUs and `llm-inference-all-day-demo` on 1, on Workloads).
 
 **How to read the results**
 
