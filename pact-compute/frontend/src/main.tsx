@@ -17,7 +17,7 @@ import { cn } from './lib/cn';
 import { describeNotice } from './live';
 import { useLiveStatus, useNotices } from './v2';
 import { StatusDot } from './ui/kit';
-import { homeFor, matchNav, navFor, resolveRoute, workspaceFor, workspacesFor, type NavDef, type WorkspaceId } from './workspaces';
+import { homeFor, matchNav, mayOpen, navFor, resolveRoute, workspaceFor, workspacesFor, type NavDef, type WorkspaceId } from './workspaces';
 import '@xyflow/react/dist/style.css';
 import './generated/tailwind.css';
 
@@ -442,12 +442,12 @@ function Shell({ user, logout }: { user: User; logout: () => Promise<void> }) {
           <Tooltip label="Search pages and actions (Ctrl K)" side="bottom"><Button variant="ghost" size="icon" aria-label="Open command palette" onClick={() => setPalette(true)}><Search size={17} /></Button></Tooltip>
           {user.role !== 'consumer' && <span className="hidden items-center gap-1.5 whitespace-nowrap text-xs text-muted 2xl:flex"><i className={cn('inline-block h-2 w-2 rounded-full bg-muted', online && 'bg-success shadow-[0_0_10px_var(--success)]')} />{online ? 'GPU connected' : 'GPU offline'}</span>}
           <span className="hidden rounded-md border border-border px-2 py-0.5 font-mono text-[11px] text-muted xl:inline">{data?.config.database ?? 'connecting'}</span>
-          <Suspense fallback={null}><CreditChip /></Suspense>
+          {mayOpen('/credits', user.role) && <Suspense fallback={null}><CreditChip /></Suspense>}
           <Tooltip label={theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'} side="bottom"><Button variant="ghost" size="icon" onClick={flipTheme} aria-label={theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'}>{theme === 'dark' ? <Sun size={17} /> : <Moon size={17} />}</Button></Tooltip>
           <UserMenu user={user} theme={theme} onTheme={flipTheme} signOut={() => void signOut()} signingOut={signingOut} />
         </div>
       </header>
-      <main className="main animate-fade-in" id="main-content" tabIndex={-1} ref={mainRef} key={visibleRoute}>{error && !route_.startsWith('/platform') && !['/compute', '/compute/cluster', '/compute/images', '/lab/checks', '/lab/demo', '/compute/request', '/machines', '/control', '/control/timeline', '/control/builder', '/lab', '/lab/carbon', '/lab/calibration'].includes(route_) && <Notice>{error}</Notice>}<Suspense fallback={<PageSkeleton />}>{screen ?? (!error && <PageSkeleton />)}</Suspense></main>
+      <main className="main animate-fade-in" id="main-content" tabIndex={-1} ref={mainRef} key={visibleRoute}>{error && !route_.startsWith('/platform') && !['/compute', '/compute/cluster', '/compute/images', '/lab/checks', '/lab/demo', '/compute/request', '/machines', '/control', '/control/timeline', '/control/builder', '/lab', '/lab/carbon', '/lab/calibration'].includes(route_) && <Notice>{error}</Notice>}<Suspense fallback={<PageSkeleton />}>{!mayOpen(visibleRoute, user.role) ? <Notice>This page is not part of the {user.role} role. Use the menu on the left for the pages you can use; an administrator can change your role on People and access.</Notice> : screen ?? (!error && <PageSkeleton />)}</Suspense></main>
     </div>
     <Toaster theme={theme} position="bottom-right" richColors closeButton toastOptions={{ className: 'font-sans' }} />
   </div></TooltipProvider></HelpProvider>;

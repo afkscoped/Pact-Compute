@@ -84,7 +84,7 @@ export function AgreementsPage({ role }: { role: string }) {
               <Button size="sm" variant="danger" onClick={() => void act('Offer withdrawn', () => send('POST', `/offers/${o.id}/withdraw`), reload)}>Withdraw</Button></div>}
           </Card>)}</div>}
       </Panel>
-      {producer ? <OfferForm onDone={reload} /> : <Composer offers={(offers ?? []).filter(o => o.status === 'open')} me={me ?? null} onDone={id => { reload(); setSelected(id); }} />}
+      {producer ? <OfferForm onDone={reload} me={me ?? null} /> : <Composer offers={(offers ?? []).filter(o => o.status === 'open')} me={me ?? null} onDone={id => { reload(); setSelected(id); }} />}
     </div>
     {producer && <Composer offers={(offers ?? []).filter(o => o.status === 'open')} me={me ?? null} onDone={id => { reload(); setSelected(id); }} />}
     <Panel title="Your agreements" subtitle="Each follows the agreement protocol: drafted, compiled, accepted, active, then completed or breached.">
@@ -104,8 +104,11 @@ export function AgreementsPage({ role }: { role: string }) {
   </Page>;
 }
 
-function OfferForm({ onDone }: { onDone: () => void }) {
-  const [form, setForm] = useState({ pool: '', profile: 'whole', max_count: 1, rate_credits_hour: 1.5, hours: 72, terms: '' });
+function OfferForm({ onDone, me }: { onDone: () => void; me: Me | null }) {
+  const pools = [...new Set((me?.nodes ?? []).map(n => n.pool).filter(Boolean))] as string[];
+  const [form, setForm] = useState({ pool: '', profile: 'whole', max_count: 1, rate_credits_hour: 1.5, hours: 72,
+    terms: 'Spare time on a lab GPU. Short jobs preferred; the owner can take it back when needed.' });
+  useEffect(() => { if (pools.length && !form.pool) setForm(f => ({ ...f, pool: pools[0] })); }, [pools.join(), form.pool]);
   async function submit(event: FormEvent) {
     event.preventDefault();
     await act('Offer published', () => send('POST', '/offers', form), onDone);
@@ -113,7 +116,9 @@ function OfferForm({ onDone }: { onDone: () => void }) {
   return <Panel title="Offer GPUs" subtitle="Offer a pool whose machines are all yours, at a price per GPU-hour, for a time window.">
     <form className="stack" onSubmit={submit}>
       <div className="grid grid-cols-3 gap-2">
-        <Field label="Pool"><input required value={form.pool} onChange={e => setForm({ ...form, pool: e.target.value })} /></Field>
+        <Field label="Pool" hint="The pool your own machines are in.">{pools.length
+          ? <select required value={form.pool} onChange={e => setForm({ ...form, pool: e.target.value })}>{pools.map(p => <option key={p}>{p}</option>)}</select>
+          : <input required value={form.pool} placeholder="campus" onChange={e => setForm({ ...form, pool: e.target.value })} />}</Field>
         <Field label="Share"><select value={form.profile} onChange={e => setForm({ ...form, profile: e.target.value })}>{['whole', 'fraction-0.5', 'fraction-0.25'].map(p => <option key={p}>{p}</option>)}</select></Field>
         <Field label="Up to"><input type="number" min={1} max={64} value={form.max_count} onChange={e => setForm({ ...form, max_count: Number(e.target.value) })} /></Field>
       </div>
@@ -122,7 +127,8 @@ function OfferForm({ onDone }: { onDone: () => void }) {
         <Field label="Available for (hours)"><input type="number" min={1} max={4320} value={form.hours} onChange={e => setForm({ ...form, hours: Number(e.target.value) })} /></Field>
       </div>
       <Field label="Notes for consumers" hint="Optional, shown with the offer."><input value={form.terms} maxLength={400} onChange={e => setForm({ ...form, terms: e.target.value })} /></Field>
-      <Button type="submit" variant="primary">Publish offer</Button>
+      {!pools.length && <Notice>You have no machines yet: connect a GPU on My GPUs first. Admins can type an existing pool name such as campus.</Notice>}
+      <Button type="submit" variant="primary" disabled={!form.pool}>Publish offer</Button>
     </form>
   </Panel>;
 }
@@ -142,6 +148,7 @@ function Composer({ offers, me, onDone }: { offers: Offer[]; me: Me | null; onDo
   }
   return <Panel title="Write an agreement" subtitle="Write what your project needs, one requirement per sentence. Check it first: each sentence is compiled or rejected with a reason.">
     {!offers.length ? <Empty title="No open offers">An agreement is written against a GPU owner's offer.</Empty> :
+      !projects.length ? <Empty title="You are not in a project">Agreements are written by a project's members. Sign in as a researcher (for example asha or sashank), or ask an administrator to add you to a project on People and access.</Empty> :
       <form className="stack" onSubmit={propose}>
         <div className="grid grid-cols-3 gap-2">
           <Field label="Offer"><select value={form.offer_id} onChange={e => setForm({ ...form, offer_id: e.target.value })}>{offers.map(o => <option key={o.id} value={o.id}>{o.pool} · {num(o.rate_credits_hour, 2)}/GPU-h · {o.producer}</option>)}</select></Field>

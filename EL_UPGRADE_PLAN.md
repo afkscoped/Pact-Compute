@@ -154,7 +154,7 @@ Tests: the fit is reproducible from fixed inputs; the validation errors are writ
   - a refused request with its reason (shield);
   - a fully verified job with a work-based bill.
 - [ ] Demo logins: keep the existing accounts (admin, demo-producer, priya, demo-consumer, demo-consumer-2, asha, meera, ravi, reviewers). Add one producer that owns A's GPU (`nithesh`), so the producer view shows a real remote GPU.
-- [ ] Update `DEMO_CHEATSHEET.md` and `TEAMMATE_B_DEMO.md` with the new defaults.
+- [ ] Update `DEMO_GUIDE.md` and `TEAMMATE_B_DEMO.md` with the new defaults.
 
 ## 4. Explainable AI everywhere, at NLP-EL depth (points 4 and 25) · P0 on the demo path, P1 on everything else
 

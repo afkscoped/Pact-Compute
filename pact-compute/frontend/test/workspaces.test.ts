@@ -11,7 +11,7 @@ test('every role has its home workspace and the Lab', () => {
     assert.ok(mine.some(w => w.id === 'lab'), role + ' has the Lab');
   }
   assert.deepEqual(workspacesFor('consumer').map(w => w.id), ['compute', 'lab']);
-  assert.deepEqual(workspacesFor('producer').map(w => w.id), ['compute', 'machines', 'lab']);
+  assert.deepEqual(workspacesFor('producer').map(w => w.id), ['machines', 'lab']);
   assert.deepEqual(workspacesFor('auditor').map(w => w.id), ['control', 'lab']);
   assert.equal(homeFor('admin'), '/control');
   assert.equal(homeFor('consumer'), '/compute');
@@ -38,11 +38,24 @@ test('routes resolve to their workspace and nav entry', () => {
   assert.equal(workspaceFor('/control/builder', 'operator', 'compute'), 'control');
   assert.equal(workspaceFor('/platform/workloads', 'admin', 'compute'), 'compute', 'a page in two workspaces stays in the current one');
   assert.equal(workspaceFor('/platform/workloads', 'admin', 'lab'), 'compute', 'else the first workspace that lists it');
-  assert.equal(workspaceFor('/campus/audit', 'consumer', 'compute'), 'lab');
+  assert.equal(workspaceFor('/campus/audit', 'researcher', 'compute'), 'lab');
   assert.equal(workspaceFor('/bookings/abc', 'consumer', 'compute'), 'lab');
   assert.equal(workspaceFor('/nowhere', 'consumer', 'compute'), 'compute');
   assert.equal(workspaceFor('/nowhere', 'consumer', 'machines'), 'compute', 'a workspace the role lacks is never kept');
   const compute = navFor(WORKSPACES[0], 'consumer');
   assert.equal(matchNav(compute, '/platform/workloads/w-123')?.path, '/platform/workloads');
   assert.equal(matchNav(compute, '/compute/request')?.path, '/compute/request');
+});
+
+test('each role opens only the pages it needs', async () => {
+  const { mayOpen } = await import('../src/workspaces.ts');
+  for (const page of ['/campus/audit', '/lab/evidence', '/research', '/control', '/platform/people'])
+    for (const role of ['producer', 'consumer']) assert.equal(mayOpen(page, role), false, role + ' ' + page);
+  assert.equal(mayOpen('/machines', 'producer'), true);
+  assert.equal(mayOpen('/compute', 'producer'), false);
+  assert.equal(mayOpen('/market', 'consumer'), true);
+  assert.equal(mayOpen('/lab/evidence', 'researcher'), true);
+  assert.equal(mayOpen('/platform/people', 'researcher'), false);
+  assert.equal(mayOpen('/platform/people', 'admin'), true);
+  assert.equal(mayOpen('/bookings/abc', 'consumer'), true, 'detail pages under an allowed list');
 });

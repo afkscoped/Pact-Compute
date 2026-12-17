@@ -1,232 +1,366 @@
-# PACT-Compute / PACT-Campus — demo guide
+# PACT-Compute demo guide (the only one you need)
 
-**18 December: the short step-by-step for today is [DEMO_TODAY.md](DEMO_TODAY.md).**
+Updated 18 December 2026. Simple steps, in order. `→` means "then".
 
-**For the evaluation, start with [DEMO_CHEATSHEET.md](DEMO_CHEATSHEET.md):** logins and the exact values to type on each tab, and how Teammate A adds his GPU.
-
-How to start the project, what every tab does, a role-by-role demo script, and the methodology and novelty to explain to the teacher.
-
----
-
-## 1. Start and stop (three files in the project folder)
-
-| Double-click | What it does |
-| --- | --- |
-| `run-demo.cmd` | Builds and starts everything (website, background worker, GPU runner) and opens http://127.0.0.1:8767. First run takes 5–10 minutes (installs packages); later runs take about a minute. |
-| `demo-accounts.cmd` | Shows the usernames, passwords and which **Workspace** to pick for each. Never show this window on the projector. |
-| `stop-demo.cmd` | Stops the services. Accounts, jobs and results are kept. |
-
-From PowerShell anywhere:
-
-```powershell
-& 'C:\Users\raddo\Documents\main el 5th sem\run-demo.cmd'
-```
-
-Useful options: `run-demo.cmd -NoBrowser` (do not open a browser), `-NoGpu` (no GPU runner; jobs will not execute), `-Refresh` (reinstall everything if something is broken). Logs: `pact-compute\.local\faculty-demo\*.log`.
-
-The demo uses its own local database (`pact-compute\.local\faculty-demo\demo.db`), so it needs no internet, no Groq key and no cloud database. Start it **before** class and keep the laptop on charge.
-
-### Accounts
-
-| Username | Workspace to pick at sign-in | Role in the story |
-| --- | --- | --- |
-| `admin` | Operations and research | Runs the platform: sees everything, approves rules, grants credits, runs research |
-| `demo-producer` | Producer (GPU owner) | A lab that owns the RTX 4050 and rents it out |
-| `demo-consumer` | Consumer (student) | A student (Vision Lab) who books GPU time |
-| `demo-consumer-2` | Consumer (student) | A second student (Research Studio) — for the "two people want the same slot" race |
-| `demo-reviewer`, `demo-reviewer-2` | Operations and research | Faculty/TA who approve each student workspace's agreements |
-| `asha`, `ravi`, `meera` | Operations and research | GPU platform researchers (Vision lab, NLP lab) with projects, credits, grants and running workloads |
-| `priya` | Consumer (student) | The student on the GPU platform (Vision lab project, credits): requests GPUs and proposes contract agreements. `demo-consumer` belongs to a separate buyer organisation and uses the classic GPU exchange |
-
-**GPU platform (Phase 2).** On first start the launcher also seeds the GPU platform: a Computer Science department with Vision lab and NLP lab, 12 simulated GPUs (8 × A100, 4 × H100), a grant, a shield rule, seven workloads and a digital-twin run; the researcher passwords are shown by `demo-accounts.cmd`. If a CUDA PyTorch environment exists (`pact-compute\.venv-agent`, or set `PACT_DEMO_AGENT_PYTHON` to its `python.exe`), the laptop's own GPU joins the same fleet as node **Lab RTX (real GPU)**, owned by `demo-producer` in pool `campus`, and `demo-producer` publishes an offer for it, so real and simulated GPUs are scheduled side by side.
-
-Use **separate browser profiles** for each person (for example Edge = admin, Chrome = consumer, Edge second profile = producer). Private windows of the same browser can share a login.
+Contents: 1 Before you start · 2 The idea · 3 Logins · 4 Real vs simulated GPUs · 5 The demo, step by step ·
+6 Lending a GPU and presenting from a teammate's laptop · 7 Every tab explained · 8 Admin command line ·
+9 Numbers to quote · 10 Methodology and novelty · 11 If something goes wrong
 
 ---
 
-## 2. The project in plain words
+## 1. Before you start (10 minutes)
 
-Many colleges have GPUs sitting idle in labs and research rooms while students struggle to get GPU time before deadlines. PACT turns this into a small **campus GPU market that runs on credits (not money)**:
+1. Sohan's laptop: plugged in → Tailscale connected → server running.
+2. Check the server is up: open `http://127.0.0.1:8767` (on Sohan's laptop) or `https://sohlappy77.taila1eba6.ts.net`
+   (any team laptop on Tailscale).
+3. If it is not running, open PowerShell in `pact-compute` → set the GPU limit → start:
 
-- A **producer** (a lab that owns a GPU) publishes when its GPU is free and the price in credits per GPU-hour.
-- A **consumer** (a student) gets a weekly credit allowance, asks for a quote, books the slot, and the job really runs on the GPU.
-- Every booking must follow written **rules** (lab notices, course rules, service agreements). The system turns the English rules into machine-checkable logic and checks them before and during execution.
-- Because owners can price automatically (bots, reinforcement-learning agents, even LLMs), the project **audits the pricing bots**: it learns each bot's behaviour as a state machine and checks whether it is secretly colluding (punishing anyone who lowers prices) or would break a rule.
+   ```powershell
+   $env:PACT_OWNER_TEMP_C = '75'; $env:PACT_ALLOW_PRIVATE_FILES = '1'
+   ```
 
-One sentence for the teacher: *"PACT is a campus GPU credit market where English rules are compiled into automata that check every booking, and pricing bots are themselves learned as automata so we can detect collusion and predict rule violations before they happen."*
+   ```powershell
+   .\.venv\Scripts\python.exe scripts\demo.py --no-browser
+   ```
 
----
+   Without the first line, Sohan's RTX 4050 accepts no jobs (safety rule). Stop with
+   `.\.venv\Scripts\python.exe scripts\demo.py --stop`. Data and accounts are kept.
+4. Passwords: double-click `demo-accounts.cmd`, or open `pact-compute\.local\faculty-demo\PASSWORDS.md` on Sohan's
+   laptop. **Never on the projector, never in a chat.**
+5. Open one browser window per login (separate browser profiles, or Edge + Chrome). Switching login → sign out first.
+6. Keep **Plain English: on** (top bar). Every page then opens with **How to use this page** (purpose → numbered steps
+   for your role → how to read it → where the numbers come from), and every panel has **In plain words**.
+7. Light theme (sun icon) reads better on a projector.
 
-## 3. What every tab does
+## 2. The idea in plain words
 
-Tabs are grouped in the left sidebar. Producers and consumers see only the tabs relevant to them; admin sees all. **Ctrl+K** opens a search box to jump to any page. The top bar shows the **Plain English on/off** switch, GPU status, the database, your credit balance and a light/dark switch.
+- Problem → labs have GPUs sitting idle, students have none before deadlines.
+- PACT → a college GPU-sharing platform that runs on **credits** (not money):
+  - owners **lend** GPUs → a **fair scheduler** shares them between projects →
+  - every job is **verified** (was the GPU work real?) → only verified time is **billed** → the owner is **paid**.
+- Safety → the owner's laptop is protected: jobs slow down as the GPU warms and stop at the owner's temperature limit.
+- Rules → plain-English agreements become checkable rules; pricing bots are checked for **collusion**.
+- One sentence: *"PACT shares a college's GPUs fairly, proves the work was real before charging for it, and checks the
+  rules and the pricing bots automatically."*
 
-**Explanations everywhere.** With Plain English on (the default, for every login), each page opens with a *How to use this page* box (what it is for, numbered steps for your role, how to read it, where the numbers come from), and every box on the page has an *In plain words* line with a *How to read this* expander, a data badge (Real data / Live measurement / Modelled / Generated test set) and hover definitions for technical words. Table columns have a **?** with their meaning. Turn it off for a clean view during a fast demo.
+## 3. Logins: who sees what
 
-### Start here
+Each role sees only what it needs (the menu and the pages are limited per role; the server checks every request too).
 
-| Tab | Who sees it | What it shows / does |
-| --- | --- | --- |
-| **Learn** | everyone | Step-by-step guides for admin, GPU owner, student and reviewer (your own role first, each step with a *Go there* button); how to read every research result; **where the data comes from** (what is real, modelled or generated, and the exact steps that turn the real Alibaba GPU trace into demand); how to read charts; a searchable dictionary of 85 terms. New accounts land here. |
+| Login | Role | Pick at sign-in | Sees | Use it to show |
+|---|---|---|---|---|
+| `admin` | Administrator | Operations and research | Everything: My compute, My machines, Control room, Lab | Running the platform, people, credits, research |
+| `sashank`, `nithesh` | Researcher, **RTX Lab** | Operations and research | My compute + research pages; no Control room, no People | A student running work on **real** GPUs |
+| `asha`, `meera` | Researcher, Vision lab | Operations and research | Same, but only Vision lab's jobs | Projects are kept apart (simulated GPUs) |
+| `ravi` | Researcher, NLP lab | Operations and research | Only NLP lab's jobs | Same, second lab |
+| `priya` | Student (consumer), Vision lab | Consumer | My compute + the classic exchange | A student with credits but no GPU |
+| `demo-producer` | GPU owner | Producer | My machines + exchange pages they sell on | Lending a GPU, setting a price, getting paid |
+| `demo-consumer`, `demo-consumer-2` | Buyers (a separate organisation) | Consumer | Classic exchange only | Booking GPU time; two people racing for one slot |
+| `demo-reviewer`, `demo-reviewer-2` | Faculty or TA | Operations and research | Exchange approvals + research pages | Approving agreements |
 
-### Workspace
+Notes
+- `demo-producer` is the registered owner of the real GPUs `Lab RTX` and Nithesh's GTX 1650 → platform payouts for
+  jobs on them go to its wallet.
+- `demo-consumer`, `demo-reviewer` belong to a separate buyer organisation → they never see the platform's projects.
+- `sashank`, `nithesh` have temporary passwords → they must change them at first sign-in.
+- Typing the address of a page outside your role → "This page is not part of the … role".
 
-| Tab | Who sees it | What it shows / does |
-| --- | --- | --- |
-| **Overview** (consumer: **Home**) | admin, consumer | Dashboard: GPU connected or not, running jobs, approved agreements, recent experiments. |
-| **GPU exchange** | everyone | The market. Producers **Publish capacity** (pick GPU, time window, price). Consumers browse offers, **Request quote**, then **Confirm reservation**. |
-| **Bookings** | everyone | Every reservation from your side: status (reserved → running → succeeded), max charge, actual usage, shared receipt. The producer sees the same booking but **without** the student's job name or files (privacy). |
-| **Job queue** | admin, consumer | Each GPU job's life: admitted → leased → running → finished, its output file (image embeddings) and its audit evidence. **Submit GPU job** is reached from here. |
-| **Agreements** | admin, consumer | Paste rules in English → **Extract rules** → each rule appears with the exact source text it came from → a reviewer **Approves**. Vague rules (e.g. "finish by 17:00" with no date/timezone) are blocked instead of guessed. |
-| **Compute capacity** | admin, producer | The GPU runners: online/offline, memory, health; pause new work on a GPU. |
-| **Credits** | everyone | The wallet. Students: available, held for bookings, weekly grant, and a ledger of every grant/hold/charge. Producers: credits earned. Admin: **Grant to all students** (e.g. extra credits before a deadline week). |
-| **Team** | everyone | Invite people with a code, join a workspace, see members. |
-| **Incidents** | admin | Problems needing a human: a GPU that went silent mid-job, rejected outputs, adjustment requests. |
-| **Explainable AI** | everyone | Guides and explanations: why a job was placed where it was, step-by-step traces, the pricing agents' Q-tables and state machines, publication charts. |
+**Two credit pots (not a bug)**
+- Coin chip in the top bar (e.g. **150.00 cr** for admin) → your personal wallet in the classic exchange.
+- "Credits available" on My compute (e.g. **1,605** for admin) → the credits of your **projects** on the platform.
 
-### Campus research (the new research contribution)
+## 4. Real vs simulated GPUs
 
-| Tab | What it shows / does |
-| --- | --- |
-| **Campus overview** | Realistic campus GPU supply: sourced data for IIT GPU clusters (e.g. IIT Bombay PARAM Rudra, 60 × A100) plus estimates for lab desktops, research workstations and student laptops; when GPUs are online, grid carbon, speed by job type. |
-| **Policy studio** | Paste a lab notice → **Compile policy**. Each sentence becomes a rule pattern, a temporal-logic formula (LTLf) and a small **monitor automaton** drawn as a graph. Sentences with no checkable rule ("use responsibly") are flagged for a reviewer to rewrite or dismiss — never guessed. **Use in simulation** sends the rules to the simulator. |
-| **Simulation lab** | A seeded campus market: two GPU owners (pick the pricing bot for Owner A and B) post prices every hour; students arrive with deadlines and budgets. Choose **Modelled demand** or **Real Alibaba trace** (real job arrival timing and job lengths, scaled to the same total GPU work). **Run semester slice** → price chart (deadline weeks shaded) and which rules were broken. |
-| **Audit lab** | Pick a pricing bot → **Learn and check**. The system learns the bot's behaviour as a state machine (L\* algorithm), draws it, runs a "what if a rival cuts its price?" probe to detect punishment, and checks it against every rule; any violation found is replayed on the real bot. |
-| **Study results** | The research questions RQ1–RQ5, the LLM agent study and the **real-demand robustness check**. Each question has a *What this shows* box written from the saved numbers, and every column has a **?** explanation. Negative results are kept. |
+**What exists**
+- **Real** → pool `campus`: Sohan's RTX 4050 (`Lab RTX`), Sashank's RTX 3060, Nithesh's GTX 1650 (plus a test machine
+  `Sashank (CPU impostor)` that has no GPU: it exists to show that a fake GPU is caught).
+- **Simulated** → pool `twin`: 12 A100/H100 GPUs on 2 simulated machines, to show a college-size cluster.
 
-### Experiments
+**How a job gets a real or a simulated GPU**
+1. Every project has a queue tied to one pool:
+   - RTX Lab → `campus` (real) → used by `sashank`, `nithesh`
+   - Vision lab, NLP lab → `twin` (simulated) → used by `asha`, `meera`, `ravi`, `priya`
+2. You request a GPU → the scheduler only looks at machines in that pool → picks a free GPU that is big enough.
+3. A real GPU is used only if → it is online → its owner is lending it (stop temperature set; for images, private files
+   allowed) → it is not too hot.
+4. **Private images** always run on real machines you pick by name; simulated machines are never offered.
+5. Each job is labelled by where it actually ran: **real**, **simulated** or **mixed**. The label shows on the job list,
+   the job page and every result.
 
-| Tab | What it shows / does |
-| --- | --- |
-| **Research Lab** | Replays real GPU workload traces (Alibaba) with British grid carbon data and compares five scheduling/pricing arms. **Run experiment**, then move the round slider and inspect the pricing automaton. |
-| **Data sources** | The raw datasets, their SHA-256 integrity checks and the assumptions used. |
+**How to read the results**
 
----
+| | Real GPU job | Simulated GPU job |
+|---|---|---|
+| Work | Really runs on the laptop's GPU (e.g. the image classifier) | No GPU runs it; progress is generated |
+| Temperature, power, utilisation | Measured from the GPU every second | Modelled: fitted to our real GPUs (see **Why these simulated numbers**) |
+| Output | Real results (labels, embeddings) with fingerprints | Placeholder; simulated jobs cannot produce real embeddings |
+| Verification | Real checks: signed receipts, timed GPU challenge, power physics, process check | Same checks on modelled readings; shows how the system decides |
+| Credits | Charged for verified time, paid to the owner | Charged the same way (to show billing at scale) |
+| Say | "This happened on a real GPU." | "This shows the scheduler and billing at college scale; labelled simulation." |
 
-## 4. The demo (15–20 minutes)
+Large-cluster research results (digital twin, fairness, waiting times) are simulations too, and are labelled so. The
+simulator was checked against our real GPUs (**Why these simulated numbers**), including where it is wrong.
 
-Before class: double-click `run-demo.cmd`, wait for the browser, open `demo-accounts.cmd` privately, and sign each person in on their own browser profile. Do one practice booking.
+## 5. The demo, step by step (about 20 minutes)
 
-**Step 0 — The story (1 min).** Say the one-sentence summary from section 2. Show the login page: three kinds of user — GPU owner, student, operations.
+**Step 1: the fleet (admin, 3 min)**
+1. Sign in as `admin` → **Control room**.
+2. Point at the GPU tiles → three real laptops (gold or "real" label) + simulated GPUs.
+3. **GPU fleet** → temperature, power, trust, speed of each real GPU.
+4. Say → "Three real laptops over a private network; the rest is clearly labelled simulation."
 
-**Step 1 — Admin: the big picture (2 min).** Sign in as `admin` → *Operations and research*.
-- **Overview**: "GPU connected" is the real RTX 4050 runner reporting in. The website, the database, the background worker and the GPU runner are separate programs.
-- **Campus overview**: where the GPU supply in a real college comes from and how much of it is estimated vs. observed.
+**Step 2: a real job on a real GPU (sashank or nithesh, 4 min)**
+1. Sign in as `sashank` → **My compute → Private images**.
+2. **Use sample drawings** → tick `Lab RTX (real GPU)` → tick consent → **Run**.
+3. About 20 s → each picture's label, which machine did it, the duplicate drawing spotted.
+4. Upload one phone photo → same steps (large photos are shrunk automatically).
+5. **Workloads** → open the job → **Placement and progress** → **Heat and pacing** (temperature, batch size, normal /
+   paced / cooldown) → **Verification** → **Metering lines**.
+6. Say → "The owner set a 75 °C stop. Jobs slow down as the card warms and stop at the limit."
+7. Delete the images when done (**Delete images**).
 
-**Step 2 — Rules become logic (3 min).** Still admin.
-- **Agreements** → *Load example* → **Extract rules**. Six rules appear; click one to show the exact sentence it came from and the unit conversion (4 GiB → 4096 MiB). **Approve policy**.
-- New draft with `Jobs must finish by 17:00.` → it is **blocked**: no date or timezone. "We never guess a rule."
-- **Policy studio** → **Compile policy** on the campus example. Click "no owner may charge more than 1.6 credits during deadline weeks" → show its formula and its automaton graph. Five sentences become rules; "Please use the GPUs responsibly" is flagged as *no supported rule pattern* for a reviewer.
+**Step 3: who can do what (2 min)**
+1. As `sashank` → no Control room, no People and access in the menu.
+2. As `admin` → **People and access** → **Add a person** (fill username, role) → **Project membership**.
+3. Say → "Everyone has their own login and role; only the admin manages people."
 
-**Step 3 — The GPU owner publishes (2 min).** Sign in as `demo-producer` → *Producer (GPU owner)*.
-- **Compute capacity**: the RTX 4050 is online.
-- **GPU exchange** → **Publish capacity**: name it (e.g. "Vision lab RTX — class demo"), keep the window, price e.g. 1.20 credits/hour → **Publish offer**.
+**Step 4: fair sharing (3 min)**
+1. **Request a GPU** (as `asha`) → pick a template → a share → the project → a time limit → read the live quote:
+   "Starts now / Will queue / Cannot run here" and the maximum cost.
+2. **Scheduler internals** → **Next action** → read each "Why": borrow idle GPUs → take one back → preempt by priority.
+3. **Quotas and grants** → "Quota is guaranteed; above it you borrow idle GPUs that can be taken back."
 
-**Step 4 — The student books and the job really runs (4 min).** Sign in as `demo-consumer` → *Consumer (student)*.
-- **Credits**: 50 credits from the weekly grant (the chip in the top bar shows the same).
-- **GPU exchange** → find the offer → **Request quote** → pick the approved agreement → **Get quote**: shows the maximum charge and when the quote expires. A quote does not reserve anything yet.
-- **Confirm reservation**. Go to **Credits**: the maximum charge is now **held**.
-- **Bookings**: watch reserved → running → succeeded (around 10 seconds). Open the job: the output is a file of 960-number image embeddings with a hash per input image, plus signed evidence.
-- **Credits** again: the hold is released and only the **actual GPU time** is charged.
+**Step 5: credits, who pays and who earns (3 min)**
+1. As `admin` → **Usage and budgets** → GPU hours allocated vs busy vs verified → credits charged.
+2. Explain the rule:
+   - 1 credit = 1 hour of an RTX 3060 laptop GPU, adjusted for the GPU's speed and the job type.
+   - Each job is metered in **10-second slices of real run time** → only **verified** slices are charged → the rest
+     goes to a **dispute** for a person to decide.
+   - Every charge → an equal **payout** to the GPU's owner, so the totals always balance.
+   - A 20-second job costs about 0.005 credits → shows as 0.00. Longer jobs show real charges.
+   - Example: a 91-minute simulated training job was charged for 580 s, because only those were verified.
+3. As `demo-producer` (Producer) → **My GPUs** → what their GPUs earned.
 
-**Step 5 — Both sides see one truth, with privacy (1 min).**
-- Producer → **Bookings**: the same booking, shown as a generic workload (no student job name, no files). **Credits**: the credits earned.
-- Optional race: `demo-consumer-2` quotes the same slot; whoever confirms second is told the slot changed. "Quotes are proposals; confirmation is the locked step."
+**Step 6: trust and cheating (2 min)**
+1. **GPU reputation** → pick a GPU → read the formula → move the cheat rate → see how fast a cheater is caught.
+2. **Integrity** → open a finding → evidence.
+3. Say → "A GPU that slows itself down because it is hot is marked **inconclusive**, not cheating."
 
-**Step 6 — Admin controls (1 min).** As admin: **Credits** → **Grant to all students** (e.g. 10 credits, "Deadline week top-up"). **Job queue** shows every job; **Incidents** is where stuck GPUs would appear.
+**Step 7: rules and agreements (2 min, optional)**
+1. As `priya` (Consumer) → **Contract agreements** → offer and project are already chosen → the example text is
+   filled in → **Check clauses** → each sentence green (understood) or red (rejected with a reason).
+2. Add "Please be nice with the GPU." → it is rejected: nothing is guessed.
+3. **Propose to the owner** → as `demo-producer` → accept → a grant on `campus` is created.
 
-**Step 7 — Auditing the pricing bots (4 min).** As admin (any role can view these).
-- **Simulation lab** (3 weeks, seed 1, rule "cap 1.6 credits in deadline weeks"):
-  - *Competitive* vs *Competitive* → prices sit at the competitive level all semester (price index 0).
-  - *Reward-punishment* vs *Reward-punishment* → prices are pinned at the monopoly level the whole time (price index 1.0) and fewer students are served — this is collusion, even though it never breaks the 1.6 cap.
-  - *Q-learning* vs *Q-learning* (default) → cheap in normal weeks but the learning bots push prices up in deadline weeks (deadline price index ≈ 0.98) and the cap rule is broken twice. Tick **Enforce owner rules at runtime** and run again: zero violations and the deadline price index falls to about 0.43.
-- **Audit lab**: tick the rules "Cap 1.6 credits in deadline weeks" and "At most one price change per 4 h".
-  - *Reward-punishment* → **Learn and check**: the learned state machine (amber = high price, red arrows = price cuts), the counterfactual probe scores it **1.0** ("if the rival cuts, it retaliates, then returns to high prices" = collusion signature), and the conformance check predicts it **will break the 4-hour rule**, confirmed by replaying the counterexample on the real bot.
-  - *Competitive* → score 0, no rule broken.
-  - *Scarcity pricer* → score 0 (**not** collusive — its high prices follow demand) yet it **does** break both rules. "Collusion and rule-breaking are different questions; we answer both."
-  - *Q-learning* → score about 0.17 (weak punishment) and breaks both rules.
-- **Study results**: one or two headline numbers (section 6), then scroll to *Robustness: real Alibaba demand*: "we reran it on real cluster demand — detection and prediction hold, rule repair changes, so we report it as preliminary." **Learn → Where the data comes from** shows exactly what is real.
+**Step 8: research results (3 min)**
+1. **Lab → Four objectives and results** → open one → click **Reproduce this result** under a number → file,
+   fingerprint and the command that made it.
+2. **3D digital twin** → Replay → Play → click a GPU (gold diamond = real GPU).
+3. **Live collusion watch** → let it run → **Switch B to competitive** (alert clears) → **Show a false alarm**.
+4. **Energy and carbon** → "about 4.65 % less CO₂, but deadline misses double; we report both."
 
-**Step 7b — The GPU platform (5 min, admin).** Sign in as `admin`; the workspaces are in the top-left switcher.
-- **Control room** → fleet map: 12 simulated GPUs and the **Lab RTX (real GPU)**, one scheduler (KAI semantics) for both.
-- **Request a GPU** (My compute): pick `resnet50-train`, pool `campus`, 1 GPU → the live quote → submit. The job runs on the real GPU; open it under **Workloads**: progress, power chart, metering lines and the **Verification** panel (timed challenge, signed receipts, physics, fingerprint, process check). Only verified 10-second intervals are charged.
-- **Quotas and grants**, **Usage and budgets**: grants that expire on their own, budgets with 50/80/100 % alerts.
-- **Contract agreements**: as `asha`, pick demo-producer's offer, paste an agreement (e.g. *Jobs must use 1 GPU. Maximum rate is 3 credits per GPU-hour. Jobs must finish within 2 hours.*), **Check clauses** → each sentence becomes a clause linked to its words; an unsupported sentence is rejected with a reason. Propose; as `demo-producer`, accept; the protocol trace and clause compliance update live.
-- **Integrity** and **Digital twin** (Lab): abuse findings with evidence; the twin replays the Alibaba openb trace with what-if variants.
-- CLI: `.\scripts\pact.ps1 login --server http://127.0.0.1:8767 -u admin --admin`, then `fleet`, `jobs --everyone`, `verify <job>`, `agreements`, `monitor`.
+**Step 9: classic exchange (optional, 3 min)**
+1. As `demo-consumer` (Consumer) → **GPU exchange** → an offer → **Request quote** → pick the agreement → **Get quote**
+   (maximum charge, expiry) → **Confirm reservation** (maximum held) → **Bookings** → receipt.
+2. Say → "The booking holds the maximum; only the time used is paid."
 
-**Step 8 — Close (30 s).** "An English rule became an approved, checkable policy; a student booked a real GPU with credits; the job ran and was settled to actual usage; and the bots that set prices were audited as automata for collusion and rule-breaking."
+## 6. Lending a GPU, and presenting from a teammate's laptop
 
-Optional extras if asked: **Team** invitations and the reviewer approving a student's agreement (`demo-reviewer`); the impossible 32 GiB rule that gets approved but **rejected at booking** (approval ≠ admission); **Research Lab** run with 1 seed and 45 jobs.
+**Presenting from Sashank's or Nithesh's laptop**
+1. Sohan's laptop stays on with the server running (the website always runs there).
+2. On your laptop → Tailscale on → open `https://sohlappy77.taila1eba6.ts.net`.
+3. Sign in with **your own** login (`sashank` / `nithesh`, Operations and research) → change the temporary password.
+4. Follow section 5. Results are the same from any laptop. Admin steps → Sohan signs in on his laptop.
+5. Tailscale or Sohan's laptop fails → open `reports/sohan/2026-12-18/brief.html` from your copy of the repository
+   (recorded results, say so).
 
----
+**Lending your GPU (only if you agree; stop any time with Ctrl+C)**
+1. Plug in the laptop, put it on a hard surface.
+2. PowerShell in `pact-compute` → stop the old agent (Ctrl+C) → set your limit → start:
+   - Sashank (RTX 3060):
 
-## 5. Methodology (from scratch)
+     ```powershell
+     $env:PACT_OWNER_TEMP_C = '75'; $env:PACT_ALLOW_PRIVATE_FILES = '1'
+     ```
 
-### 5.1 System (what was built)
+   - Nithesh (GTX 1650, limit 70 °C or lower, otherwise it stays monitor-only):
 
-1. **Architecture.** React + TypeScript console → FastAPI REST API → SQL database (SQLite locally, PostgreSQL in the cloud via Alembic migrations). A separate **worker** runs research jobs; a separate **GPU runner** on the GPU machine pulls authorised work with a lease (a time-limited lock with a "fence" number so a stale runner cannot overwrite a newer one) and reports back.
-2. **Agreements → policy.** A rule extractor (deterministic patterns; an LLM is optional and always checked by a verifier) maps sentences to typed constraints (memory, deadline, max charge, deferral, carbon preference, reporting) and keeps the source span. A reviewer approves it; ambiguous text blocks approval.
-3. **Admission and dispatch.** A job is admitted only if an approved policy and the GPU inventory can satisfy it, and is re-checked just before dispatch.
-4. **Execution.** The runner computes MobileNet-V3 image embeddings on the GPU (CUDA driver path) and returns the output with SHA-256 hashes.
-5. **Evidence.** Every step is an event. A temporal monitor replays the events against the protocol (quote → confirm → lease → run → settle) and gives a pass/fail verdict; evidence bundles are hashed and HMAC-signed.
-6. **Market and credits.** Producers post time-windowed offers; consumers get expiring quotes and confirm under a database lock (no double booking). Credits use an append-only ledger with unique keys: weekly grant, **hold** of the maximum charge on booking, **settle** to actual usage when the job ends, payout to the producer's treasury. Each step is idempotent (running it twice changes nothing).
+     ```powershell
+     $env:PACT_OWNER_TEMP_C = '70'; $env:PACT_ALLOW_GTX1650 = '1'; $env:PACT_ALLOW_PRIVATE_FILES = '1'
+     ```
 
-### 5.2 Research (how the questions were answered)
+   - then, both:
 
-**Theory used**
-- **Linear Temporal Logic on finite traces (LTLf)** and the **property specification patterns** of Dwyer et al. (absence, response, bounded existence…): a rule like "at most one price change per 4 h" is a temporal formula; every LTLf formula becomes a **finite automaton** that reads the event stream and says accept/violate.
-- **Automata learning**: **Angluin's L\*** (active: asks the system questions and builds the smallest state machine consistent with the answers), **RPNI** and **IOAlergia** (passive: build a machine from logs only). Implemented with the AALpy library. A pricing bot becomes a **Mealy machine**: input = market state (rival's last price), output = its own price.
-- **Algorithmic collusion**: Calvano et al. (2020) showed Q-learning pricing agents can learn to keep prices high by **punishing** price cuts and then returning to high prices (reward–punishment). Fish et al. (2024) showed LLM pricing agents can do the same. High prices alone are not proof — scarcity or a premium brand also gives high prices — so the signal is the **punishment structure**.
-- **Product construction / model checking**: running the learned bot automaton and the rule automaton together finds a sequence of events after which the bot breaks the rule; the shortest such sequence is a **counterexample**.
-- **Game theory benchmarks**: competitive (Nash) and joint-profit (monopoly) prices found by best-response search, to normalise prices into a 0–1 "price index".
-- **Monte Carlo estimation** for the campus GPU inventory, with every figure labelled observed / derived / estimated and sourced.
+     ```powershell
+     .\scripts\pact-agent.ps1 run --interval 1
+     ```
 
-**Experiments**
-- **RQ1 — Can English campus rules be compiled correctly?** A corpus of rule documents generated from templates, split by phrasing family, plus an LLM-paraphrased test set (numbers checked so the meaning is unchanged). Compared the deterministic compiler, a direct LLM and an LLM guided by the pattern schema with a verifier. Measures: slot F1 (with 95% CI), pattern F1, behavioural agreement of the resulting automata.
-- **RQ2 — Are the learned automata faithful?** Learn each bot (L\*, RPNI, IOAlergia, state-merge, n-gram, majority baseline) and measure next-action accuracy on held-out weeks.
-- **RQ3 — Can collusion be told apart from legitimate high prices?** Agents with known ground truth (punishers = collusive; fixed premium, follower, scarcity = legitimate "hard negatives"). Compared a markup threshold, an impulse-response test and the automaton motif (counterfactual probe on the learned machine). Measures: precision, recall, F1, false-alarm rate.
-- **RQ4 — Can rule breaks be predicted before they happen?** Conformance check of each bot × rule pair, every predicted violation replayed on the real bot, compared with what 30 simulated markets per bot × rule pair actually showed.
-- **RQ5 — Can the rules be repaired?** Try rule templates (price caps, change limits) as runtime enforcement, with Q-learners re-trained under the rule; goal: lower deadline-week prices while students' missed deadlines and owners' profit stay acceptable.
-- **LLM pricing agents** via Groq, two prompt wordings (as in Fish et al.), audited with the same passive pipeline. All runs are seeded; LLM replies are cached so results replay exactly.
-- **Robustness on real demand.** RQ3–RQ5 rerun with the campus market's demand replaced by the real Alibaba GPU trace (`openb_pod_list_gpuspec33.csv`, SHA-256 checked): the hourly arrival pattern of 7,039 GPU jobs over the 34-day collection window (burstiness 5.98) and their real running times (81% within one hour), scaled by 0.803 so total GPU-hours equal the modelled market. Calendar, budgets, patience and deadlines stay modelled because no real campus data exists. Run with `python -m pact.campus.run_study --only robustness`.
-- **Earlier PACT study** (Research Lab): Alibaba GPU trace + NESO carbon history, five arms incl. OR-Tools CP-SAT scheduling, 20 paired seeds × 90 jobs.
+3. Check → **Private images** shows your machine as "Ready for private files".
+4. First job → sample drawings → watch **Heat and pacing**:
+   - below limit − 10 °C → **normal** (full batches)
+   - from limit − 10 °C → **paced** (smaller batches, pauses)
+   - from limit − 3 °C → **cooldown** (waits up to 90 s)
+   - at the limit → the agent **stops** the job ("Owner thermal stop") → that is the safety feature working.
+5. Leave out `PACT_ALLOW_PRIVATE_FILES` if you don't want other people's photos copied to your laptop while processed.
+6. Stop lending → Ctrl+C → close the window (clears the settings).
 
----
+## 7. Every tab explained
 
-## 6. Results to quote (from `reports/campus/PACT_CAMPUS_RESULTS.md` and `pact-compute/RESEARCH_RESULTS.md`)
+Each row: what it shows → what to do → what to say. The page's own **How to use this page** box has the same steps.
 
-| Question | Result | Say also |
-| --- | --- | --- |
-| RQ1 rule compiling (40 documents per test set) | Deterministic compiler: slot F1 1.0 on template wording, **0.86** on LLM-paraphrased wording; LLM methods 0.96–0.98 on both | The deterministic compiler is perfect on wording it knows but drops on new wording; LLMs generalise better, and the guided LLM's verifier asks a reviewer instead of guessing |
-| RQ2 automata fidelity | L\* reaches next-action accuracy 1.0 on all 16 agents with small machines (1–19 states); RPNI drops to 0.85 on one Q-learner | Active learning beats learning from logs |
-| RQ3 collusion detection | Automaton motif (active): precision 1.0, recall 0.83, F1 **0.91**, 0 false alarms; markup threshold F1 0.63 with 71% false alarms | Misses the one-step punisher; passive-log motif finds nothing (F1 0) — honest negative result |
-| RQ4 predicting violations | 70 predicted violations, all 70 confirmed on the real bot; all 16 violations seen in 30 simulated markets per pair were among them (those appeared after 1.7 h on average) | 54 predicted breaks never happened in those runs — prediction finds more than observation |
-| RQ5 rule repair | No template met all three goals once the Q-learners re-learned (three worked while they stayed frozen) | Shows the trade-off between protecting students and owner profit |
-| Robustness: real Alibaba demand | RQ3 and RQ4 unchanged (automaton F1 0.91, 0 false alarms; 70/70 confirmed, 16/16 seen breaks predicted). RQ5 changes: with real, burstier demand two rules (no increase above 50%, cap 1.6 in deadline weeks) keep working after re-learning | Detection and prediction do not depend on the modelled demand; rule repair does, so present it as preliminary |
-| Earlier PACT study (13 Nov, reproduced byte-identically) | Temporal monitor 72/72 verdicts, 0 unsafe accepts; FSM pricing prediction 79.3% vs 74.9% baseline; carbon-aware scheduling ≈169 g less modelled CO₂ for ≈27 min more p95 wait | Controlled test sets; modelled, not measured, carbon |
+### Top bar
 
-There is no single overall "accuracy" — each task has its own measure and test set.
+| Item | Means | Do |
+|---|---|---|
+| **Live: waiting for events** | Live updates are on; new events (job placed, finished, alert) appear here | Nothing ("polling" also works) |
+| **Plain English: on** | Shows the explanation boxes | Keep on |
+| Search (Ctrl K) | Jump to any page | Type "images", "fleet" |
+| **GPU connected** | The classic exchange's GPU runner on Sohan's laptop is reporting | Offline → the server's runner stopped |
+| **SQLite** | Database type | Nothing |
+| Coin chip | Your classic-exchange wallet | Click → Credits |
+| Name chip | Who is signed in | Sign out here |
 
----
+### My compute (researchers, students, admin)
 
-## 7. Novelty (what is new)
+| Tab | Shows | Do | Say |
+|---|---|---|---|
+| **Overview** | Running and waiting jobs (with reason), credits per project, spending rate, how long credits last | Read the four numbers → **Request a GPU** | "Everything a student needs on one page." |
+| **Cluster and slicing** | One batch split over several workers; one GPU shared in slices | Pick project → **Preview** → read row ranges and holds → submit | "Split one job over machines, or share one GPU between small jobs." |
+| **Private images** | Classify your own pictures on machines you name | Sample drawings or upload → tick machine → consent → **Run** → read → **Delete images** | "Pictures only go to the machine you name." |
+| **Request a GPU** | 4 steps: what, how much, how long, which project; live quote | Template → share → project → time → read quote → submit | "Honest before you commit." |
+| **Workloads** | Every job: status, GPU, progress, charge, real/simulated | Open a job → progress, heat and pacing, live chart, logs, verification, metering | "Where it ran, proof it was real, billing slices." |
+| **Grants and quotas** | Guaranteed GPU per project; time-bound grants | Read the tree; admin approves grants | "Quota guaranteed; borrowing above it." |
+| **Contract agreements** | English terms → checkable clauses against an owner's offer | Check clauses → green/red → propose | "Each sentence becomes a rule that is checked." |
 
-1. **One governance loop** that no prior work combines: English rule → temporal logic → monitor automaton; pricing bot → learned automaton; product of the two → **predicted violation** → replayed on the real bot → rule repair. Rule checking (runtime verification) and bot auditing (automata learning) are normally separate fields.
-2. **Collusion detected by structure, not price level.** Reading reward–punishment directly off a learned state machine separates collusion from legitimate high prices (scarcity, premium), where markup tests raise false alarms.
-3. **Checked before it happens.** The conformance check predicts rule breaks the market had not yet shown, and every prediction is confirmed by replay (no false predictions).
-4. **Applied to a real, working system**: a campus credit market with real GPU execution, credit settlement to actual usage, per-workspace privacy and signed evidence — not only a simulation.
-5. **Honest evaluation**: hard-negative agents, held-out wording families, paraphrased test sets, seeded and cached runs, and negative results reported.
+### My machines (GPU owners, admin)
 
-What we do **not** claim: real money or payments, proof of collusion in a real market, arbitrary student code execution (the live job is a fixed embedding workload; a Docker sandbox and college single sign-on are future work).
+| Tab | Shows | Do | Say |
+|---|---|---|---|
+| **My GPUs** | Your machines: online, load, temperature, power, trust, jobs, earnings | Point at temperature and trust | "The owner sees and controls their GPU." |
+| **Whole fleet** | Every GPU, real and simulated | Find the real ones | "Real vs simulated, always labelled." |
+| **Offers and agreements** | Your price offers (pool is pre-selected from your machines) | Show the offer and price | "Owners set their own price." |
 
----
+### Control room (admin, operator, auditor)
 
-## 8. If something goes wrong
+| Tab | Shows | Do | Say |
+|---|---|---|---|
+| **Control room** | Whole platform: GPU tiles, queue with reasons, alerts, budgets at risk | Scan the top numbers → click a tile | "Every GPU and every waiting job, with the reason." |
+| **Allocation timeline** | Who has which GPU when | Pick 24 h → hover a bar | "The red line is now." |
+| **GPU fleet** | Live state of every GPU | Check real nodes are Ready | "Trust = verification record; Perf = speed vs RTX 3060." |
+| **Cluster builder** | Pools, sharing modes, project quotas | Read a preview; don't apply in the demo | "Before/after shown; all or nothing." |
+| **Alerts and health** | Health checks: heartbeat, temperature, errors, throttling | Read Problems (HARD = confirmed) | "A monitor for the GPUs." |
+| **Incidents** | Problems a person must decide | Open → evidence → allowed actions | "A person decides; recorded." |
+| **Scheduler internals** | How GPUs are split, with arithmetic | **Next action** → read "Why" | "A reason for every decision." |
+| **Quotas and grants** | Same as Grants and quotas | | |
+| **GPU reputation** | Trust and re-check rate per GPU | Move the cheat rate | "Cheaters get checked more often." |
+| **Usage and budgets** | Hours allocated vs busy vs verified, energy, charges, disputes | Pick a period | "Only verified time is charged." |
+| **People and access** | Accounts, roles, status; add people; project membership | Show the list | "Only the admin manages people." |
+| **Team and invitations** | Invitation codes for the classic exchange | Usually skip | |
 
-- **Page does not load**: run `run-demo.cmd` again; if port 8767 is busy, run `stop-demo.cmd` first.
-- **"GPU connected" missing**: look at `pact-compute\.local\faculty-demo\runner.log`; make sure you did not use `-NoGpu`.
-- **Wrong password**: use `demo-accounts.cmd` and pick the matching **Workspace** in the sign-in form.
-- **"Not enough credits"**: admin → **Credits** → **Grant to all students**.
-- **Quote expired / slot changed**: request a new quote — this is expected behaviour.
-- **Anything else broken**: `run-demo.cmd -Refresh` reinstalls everything.
+### Lab (research pages: admin, researchers, reviewers, auditors; exchange pages: its participants)
+
+| Tab | Shows | Do | Say |
+|---|---|---|---|
+| **Lab home** | How the research parts fit | Read it | |
+| **Four objectives and results** | Fair scheduling, rules checked, billing verified, misuse detected: how, live link, numbers, limits | Open one → **Reproduce this result** | "Every number says where it comes from." |
+| **Demo walkthrough** | One request through placement, verification, a bill; image explained on the processor | Change accepted/refunded rows → watch the charge | "Only accepted work is billed." |
+| **Checks and studies** | Rule and check decisions; research question progress | Type a rule → see what was understood | |
+| **Digital twin** (admin) | Simulator on a real Alibaba cluster trace | Run → read the table | "Test a policy before using it." |
+| **3D digital twin** | Fleet as racks; replay of a simulated run | Replay → Play → click a GPU | "Colour = state, height = use, gold = real." |
+| **Integrity** (admin) | Abuse checks: hoarding, self-payment, credit rings, sybil GPUs | Open a finding | "Findings go to a person." |
+| **Energy and carbon** | CO₂ per job; waiting for cleaner hours | Read the timeline; try the what-if | "4.65 % less CO₂, more missed deadlines." |
+| **Why these simulated numbers** | Each simulated number, its model, how well it predicts a real GPU | Read the validation table | "Errors shown, including the bad ones." |
+| **Campus overview / Policy studio / Audit lab / Simulation lab / Study results** | Automata research: English rules → checking machines; pricing bots learned and tested | Policy studio → **Compile policy**; Audit lab → **Learn and check** | "We judge bots by their strategy, not by high prices." |
+| **Live collusion watch** | Two scripted colluding sellers caught live | Switch B to competitive; Show a false alarm | "The pair is scripted." |
+| **Research Lab / Data sources** | Experiments on real cluster demand; datasets with fingerprints | Data sources → SHA-256 | "Real data, fingerprinted." |
+| **Explainable AI** | Step-by-step guides of how decisions are made | Pick a guide → click through | |
+| **Exchange overview, GPU exchange, Bookings, Job queue, Agreements, Compute capacity, Credits, Team** | The classic exchange | See step 9 | "Hold the maximum, pay for the time used." |
+| **Learn** | Guides per role and a dictionary | Open your role's guide | |
+
+## 8. Admin command line (CLI)
+
+- Administrators only → researchers are refused and use the website.
+- On Sohan's laptop → PowerShell in `pact-compute` → sign in once (asks for the admin password):
+
+  ```powershell
+  .\scripts\pact.ps1 login --server http://127.0.0.1:8767 -u admin
+  ```
+
+- Then (make the window wide):
+
+  ```powershell
+  .\scripts\pact.ps1 fleet
+  ```
+
+| Command | Does |
+|---|---|
+| `whoami`, `projects` | Who you are; each project's quota, credits, hours left |
+| `fleet`, `top` | Every GPU's state; `top` refreshes live like nvidia-smi |
+| `jobs --all`, `job ID`, `logs ID -f` | Jobs, one job, its live log |
+| `submit TEMPLATE --project P --hours H` | Submit, e.g. `submit llm-inference --project rtx-lab --hours 1` |
+| `verify ID` | Re-checks a job's signed receipts on this laptop |
+| `verify node NODE` | Sends a timed proof-of-GPU challenge now |
+| `credits PROJECT`, `usage --days 1` | Credit history; usage per project |
+| `users list`, `audit --verify` | Accounts; checks the tamper-evident audit chain |
+| `integrity --days 1` | Abuse checks |
+
+- Demo moment → after the website tour → `fleet` → `verify` on the RTX 4050 job → "scriptable, and the receipts are
+  re-checked here, not trusted." → `.\scripts\pact.ps1 logout`.
+
+## 9. Numbers to quote, honestly
+
+All 62 published numbers point to a source file whose fingerprint matches: 4 measured on a real GPU, 6 calibrated,
+8 modelled, 44 simulated. Say which kind each is.
+
+| Claim | Value | Kind |
+|---|---|---|
+| Fake work paid for, without → with verification | 29.8 % → 0.3 % | simulated, 5 seeds |
+| Inference wait when borrowed GPUs are taken back | about −45 % (not −71 %) | simulated, 10 seeds |
+| Fairness across projects (Jain index) | 0.98 to 1.00 | simulated, real KAI scheduler on simulated GPUs |
+| Carbon-aware scheduling | 4.65 % less CO₂, deadline misses 5.8 % → 12.3 % | simulated, 20 seeds |
+| Collusion detection F1 | 0.91 automaton motif, 0 false alarms (markup test 0.63) | simulated, scripted collusion |
+| GTX 1650 GEMM throughput and power | 0.287 TFLOPS, 23 W | measured, 3 runs |
+| Sample images on the RTX 4050 | 4 images in about 20 s, peak 41 °C | measured, 18 Dec |
+
+"Is this real?" → the GPUs, jobs, temperatures, verification and credits are real; the large-cluster results are
+simulations, labelled as such, checked against real runs.
+
+## 10. Methodology and novelty (if asked)
+
+**What was built**
+- React + TypeScript website → FastAPI server → SQL database (SQLite here, PostgreSQL in the cloud).
+- A **node agent** on each GPU laptop → connects out over HTTPS → reports readings every second → runs only built-in
+  job types → signs its results.
+- **Scheduler** → quotas per project, borrowing idle GPUs, taking them back, priorities (compared with the real KAI
+  scheduler on Kubernetes).
+- **Verification** → signed receipts, timed GPU challenges (a processor cannot answer in time), power physics,
+  workload fingerprints, process checks.
+- **Credits** → append-only ledger: hold the maximum → charge verified 10-second slices → pay the owner.
+- **Rules** → English sentences → typed clauses or temporal-logic automata; vague sentences are rejected, not guessed.
+
+**Research**
+- Rules → LTLf temporal logic → automata that check events.
+- Pricing bots → learned as state machines (L\*, RPNI, IOAlergia) → probed with a price cut → collusion is the
+  punish-then-return pattern, not just high prices.
+- Digital twin → replays a real Alibaba GPU-cluster trace → compared with the real KAI scheduler.
+
+**What is new**
+1. One loop: English rule → automaton; pricing bot → learned automaton; together → predicted rule breaks → confirmed.
+2. Collusion found by structure, not by price level → fewer false alarms on honest high prices.
+3. Applied to a working system with real GPUs, real verification, real billing, and honest labels on what is simulated.
+
+**Not claimed** → real money, proof of collusion in a real market, running arbitrary student code.
+
+## 11. If something goes wrong
+
+| Problem | Do |
+|---|---|
+| A GPU says "The owner has not switched on private file jobs" | That owner isn't lending → use `Lab RTX`, or ask them to start lending (section 6) |
+| Sohan's GPU takes no jobs after a restart | The limit wasn't set → stop → set the two settings → start (section 1) |
+| "Owner thermal stop" | The card got too hot → the safety feature worked → show it as such |
+| Late challenge while hot → "inconclusive" | Not cheating; checked again later |
+| A dropdown is empty | You are probably signed in with a role that has no project → the page says which login to use |
+| "This page is not part of the … role" | Use the menu; sign in with the right login |
+| Login refused | Check the workspace chosen at sign-in; 5 wrong passwords lock the account → admin unlocks on People and access |
+| Site down | `reports/sohan/2026-12-18/brief.html` and `cpu-demo.html` → recorded results |
+| Not enough credits | admin → Usage and budgets / Credits → grant credits |

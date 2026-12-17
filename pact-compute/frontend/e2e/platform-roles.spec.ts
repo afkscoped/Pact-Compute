@@ -171,7 +171,7 @@ test('an account keeps its own home after a reload and cannot open another role\
   await page.reload();
   await expect(page.getByRole('heading', { name: 'My compute', level: 1 })).toBeVisible();
   await page.goto('/#/control/builder');
-  await expect(page.getByText('Only administrators and operators can build pools.')).toBeVisible();
+  await expect(page.getByText('This page is not part of the researcher role.', { exact: false })).toBeVisible();
   await expect(page.getByRole('checkbox')).toHaveCount(0);
 });
 

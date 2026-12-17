@@ -81,7 +81,7 @@ export function Team({ user }: { user: User }) {
       </Panel>}
       <Panel title="Join a workspace" subtitle="Already signed in? Enter a code you received. New people use “I have an invitation code” on the sign-in page.">
         <form className="stack" onSubmit={join}>
-          <label>Invitation code<input value={joinCode} onChange={event => setJoinCode(event.target.value)} required minLength={20} maxLength={100} autoComplete="off" spellCheck={false} /></label>
+          <label>Invitation code<input placeholder="paste the code you were sent" value={joinCode} onChange={event => setJoinCode(event.target.value)} required minLength={20} maxLength={100} autoComplete="off" spellCheck={false} /></label>
           <div className="button-row"><button className="button secondary" type="submit" disabled={busy}>Join workspace</button></div>
         </form>
       </Panel>

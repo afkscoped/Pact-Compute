@@ -459,7 +459,7 @@ function GrantForm({ admin, projects, onDone }: { admin: boolean; projects: { id
     await act(admin ? 'Grant created' : 'Request sent to the administrators', () => send('POST', admin ? '/grants' : '/grants/request', body), onDone);
   }
   return <Panel title={admin ? 'Grant GPUs' : 'Request GPUs'} help="Grant GPUs" subtitle={admin ? 'Conflicts with existing grants in the pool are refused with the overlapping grants listed.' : 'An administrator approves or declines your request.'}>
-    <form className="stack" onSubmit={submit}>
+    {!projects.length ? <Empty title="No project to request for">You are not in a project, so there is nothing to choose here. Sign in as a researcher (for example sashank or asha) or a student with a project (priya), or ask an administrator to add you to a project on People and access.</Empty> : <form className="stack" onSubmit={submit}>
       <Field label="Project"><select required value={form.project_id} onChange={e => setForm({ ...form, project_id: e.target.value })}>{projects.map(p => <option key={p.id} value={p.id}>{p.name} ({p.dept}/{p.slug})</option>)}</select></Field>
       <div className="grid grid-cols-3 gap-2">
         <Field label="Pool"><input required value={form.pool} onChange={e => setForm({ ...form, pool: e.target.value })} /></Field>
@@ -474,7 +474,7 @@ function GrantForm({ admin, projects, onDone }: { admin: boolean; projects: { id
       <Field label="Reason"><input maxLength={300} value={form.reason} onChange={e => setForm({ ...form, reason: e.target.value })} placeholder="Thesis experiments, deadline 20 Dec" /></Field>
       <label className="flex items-center gap-2"><input type="checkbox" checked={form.preemptible} onChange={e => setForm({ ...form, preemptible: e.target.checked })} /> Preemptible (cheaper, can be reclaimed)</label>
       <div className="button-row"><Button variant="primary" type="submit" disabled={!form.project_id}>{admin ? 'Create grant' : 'Send request'}</Button></div>
-    </form>
+    </form>}
   </Panel>;
 }
 
@@ -643,9 +643,9 @@ function AddPerson({ onDone }: { onDone: (who: string, password: string) => void
   return <div className="content-grid">
     <Panel title="Add a person" subtitle="They get a temporary password that must be changed at first sign-in.">
       <form className="stack" onSubmit={submit}>
-        <Field label="Username"><input required pattern="[a-z][a-z0-9._-]{1,63}" value={form.username} onChange={e => setForm({ ...form, username: e.target.value })} /></Field>
-        <Field label="Full name"><input value={form.full_name} onChange={e => setForm({ ...form, full_name: e.target.value })} /></Field>
-        <Field label="Email"><input type="email" value={form.email} onChange={e => setForm({ ...form, email: e.target.value })} /></Field>
+        <Field label="Username"><input required pattern="[a-z][a-z0-9._-]{1,63}" placeholder="e.g. student1 (lower case, no spaces)" value={form.username} onChange={e => setForm({ ...form, username: e.target.value })} /></Field>
+        <Field label="Full name"><input placeholder="e.g. Student One" value={form.full_name} onChange={e => setForm({ ...form, full_name: e.target.value })} /></Field>
+        <Field label="Email"><input type="email" placeholder="optional" value={form.email} onChange={e => setForm({ ...form, email: e.target.value })} /></Field>
         <Field label="Role"><select value={form.role} onChange={e => setForm({ ...form, role: e.target.value })}>{['researcher', 'consumer', 'producer', 'operator', 'auditor', 'admin'].map(r => <option key={r}>{r}</option>)}</select></Field>
         <div className="button-row"><Button variant="primary" type="submit">Create</Button></div>
       </form>
