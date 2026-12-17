@@ -2,6 +2,8 @@
 
 **17 Dec EL update** — Read [the implementation audit](EL_IMPLEMENTATION_AUDIT.md) before the earlier instructions below. The GPU implementation at f2b4ba7 adds targeted placement, replay tooling, agent measurements and a paced single-card OpenB proxy. Physical replay agreement, simultaneous five-device load and L4 recalibration remain unproven. Start with missing sensor and thermal fixtures. Keep the GTX 1650 on short GEMM or embeddings only. No ResNet runs on this card.
 
+Use the [release checks at the top of the upgrade plan](EL_UPGRADE_PLAN.md) for current priorities, hardware limits and evidence requirements. Earlier schedules and slide numbers are historical.
+
 Read this file first. It replaces section 0 of `TEAMMATE_A_FINISH.md` and the parts of it that say "switch to
 `sasha/batch-3-round-2`" or "never push to main": all of that work is now merged into `main`.
 

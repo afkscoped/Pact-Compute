@@ -1,7 +1,65 @@
 # PACT-Compute: plan for the teachers' changes (written 17 Dec 2026)
 
-This plan covers every point from the owner's message of 17 Dec and every open item in "Sem 5 EL PPT Main.pptx". It was
-written after reading the code on `main` (8432ac2). Nothing here is implemented yet.
+## Release checks following GPU integration on 17 December
+
+The original checklist below is a backlog based on 8432ac2. See [the audit](EL_IMPLEMENTATION_AUDIT.md) for section-by-section evidence and [the team handoff](TEAM_EL_HANDOFF.md) for ownership. Main at 501efe8 includes the GPU tools and local demo updates. These checks take precedence over earlier deadlines, slide numbers and hardware assumptions. Connection work in §20 is deferred. All acceptance criteria below are proposed until reviewed.
+
+### P0 · What can be demonstrated offline
+
+- [ ] **O** creates a fresh isolated demo, runs the same seed twice in separate processes and compares decisions after stripping timestamps and IDs. Replace process-dependent hash seeds in campus/study.py with a stable digest. Save the commit, dataset and config hashes, seed, command, sample counts and raw output alongside each result. Fail the comparison on missing rows or changed decisions.
+- [ ] **O** walks each role through sign-in, one permitted action, one denied action and reset. Verify CLI and token scopes at the API boundary. Show a producer's device health and missing sensors, a consumer's estimate and final receipt, and the admin's fleet view. Verify keyboard navigation, visible focus, screen-reader labels and text alternatives. Demo presets must never submit paid work on page load.
+- [ ] **O** demonstrates all four objectives with one passing and one failing fixture each. For fairness compare entitled and delivered GPU-seconds plus wait by group. For rules trace text → parsed clause → automaton state → rejected action. For billing reconcile accepted work with the ledger. For misuse replay a colluding pair and a benign pair, show evidence, reputation changes, sampling probability and appeal outcome. Label fixture playback separately from live detection.
+- [ ] For each decision show input values, units, provenance, rule or model version, decisive threshold, an input change that alters the result and a reproducible trace ID. Verify explanations against recorded decisions. A stale or missing signal must remain visible even in the 3D view.
+
+### P1 · Five GPU work packages in dependency order
+
+**1. A · Telemetry reliability is partial.** Start here because every later experiment depends on it.
+
+- [ ] In agent/gpu.py and agent/metrics.py distinguish unsupported, denied, transient, stale and valid zero per field. Preserve healthy readings on partial failure. Record pseudonymous physical device, job, attempt fence, UTC, monotonic elapsed time, progress age, sample sequence and counter resets. Keep raw device identifiers private. Separate whole-device energy from attributed job energy.
+- [ ] Test missing fan/XID, one failed power read, total NVML failure, device reset, recovery and export failure. Assert bounded retries, one summary per error category per minute, exact dropped counts and a recovery event. Compare CSV and API records after restart. Duplicate samples or stale progress must never create extra work credit. Report field coverage and maximum gap by device.
+
+**2. A · Thermal verification is partial.** The current passport check can convert a low ratio below 0.35 into a retest. Endpoint samples can miss brief throttling.
+
+- [ ] Sample clocks, throttle reasons, temperature and power throughout the challenge. Replay matched cool, transient slowdown, sustained slowdown, wrong-device and missing-sensor fixtures. Use existing traces first. Keep the existing thermal stop active, stop on sensor loss and never induce overheating.
+- [ ] Compare baseline and candidate on the same labelled trials. Report accept, reject, retest and unresolved counts by condition, false accepts, false rejects, coverage and time to resolution. Allow one cooled retry before manual review. A thermal flag cannot clear a failed integrity check. Verify that an all-retest strategy fails the coverage check. Reproduce the slide 29 baseline before claiming improvement.
+
+**3. A · ResNet has a fallback only.** Windows GTX 1650 currently changes both AMP and memory layout. This cannot isolate the cause.
+
+- [ ] Offline, inject non-finite inputs, forward outputs, loss, gradients and updated weights. Record the first failing step and reject corrupt checkpoints, progress and billing. Test restart from the last finite checkpoint and verify the fallback selection by platform and model.
+- [ ] On separately authorized hardware, hold input order, batch, software versions and seeds fixed. Compare FP32 and AMP crossed with contiguous and channels-last layout, then isolate cuDNN settings if needed. Require a reproduced failure and paired reruns across at least three seeds through the original failure step and checkpoint resume. Publish losses, finite checks, throughput and peak memory. An unreproduced issue stays open. **No ResNet on the GTX 1650 under current instructions.**
+
+**4. A + O · Physical load mix is hardware-blocked.** Parallel requests alone do not prove concurrent computation.
+
+- [ ] Test orchestration offline with fake leases. Reject duplicate physical devices even under different node IDs, stale leases, incompatible templates and insufficient aggregate credit. Inject failure on the third submission, cancel outstanding work and reconcile reservations and completed intervals exactly once.
+- [ ] One card supports sequential controls. Two cards support a paired subset and separate L6 replays in both directions. Require signed original and replay receipts, distinct devices, matching template and input hashes, valid fences and a predeclared numerical tolerance. Record disagreements and failed attempts.
+- [ ] The full §13 claim needs five distinct physical GPUs with compute, memory, training, bursty inference and idle control assigned separately. Keep the GTX on short GEMM or embeddings only. Verify each workload from progress and telemetry. Idle must hold a lease with no progress. Require at least one complete verification interval in common after clock uncertainty. Compute the lower bound as earliest adjusted end minus latest adjusted start, subtracting uncertainty from ends and adding it to starts. Reject gaps, duplicate receipts, queued-only jobs and zero overlap. Save the timeline, per-job charges and cancellation outcomes.
+
+**5. A + O · L4 recalibration is pending.** The [GTX pilot](reports/real-gpu/EL-GTX1650.md) has 58 rows across 20 GEMM proxies. Seven files have two rows, eight have three and five have four. Even using whole files, at most 13 meet the three-utilisation-sample minimum in verification.features. None supplies a second workload class. Never concatenate unrelated jobs to pass that minimum.
+
+- [ ] Freeze independently labelled jobs, device and session splits before fitting. Include legitimate workload changes, idle, lookalike workloads, missing power and hot runs. Exclude incomplete windows with recorded reasons. Missing power must not become zero. Keep all windows of a job together and fit normalization only on training data.
+- [ ] Compare fixed CENTROIDS and fit_centroids on identical untouched jobs, then hold out each device in turn. Report support, confusion matrix, per-class precision/recall, macro F1, false flags, missed substitutions and abstentions by device and thermal state. Give job-level bootstrap intervals. The old 2/21 honest ResNet flags are a diagnostic baseline only. Missing class support blocks a generalization claim.
+- [ ] Before unblinding, record acceptable error and coverage limits in the experiment manifest. Block promotion if limits are absent, coverage falls below target or missed substitutions exceed the agreed bound. Run the candidate in shadow mode, version the artifact and test rollback to the fixed model before enabling enforcement.
+
+### P2 · Reconcile the supplied SUSTAIN-X PDF with the research claims
+
+Use slide titles and question text across versions. Slide 5 in this PDF is “Why It Matters”. Slides 9–10 cover comparisons and slide 15 covers objectives. §2 refers to an earlier PPT. Keep slide 17 IDs separate from campus experiment IDs.
+
+| Slide 17 question | Evidence required before presenting a result |
+|---|---|
+| RQ1 · layered verification | A runs layer ablations on identical honest and substituted jobs. Include hot devices, similar GPUs, missed detections and verification overhead. |
+| RQ2 · shield wait cost | O pairs shield on/off with identical arrivals, capacity and seeds. Report median and p95 wait deltas, rejected jobs, unfinished jobs and rule violations. |
+| RQ3 · automata and collusion | O reports clause parsing, rule traces and collusion as separate tasks. Keep the 184 clauses, 72 traces and 16 agents distinct. Omit the blank slide 31 comparison until both baselines run on the same split. |
+| RQ4 · carbon and delay | O compares the same completed work and horizon. Integrate joules into kWh and apply timestamped grid factors with source, region and units. Report deferred and unfinished work. Keep modelled savings separate from metered energy. |
+| RQ5 · twin fidelity | B replays the same arrivals, quotas and topology on pinned real KAI and the embedded scheduler. Compare placement, preemption, queue wait and completion. A separately validates predicted power, temperature and runtime on held-out physical jobs. KWOK node state alone cannot validate GPU physics. |
+
+- [ ] **A** compares the twin against an unfitted baseline using independent work sizes. The paced proxy prescribes 80% idle and derives work from target duration, so its timing error cannot validate runtime prediction. Use watts MAE, temperature MAE in °C and utilisation error in percentage points, including idle. Report failed runs and per-device uncertainty.
+- [ ] **O + B** review slides 28–36 against a frozen registry. Label 86%/79% as allocation, distinguish modelled CPU detection from physical evidence and specify pooled versus per-seed F1. Separate a second-card pilot from a completed two-card study. Mark unsupported values unavailable. Rebuild test counts from the named commit.
+- [ ] For each Run:ai, Nagios/DCGM or IIT comparison record primary source, version, feature definition, equivalent workload, evidence link and limitations. Mark untested features unknown. Tie SDG 9 to verified work delivered on reused capacity, with a stated counterfactual and no double counting.
+- [ ] Keep work-based billing disabled by default. Test duplicate receipts, retries, partial completion, invalid proof, cancellation, refunds and concurrent settlement against a fixed price version. Require ledger conservation and reconciliation to accepted units before any switch.
+
+**Release decision.** O records pass, fail or blocked for each check with a linked artifact and reviewer. A failed or missing check limits the corresponding claim. A working UI, passing fixture or a deadline cannot substitute for physical evidence.
+
+## Original scope and priorities
 
 **Legend.** Priority: **P0** before Evaluation 2 (18 Dec, 9:30) · **P1** before Evaluation 3 (18 Dec, 13:30) ·
 **P2** after the hackathon (paper/FGCS). Owner: **O** = owner + Claude, **A** = Nithesh (GTX 1650), **B** = Sashank (no GPU).
@@ -53,7 +111,7 @@ Checklist:
 - [ ] A first-order thermal model fitted to the real temperature traces: dT/dt = (R·P − (T − T_amb))/τ, fitting R and τ. It replaces 38 + 45·P/TDP.
 - [ ] Scale to GPUs we don't own with a roofline model: throughput = min(peak FLOPS × efficiency, bandwidth × arithmetic intensity). The efficiency factors come from our measured passports, not from a guess.
 - [ ] The simulated executor and the digital twin both read `calibration.json` instead of the hand-set ratios. Every simulated sample carries the tag `calibrated:<fit id>`.
-- [ ] Refit the L4 centroids with `fit_centroids` on the real labelled windows. Expect fewer false flags on honest ResNet runs (today 2 of 21), and report the new rate.
+- [ ] Evaluate the L4 candidate against the fixed baseline using work package 5 above. Report regressions as well as improvements.
 - [ ] **Validation, leave one GPU out:** fit on the RTX 4050, predict the GTX 1650, and report the error per metric (MAPE for power, utilisation and temperature, plus the KS distance between distributions). Then swap the GPUs. If the error is above a threshold we pick, say so, and don't hide the number.
 - [ ] KWOK nodes in the real-KAI path get the same calibrated profiles. KWOK fakes node *presence* only, so telemetry comes from our executor; state this in the page text.
 - [ ] Section 11 shows this as the "Why these simulated numbers" page.
@@ -253,12 +311,12 @@ Checklist:
   - application metrics: TFLOPS, images/s, samples/s, steps.
   The sheet is exported as CSV.
 - [ ] **Different loads on different nodes:**
-  - add node pinning (missing today) to the web wizard and the admin CLI;
+  - verify node pinning end to end in the wizard and admin CLI, including actual device identity and placement failure.
   - add a "load mix" scenario that runs at the same time gemm-burn (compute-bound), a memory-bound kernel, BERT (training), bursty inference and idle hoarding;
   - put each on chosen GPUs and compare the measured fingerprints.
 - [ ] **Two-GPU L6:** a job on the RTX 4050 re-run on the GTX 1650 and the other way round; report the agreement.
 - [ ] The measured traces feed calibration (section 1) and its validation.
-- [ ] Laptop load: only short jobs on the owner's GPU; long runs go to A's GPU.
+- [ ] Keep laptop runs short. A's GTX 1650 is limited to gemm-burn and embeddings. Defer sustained workloads until suitable hardware is available.
 
 ## 14. Results that are accurate and validated (points 5 and 18) · P0 registry, P1 re-runs, P2 paper-grade
 
