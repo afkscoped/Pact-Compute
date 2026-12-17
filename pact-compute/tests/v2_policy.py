@@ -122,6 +122,11 @@ V2_POLICY = {
     ('POST', '/api/v2/controller/tick'): (AUTHED, OPS),
     ('GET', '/api/v2/controller/status'): (AUTHED, READ_ALL),
     ('GET', '/api/v2/integrity'): (AUTHED, AUDIT),
+    # live collusion watch (Lab): a simulated market per person (owner-only, 404 for anyone else); the real offers need READ_ALL
+    ('POST', '/api/v2/collusion/watch'): (AUTHED, None),
+    ('POST', '/api/v2/collusion/watch/{watch_id}/step'): (AUTHED, None),
+    ('POST', '/api/v2/collusion/watch/{watch_id}/control'): (AUTHED, None),
+    ('GET', '/api/v2/collusion/offers'): (AUTHED, READ_ALL),
     ('GET', '/api/v2/stream'): (AUTHED, None),  # live notices, scoped per role inside (platform/feed.py)
     ('GET', '/api/v2/carbon'): (AUTHED, None),  # public NESO grid data, same for every tenant
     # cluster and twin
@@ -137,6 +142,9 @@ V2_POLICY = {
 
 # Valid request bodies, so role checks are reached (FastAPI validates bodies before the handler runs).
 BODIES = {
+    '/api/v2/collusion/watch': {'cast': 'competitive', 'seed': 1},
+    '/api/v2/collusion/watch/{watch_id}/step': {'hours': 1},
+    '/api/v2/collusion/watch/{watch_id}/control': {'shield': True},
     '/api/v2/offers': {'pool': 'probe-pool', 'rate_credits_hour': 1, 'hours': 1},
     '/api/v2/offers/{offer_id}/price': {'rate_credits_hour': 2},
     '/api/v2/agreements/compile': {'offer_id': 'nope', 'text': 'Jobs must use 1 GPU.', 'hours': 1},

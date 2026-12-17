@@ -1650,3 +1650,84 @@ def integrity_scan(p: P, days: float = Query(7.0, ge=0.1, le=90), only: str | No
     from . import integrity
     with session() as db:
         return integrity.scan(db, p.org_id, days=days, only=set(only.split(',')) if only else None)
+
+
+# ---------------------------------------------------------------- Live collusion watch (Lab)
+
+class WatchBody(BaseModel):
+    cast: Literal['collusive_pair', 'q_learning_pair', 'competitive'] = 'collusive_pair'
+    seed: int = Field(default=1, ge=0, le=10_000)
+    demand: Literal['synthetic', 'trace'] = 'synthetic'
+    shield: bool = False
+
+
+class WatchStep(BaseModel):
+    hours: int = Field(default=1, ge=1, le=24)
+    after: int = Field(default=0, ge=0, le=10_000)
+
+
+class WatchControl(BaseModel):
+    shield: bool | None = None
+    producer: int | None = Field(default=None, ge=0, le=2)
+    strategy: Literal['punisher', 'q_learning', 'competitive', 'follower', 'scarcity', 'fixed_premium'] | None = None
+    after: int = Field(default=0, ge=0, le=10_000)
+
+
+def _watch_view(p, key, entry, after):
+    """Open an Integrity finding for any new alert (one audit entry each), then return the watch's state."""
+    watch = entry['watch']
+    if any(not a.get('finding') for a in watch.alerts):
+        from . import collusion
+        with session(write=True) as db:
+            collusion.open_findings(db, p, key, watch)
+    return {'id': key, **watch.view(after)}
+
+
+@router.post('/collusion/watch')
+def collusion_start(body: WatchBody, p: P):
+    """Start a seeded market with the online collusion detector (simulated producers; see campus/live.py)."""
+    from . import collusion
+    try:
+        key, watch = collusion.start(p, body.cast, body.seed, body.demand, body.shield)
+    except (OSError, ValueError, KeyError) as failure:  # trace demand needs the verified Alibaba file
+        raise HTTPException(503, f'Could not start the market: {failure}') from failure
+    return {'id': key, **watch.view()}
+
+
+def _watch_or_404(p, watch_id):
+    from . import collusion
+    try:
+        return collusion.get(p, watch_id)
+    except collusion.NotFound:
+        raise HTTPException(404, 'Watch not found. It may have expired; start a new one.')
+
+
+@router.post('/collusion/watch/{watch_id}/step')
+def collusion_step(watch_id: str, body: WatchStep, p: P):
+    entry = _watch_or_404(p, watch_id)
+    with entry['lock']:
+        entry['watch'].step(body.hours)
+        return _watch_view(p, watch_id, entry, body.after)
+
+
+@router.post('/collusion/watch/{watch_id}/control')
+def collusion_control(watch_id: str, body: WatchControl, p: P):
+    entry = _watch_or_404(p, watch_id)
+    with entry['lock']:
+        watch = entry['watch']
+        if body.shield is not None and body.shield != watch.shield:
+            watch.set_shield(body.shield)
+        if body.producer is not None and body.strategy:
+            if body.producer >= len(watch.kinds):
+                raise HTTPException(422, 'No such producer.')
+            watch.set_agent(body.producer, body.strategy)
+        return _watch_view(p, watch_id, entry, body.after)
+
+
+@router.get('/collusion/offers')
+def collusion_offers(p: P, days: float = Query(30, gt=0, le=365)):
+    """The real producers' offer prices per pool, oldest first, with the passive price-signalling audit."""
+    need(p, *READ_ALL)
+    from . import collusion
+    with session() as db:
+        return {'pools': collusion.offer_stream(db, p.org_id, time.time() - days * 86400)}

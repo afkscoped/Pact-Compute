@@ -14,6 +14,8 @@ challenge_gaming   behaviour automaton (AALpy RPNI, the same learner as the mark
                    physics/fingerprint layers' job; this catches the simpler strategy from honest NVML readings.
 sybil              one physical GPU (NVIDIA UUID) registered by several nodes or accounts, to sell it twice. Later claims
                    are already kept out of scheduling and grant capacity (inventory.gpu_claims); this reports them.
+collusion_watch    reward-and-punishment pairs confirmed by the live collusion watch (collusion.py, campus/live.py):
+                   simulated producers, opened as audit entries for review.
 
 Findings are evidence for a human, not automatic sanctions: each carries the numbers it rests on.
 """
@@ -285,8 +287,14 @@ def price_signalling(db, org_id, since):
     return detect(db, org_id, since)
 
 
+def collusion_watch(db, org_id, since):
+    """Reward-and-punishment pairs confirmed by the live collusion watch (see collusion.py); opened for review."""
+    from .collusion import findings
+    return findings(db, org_id, since)
+
+
 DETECTORS = {'reexecution_mismatch': reexecution_mismatches, 'hoarding': hoarding, 'self_dealing': self_dealing, 'rings': rings, 'duties': duties, 'challenge_gaming': challenge_gaming,
-             'sybil': sybil, 'price_signalling': price_signalling}
+             'sybil': sybil, 'price_signalling': price_signalling, 'collusion_watch': collusion_watch}
 
 
 def scan(db, org_id, days=7.0, now=None, only=None):

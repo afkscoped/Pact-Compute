@@ -61,6 +61,7 @@ export const WORKSPACES: WorkspaceDef[] = [
       { path: '/campus/policies', title: 'Policy studio', icon: 'wand', group: 'Automata research' },
       { path: '/campus/audit', title: 'Audit lab', icon: 'scan', group: 'Automata research' },
       { path: '/campus/simulate', title: 'Simulation lab', icon: 'play', group: 'Automata research' },
+      { path: '/lab/collusion', title: 'Live collusion watch', icon: 'siren', group: 'Automata research' },
       { path: '/campus/results', title: 'Study results', icon: 'chart', group: 'Automata research' },
       { path: '/research', title: 'Research Lab', icon: 'flask', group: 'Experiments', hide: PARTICIPANTS },
       { path: '/data', title: 'Data sources', icon: 'database', group: 'Experiments', hide: PARTICIPANTS },
