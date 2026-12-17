@@ -165,7 +165,7 @@ def workspace(db, member):
     rows = list(db.scalars(select(Wallet).where(Wallet.org_id == member.org_id).order_by(Wallet.owner_key)))
     names = {m.id: m.username for m in db.scalars(select(Member).where(
         Member.id.in_([r.member_id for r in rows if r.member_id])))}
-    treasury = next((r for r in rows if r.member_id is None), None)
+    treasury = next((r for r in rows if r.owner_key == owner_key(member.org_id)), None)  # not a v2 project wallet
     return {'treasury': view(treasury, recent(db, treasury, 20)) if treasury else None,
             'wallets': [{**view(r), 'username': names.get(r.member_id)} for r in rows if r.member_id],
             'weekly_grant_cents': WEEKLY_GRANT}
