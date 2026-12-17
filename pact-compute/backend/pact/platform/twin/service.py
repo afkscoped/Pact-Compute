@@ -39,6 +39,10 @@ def make_config(data):
         raise TwinError('trace must be openb or synthetic.')
     if config.carbon not in ('recorded', 'live'):
         raise TwinError('carbon must be recorded or live.')
+    if config.carbon_policy not in ('median', 'window'):
+        raise TwinError('carbon_policy must be median or window.')
+    if not 0 <= config.carbon_offset_slots <= 100_000:
+        raise TwinError('carbon_offset_slots is out of range.')
     if config.strategy not in ('binpack', 'spread'):
         raise TwinError('strategy must be binpack or spread.')
     if not 0 <= config.dishonest_fraction <= 1 or not 0 < config.quota_fraction <= 2 or not 0 < config.synthetic_load <= 3:

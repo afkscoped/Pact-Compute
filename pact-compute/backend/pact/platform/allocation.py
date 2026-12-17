@@ -217,7 +217,7 @@ def _validate_pin(db, org_id, pool, node_id):
 
 
 def submit(db, principal, project_id, template_name, name=None, profile=None, count=1, pool=None, grant_id=None,
-           max_seconds=None, params=None, kind=None, preemptible=None, now=None, node_id=None, verify_on=None):
+           max_seconds=None, params=None, kind=None, preemptible=None, now=None, node_id=None, verify_on=None, finish_within_s=None):
     now = now or time.time()
     project = db.get(Project, project_id)
     if not project or project.org_id != principal.org_id:
@@ -265,6 +265,11 @@ def submit(db, principal, project_id, template_name, name=None, profile=None, co
     max_seconds = int(max_seconds or tpl['minutes'][1] * 60)
     spec = {'profile': profile, 'count': count, 'pool': pool or queue.pool, 'max_seconds': max_seconds,
             'params': {**tpl['params'], **(params or {})}, 'min_vram_mib': tpl['min_vram_mib'], 'perf_estimate': 1.0}
+    if finish_within_s:  # carbon-aware: a flexible job may start later, in a cleaner half hour, and still finish by then
+        from .carbon_aware import FLEXIBLE_KINDS
+        if kind not in FLEXIBLE_KINDS:
+            raise AllocationError(400, 'Only batch and training jobs can wait for a cleaner grid; interactive and inference work never waits.')
+        spec['carbon'] = {'deadline_at': now + float(finish_within_s), 'flexible': True}
     if node_id is not None:
         _validate_pin(db, principal.org_id, spec['pool'], node_id)
         if grant and grant.pool and grant.pool != spec['pool']:
@@ -632,6 +637,38 @@ def _challenge_failed(db, w):
     return failed
 
 
+def _carbon_hold(db, workloads, pending, gpus, now):
+    """Carbon-aware deferral: flexible jobs with a finish-by deadline wait for the half hour carbon_aware.plan chose.
+    The decision is taken once (first cycle the job is pending) and recorded on the workload with an event; the job
+    is held until its chosen start, then scheduled like any other. Interactive and inference work is never held."""
+    from . import carbon_aware
+    held, series = set(), None
+    for req in pending:
+        w = workloads.get(req.id)
+        if not w or not carbon_aware.deadline_of(w):
+            continue
+        record = dict(w.spec.get('carbon') or {})
+        decision = record.get('decision')
+        if decision is None:
+            if series is None:
+                series, source, _ = carbon_aware.gb_series(now)
+            ids = [g.catalog_id for g in gpus if g.catalog_id and (not req.pool or g.pool == req.pool)]
+            decision = carbon_aware.decide(w, ids, now, series)
+            decision['intensity_source'] = source
+            record['decision'] = decision
+            set_json(w, 'spec', 'carbon', record)
+            event(db, w, 'CarbonDeferred' if decision['defer'] else 'CarbonChecked', decision['reason'],
+                  intensity_now=decision.get('intensity_now'), chosen_intensity=decision.get('chosen_intensity'),
+                  chosen_start=decision.get('chosen_start'), co2_saved_g=decision.get('co2_saved_g'))
+        if decision.get('defer') and now < decision['chosen_start']:
+            held.add(req.id)
+            why = {'code': 'CARBON_DEFERRED', 'message': decision['reason'], 'chosen_start': decision['chosen_start'],
+                   'intensity_now': decision.get('intensity_now'), 'chosen_intensity': decision.get('chosen_intensity')}
+            if w.pending_reason != why:
+                w.pending_reason = why
+    return held
+
+
 def _schedule(db, org_id, now, cfg):
     queues, gpus, running, pending, nodes = build_state(db, org_id, now)
     if not pending:
@@ -642,6 +679,11 @@ def _schedule(db, org_id, now, cfg):
     from . import agreements
     rules = active_rules(db, org_id)
     workloads = {w.id: w for w in db.scalars(select(Workload).where(Workload.id.in_([r.id for r in pending])))}
+    held = _carbon_hold(db, workloads, pending, gpus, now)
+    if held:
+        pending = [r for r in pending if r.id not in held]
+        if not pending:
+            return {'placed': 0, 'preempted': 0, 'carbon_deferred': len(held)}
     scoped = {}  # grant id -> shield rules of the agreement behind it
     projects = {p.id: p.slug for p in db.scalars(select(Project).where(Project.org_id == org_id))}
     members = {}

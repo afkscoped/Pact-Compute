@@ -4,8 +4,9 @@ The twin drives the *same* pure scheduler the live platform uses (KAI semantics:
 borrowing by weight, reclaim, gangs, fractions), so a policy studied here is the policy that runs. It adds what a
 real cluster does to schedules: GPU failures (XID-style, exponential inter-failure times, repair time) with
 checkpoint-based work loss, dishonest nodes that bill for work they do not do, and the verification layer's
-sampling (challenges at a rate set by Beta reputation) that catches them. Energy uses a per-class utilisation power
-model; carbon uses half-hourly GB grid intensity from NESO.
+sampling (challenges at a rate set by Beta reputation) that catches them. Energy uses the calibrated power line
+(calibration.json: board power / limit = a + b * utilisation, fitted to real GPUs) with each kind's calibrated mean
+utilisation; carbon uses half-hourly GB grid intensity from NESO.
 
 Results are simulations. They are labelled with the trace, sample fraction, mapping assumptions and seed, and are
 deterministic for a given configuration.
@@ -17,11 +18,11 @@ import statistics
 import time as clock
 from dataclasses import asdict, dataclass, field
 
-from .. import catalog, verification
+from .. import calibration, catalog, verification
 from ..scheduler import GpuState, QueueState, Request, Running, schedule
 from . import traces
 
-UTIL = {'inference': 0.45, 'interactive': 0.2, 'batch': 0.9, 'train': 0.85, 'distributed': 0.8}
+UTIL = {k: calibration.kind_util(k) for k in ('inference', 'interactive', 'batch', 'train', 'distributed')}  # calibrated means
 PRIORITY = {'inference': (90, False), 'interactive': (80, False), 'train': (50, True), 'distributed': (50, True), 'batch': (20, True)}
 CARBON_DEFERRABLE = ('batch', 'train')  # work that can start later without anyone waiting at a screen
 AUDIT_EVERY = 600.0
@@ -50,6 +51,9 @@ class TwinConfig:
     carbon: str = 'recorded'          # recorded (stored NESO sample) | live (NESO 24 h forecast, see pact.carbon.gb_feed)
     carbon_aware: bool = False        # hold batch/train jobs while the grid is dirtier than the median of the next 24 h
     carbon_defer_hours: float = 6.0   # ...but never longer than this after arrival
+    carbon_policy: str = 'median'     # median (hold while dirtier than the 24 h median) | window (carbon_aware.plan: cleanest
+                                      # start that still meets the job's deadline = arrival + carbon_defer_hours + runtime)
+    carbon_offset_slots: int = 0      # where in the recorded NESO series simulated time 0 falls (half hours)
 
 
 @dataclass
@@ -69,6 +73,8 @@ class Job:
     finished: float | None = None
     billed_s: float = 0.0
     fake_billed_s: float = 0.0
+    duration: float = 0.0
+    carbon_start: float | None = None
     borrowed: bool = False  # admitted beyond its tenant's quota (as Workload.over_quota on the live platform)
     index: int = -1         # position in the recorded timeline's job list
 
@@ -102,7 +108,7 @@ def run(config: TwinConfig, fleet=None, workload=None, record=False):
         for i in range(n.gpus):
             gid = f'{n.id}:{i}'
             gpus.append(GpuState(gid, n.id, 'trace', n.catalog_id, 'fraction', int(specs[n.catalog_id]['vram_gb'] * 1024), True))
-            power[gid] = specs[n.catalog_id]['power_w']
+            power[gid] = calibration.gpu_params(n.catalog_id, specs[n.catalog_id])
             perf[gid] = catalog.estimated_perf_factor(n.catalog_id)
     capacity = float(len(gpus))
     tenants = [f't{i}' for i in range(config.tenants)]
@@ -133,7 +139,7 @@ def run(config: TwinConfig, fleet=None, workload=None, record=False):
         if tj.count > 8:  # larger than any node: refused at submission, counted in jobs_rejected
             rejected += 1
             continue
-        job = Job(tj.id, tj.arrival, tj.duration, tj.profile, tj.count, tj.kind, tenants[tj.tenant % config.tenants], index=len(jobs))
+        job = Job(tj.id, tj.arrival, tj.duration, tj.profile, tj.count, tj.kind, tenants[tj.tenant % config.tenants], duration=tj.duration, index=len(jobs))
         jobs[job.id] = job
         push(tj.arrival, 'arrive', job.id)
     if config.mtbf_hours > 0:
@@ -152,17 +158,31 @@ def run(config: TwinConfig, fleet=None, workload=None, record=False):
     pending, running = set(), {}
     dirty, tick_at, recheck_at, last_quarantined = True, None, None, 0
     stats = {'preemptions': 0, 'failures': 0, 'lost_gpu_s': 0.0, 'energy_j': 0.0, 'carbon_g': 0.0, 'alloc_units_s': 0.0, 'busy_units_s': 0.0,
-             'challenges': 0, 'detections': 0, 'quarantined_at': {}, 'cycles': 0, 'fragmentation': [], 'carbon_deferred': set()}
+             'challenges': 0, 'detections': 0, 'quarantined_at': {}, 'cycles': 0, 'fragmentation': [], 'carbon_deferred': set(),
+             'job_carbon_g': 0.0}
     carbon_wake = None
+
+    def ci(t):
+        return carbon[(int(t // 1800) + config.carbon_offset_slots) % len(carbon)]
 
     def hold(job, at):
         """Carbon-aware policy: keep a deferrable job pending while this half hour is dirtier than the median of the
         next 24 h (a forecast NESO publishes, so no hindsight), for at most carbon_defer_hours after arrival."""
         if not config.carbon_aware or job.kind not in CARBON_DEFERRABLE or at - job.arrival >= config.carbon_defer_hours * 3600:
             return False
+        if config.carbon_policy == 'window':
+            if job.carbon_start is None:  # decided once, from the forecast at arrival (no hindsight)
+                from ..carbon_aware import plan
+                first = at - at % 1800
+                series = [{'start': first + k * 1800, 'end': first + (k + 1) * 1800, 'intensity': ci(first + k * 1800)} for k in range(48)]
+                job.carbon_start = plan(series, at, job.work, job.arrival + config.carbon_defer_hours * 3600 + job.work, job.kind)['chosen_start']
+            if at >= job.carbon_start:
+                return False
+            stats['carbon_deferred'].add(job.id)
+            return True
         slot = int(at // 1800)
-        ahead = [carbon[(slot + i) % len(carbon)] for i in range(48)]
-        if carbon[slot % len(carbon)] <= statistics.median(ahead):
+        ahead = [ci((slot + i) * 1800) for i in range(48)]
+        if ci(at) <= statistics.median(ahead):
             return False
         stats['carbon_deferred'].add(job.id)
         return True
@@ -212,19 +232,20 @@ def run(config: TwinConfig, fleet=None, workload=None, record=False):
             for g in j.placement:
                 load[g] = load.get(g, 0.0) + u * UTIL[j.kind]
                 alloc += u
+        idle_draw = 0.0
         for g in gpus:
-            tdp = power[g.id]
-            idle = 0.12 * tdp
-            draw += idle + (tdp - idle) * min(1.0, load.get(g.id, 0.0))
+            draw += calibration.power_w(power[g.id], min(1.0, load.get(g.id, 0.0)))
+            idle_draw += calibration.power_w(power[g.id], 0.0)
         stats['alloc_units_s'] += alloc * dt
         stats['busy_units_s'] += sum(min(1.0, v) for v in load.values()) * dt
         stats['energy_j'] += draw * dt
-        stats['carbon_g'] += draw * dt / 3.6e6 * carbon[int(now // 1800) % len(carbon)]
+        stats['carbon_g'] += draw * dt / 3.6e6 * ci(now)
+        stats['job_carbon_g'] += (draw - idle_draw) * dt / 3.6e6 * ci(now)  # attributable to jobs: power above idle
 
     def sample(at):
         alloc = sum(catalog.profile_units(None, jobs[j].profile) * jobs[j].count for j in running)
         series.append({'t_h': round(at / 3600, 3), 'allocated': round(alloc / capacity, 4), 'running': len(running), 'pending': len(pending),
-                       'carbon_g_kwh': carbon[int(at // 1800) % len(carbon)], 'quarantined_gpus': len(quarantined)})
+                       'carbon_g_kwh': ci(at), 'quarantined_gpus': len(quarantined)})
 
     while events:
         t, _, kind, payload = heapq.heappop(events)
@@ -280,8 +301,9 @@ def run(config: TwinConfig, fleet=None, workload=None, record=False):
             held = _cycle(config, t, queues, gpus, pending, running, jobs, state_running, push, stop_job, stats,
                           lambda job, at: _bill(job, at, dishonest_nodes, by_gpu), hold, emit, gindex)
             last_cycle, dirty = t, False
-            if held:  # wake when the half hour changes or the first held job reaches its deferral cap
-                wake = min([(int(t // 1800) + 1) * 1800.0] + [jobs[j].arrival + config.carbon_defer_hours * 3600 for j in held])
+            if held:  # wake when the half hour changes or the first held job reaches its deferral cap or chosen start
+                wake = min([(int(t // 1800) + 1) * 1800.0] + [jobs[j].arrival + config.carbon_defer_hours * 3600 for j in held]
+                           + [jobs[j].carbon_start for j in held if jobs[j].carbon_start])
                 if carbon_wake is None or wake < carbon_wake or carbon_wake <= t:
                     carbon_wake = max(wake, t + config.cycle_s)
                     push(carbon_wake, 'carbon')
@@ -316,6 +338,7 @@ def run(config: TwinConfig, fleet=None, workload=None, record=False):
                       'D': 'GPU out of service [t, D, gpu, failure|quarantine]', 'U': 'GPU back in service [t, U, gpu]'},
         }
     report['carbon_source'] = carbon_source  # live, cached or recorded: a live run is not reproducible later
+    report['power_model'] = calibration.tag()  # calibrated:<fit id> when calibration.json is present
     return report
 
 
@@ -406,6 +429,24 @@ def _audit(config, rng, t, running, jobs, rep, dishonest, by_gpu, quarantined, s
                 stop_job(jobs[jid], t, 'quarantine')
 
 
+def _deferrable_stats(config, arrived, horizon):
+    """Delay and deadline misses of batch/train jobs. Deadline = arrival + carbon_defer_hours + runtime, for both the
+    carbon-aware and the carbon-agnostic run (a job that could not have finished by the horizon is left out)."""
+    delays, misses, judged = [], 0, 0
+    for j in arrived:
+        if j.kind not in CARBON_DEFERRABLE:
+            continue
+        if j.first_start is not None:
+            delays.append(j.first_start - j.arrival)
+        deadline = j.arrival + config.carbon_defer_hours * 3600 + j.duration
+        if deadline > horizon:
+            continue
+        judged += 1
+        misses += (j.finished or float('inf')) > deadline + 1e-6
+    return {'jobs': len(delays), 'p95_delay_s': _pct(delays, 0.95), 'mean_delay_s': round(statistics.fmean(delays), 1) if delays else None,
+            'deadline_jobs': judged, 'deadline_misses': misses}
+
+
 def _pct(values, q):
     if not values:
         return None
@@ -441,6 +482,7 @@ def _report(config, meta, capacity, quota, tenants, jobs, stats, series, rep, di
             'mean_power_kw': round(stats['energy_j'] / horizon / 1000, 2), 'jain_fairness': round(jain, 4), 'scheduling_cycles': stats['cycles'],
             'mean_carbon_g_kwh': round(stats['carbon_g'] / energy_kwh, 1) if energy_kwh else None,
             'carbon_deferred_jobs': len(stats['carbon_deferred']),
+            'job_carbon_kg': round(stats['job_carbon_g'] / 1000, 3),
             'longest_deferral_h': round(max((jobs[j].first_start - jobs[j].arrival for j in stats['carbon_deferred']
                                              if jobs[j].first_start is not None), default=0.0) / 3600, 3),
         },
@@ -448,6 +490,7 @@ def _report(config, meta, capacity, quota, tenants, jobs, stats, series, rep, di
         'tenants': [{'tenant': t, 'gpu_hours': round(usage[t] / 3600, 2), 'share_of_quota': round(s, 3)} for t, s in zip(tenants, shares)],
         'series': series,
         'carbon_deferred_kinds': sorted({jobs[j].kind for j in stats['carbon_deferred']}),
+        'deferrable': _deferrable_stats(config, arrived, horizon),
     }
     if config.dishonest_fraction > 0:
         out['integrity'] = {

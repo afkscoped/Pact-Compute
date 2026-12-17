@@ -28,6 +28,7 @@ export type PanelHelp = {
 };
 
 export const GLOSSARY: Record<string, string> = {
+  'PUE': 'Power usage effectiveness: total facility energy divided by the energy the computers use. 1.58 means 58 % extra for cooling and power conversion.',
   'MIG': 'Multi-Instance GPU: NVIDIA A100 and H100 GPUs can be split in hardware into isolated slices, each with its own memory and compute.',
   'GPU': 'Graphics processing unit: the chip that runs AI and graphics work much faster than a normal processor. Here it is the shared resource students book.',
   'Runner': 'A small program on the GPU machine. It asks the website for authorised work, runs it on the GPU and sends the result back.',
@@ -397,9 +398,18 @@ export const PAGE_HELP: Record<string, PageHelp> = {
     data: 'The results registry (/api/v2/results/registry) reads the committed result files: Teammate B\'s real-KAI replays, the verifier study, the GTX 1650 runs, the digital-twin seeds and the collusion study. No number is typed in.',
   },
   'Energy and carbon': {
-    what: 'How clean the electricity is now and over the next day, and how the platform can move flexible GPU work to cleaner hours.',
-    steps: { default: ['Read the current intensity and the cleanest half hour ahead.', 'Try carbon-aware scheduling in the digital twin before turning it on.'] },
-    data: 'NESO\'s public GB carbon-intensity forecast, cached, with recorded data as the fallback.',
+    what: 'How the CO₂ of every GPU job is estimated, step by step (energy × PUE × grid intensity), and how flexible batch and training work waits for cleaner hours without missing its deadline.',
+    steps: { default: ['Read the grid intensity now and the cleanest half hour ahead.', 'Look at the timeline: shaded bands are jobs, green ones waited for a cleaner slot.',
+      'Read How CO₂ is estimated: each step says where its number comes from.', 'Use the deferral what-if (preloaded with a 12-hour ResNet job) to see what the scheduler would decide now.',
+      'Open a receipt to see one job\'s chain and its "if run immediately" counterfactual.'] },
+    read: 'Green chips are measured or real data, blue ones fitted (calibrated) or derived, amber ones assumptions. "Saved" = the run-immediately counterfactual minus what was emitted.',
+    data: 'Energy: metered NVML board power (real GPUs) or calibrated power (simulated GPUs). PUE: Uptime Institute 2023 average. Intensity: NESO GB forecast or recorded October 2025 data; the India factor is marked unverified until checked against the CEA database.',
+  },
+  'Why these simulated numbers': {
+    what: 'Every number a simulated GPU reports, the model behind it, the real measurements it was fitted to, and how well it predicts a real GPU it was not fitted on.',
+    steps: { default: ['Read Each simulated metric and its source.', 'Check the validation table: fit on one GPU, predict the other.', 'See how A100, H100 and V100 are scaled from our own GPUs.', 'See the refitted fingerprint centroids.'] },
+    read: 'MAPE is the average error in percent; KS is how far apart two distributions are (0 identical, 1 disjoint). The old hand-set model is shown for comparison.',
+    data: 'Anonymised 10-second NVML telemetry of an RTX 4050 Laptop and a GTX 1650 (reports/calibration/real-telemetry.csv), the GTX 1650 runs of 13 December (held out), the passports and the spec sheets.',
   },
 };
 
@@ -593,6 +603,19 @@ export const PANEL_HELP: Record<string, PanelHelp> = {
   'Running on each GPU': { plain: 'What runs on each GPU now, from its start to its time limit.' },
   'How the pieces fit': { plain: 'The research loop in four steps: specify rules, observe behaviour, learn and compare, then repair and replay.' },
   'Carbon-aware scheduling': { plain: 'How flexible work can wait for cleaner electricity without missing its deadline.', origin: 'modelled' },
+  'Grid intensity and job placements': { plain: 'The grid\'s CO₂ per kWh over two days with each job drawn where it ran or will run.', read: 'Lower is cleaner. A green band is a job that waited for a cleaner half hour; the dashed line is now.', origin: 'real' },
+  'How CO₂ is estimated': { plain: 'The four steps from measured energy to grams of CO₂, with where each number comes from.', read: 'Energy × PUE × grid intensity = emissions, per 10-second interval, then summed.', terms: ['PUE'] },
+  'Fleet carbon totals': { plain: 'What all visible jobs emitted, and what they would have emitted had each started straight away.', read: 'Saved = run-immediately minus actual. Only jobs with a finish-by time can wait.', origin: 'live' },
+  'Deferral what-if': { plain: 'What the scheduler would decide for a flexible job submitted now: start now, or wait for a cleaner slot before its deadline.', read: 'The chosen start keeps half an hour of margin before the deadline. Interactive and inference work never waits.', origin: 'modelled' },
+  'Carbon receipts': { plain: 'One line per job: energy, CO₂, the run-immediately counterfactual and what the scheduler decided.', read: 'Click a row for that job\'s chain.', origin: 'live' },
+  'Carbon-aware vs carbon-agnostic, evaluated': { plain: 'A simulation on a real cluster trace and real grid data comparing the two policies over 20 random seeds.', read: 'The range in brackets is a 95 % confidence interval: the true average is very likely inside it.', origin: 'modelled' },
+  'Method and references': { plain: 'The published work this method follows.' },
+  'Each simulated metric and its source': { plain: 'For every number a simulated GPU reports: how it is computed and from which real data.', read: 'Green = measured, blue = fitted to measurements, amber = still an assumption.', origin: 'real' },
+  'Workload profiles': { plain: 'How busy each kind of job keeps the GPU, second by second, and where that comes from.', read: 'Spread and memory describe how much utilisation jumps around and how long a level persists.' },
+  'Leave-one-GPU-out validation': { plain: 'The calibration fitted on one real GPU, tested on the other real GPU it never saw.', read: 'Lower errors are better. The old hand-set model is shown for comparison. Errors are reported as measured, even when large.', origin: 'real' },
+  'Scaling to GPUs we do not own': { plain: 'How fast an A100, H100 or V100 would run each job, from its spec sheet times the efficiency we measured on our own GPUs.', read: 'Ridge point: jobs below it are limited by memory bandwidth, above it by compute.', origin: 'modelled' },
+  'Fingerprint centroids refitted': { plain: 'The typical telemetry shapes the verifier compares jobs against, now fitted on real GPU windows where we have them.', read: 'A false flag is an honest job marked suspect.', origin: 'real' },
+  'Calibration data': { plain: 'The files the calibration was fitted on and the ones kept apart for testing.', origin: 'real' },
 };
 
 export const ROLE_GUIDES: { id: string; title: string; who: string; login: string; steps: { title: string; detail: string; to: string }[] }[] = [

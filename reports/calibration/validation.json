@@ -1,0 +1,222 @@
+{
+ "fingerprint": {
+  "centroids": {
+   "burn": [
+    1.0,
+    0.0,
+    0.354,
+    0.187
+   ],
+   "idle": [
+    0.001,
+    0.5,
+    0.035,
+    0.17
+   ],
+   "inference": [
+    0.45,
+    0.45,
+    0.45,
+    0.5
+   ],
+   "mining-like": [
+    0.05,
+    0.2,
+    0.75,
+    0.3
+   ],
+   "training": [
+    0.99,
+    0.0,
+    0.515,
+    0.7
+   ]
+  },
+  "false_flags": {
+   "fit_windows": {
+    "after": {
+     "false_flags": 0,
+     "rate": 0.0,
+     "windows": 195
+    },
+    "before": {
+     "false_flags": 0,
+     "rate": 0.0,
+     "windows": 195
+    }
+   },
+   "held_out_runs": {
+    "after": {
+     "false_flags": 0,
+     "rate": 0.0,
+     "windows": 3
+    },
+    "before": {
+     "false_flags": 0,
+     "rate": 0.0,
+     "windows": 3
+    }
+   }
+  },
+  "old_centroids": {
+   "burn": [
+    0.99,
+    0.01,
+    0.97,
+    0.4
+   ],
+   "idle": [
+    0.02,
+    0.5,
+    0.12,
+    0.1
+   ],
+   "inference": [
+    0.45,
+    0.45,
+    0.45,
+    0.5
+   ],
+   "mining-like": [
+    0.05,
+    0.2,
+    0.75,
+    0.3
+   ],
+   "training": [
+    0.9,
+    0.08,
+    0.8,
+    0.7
+   ]
+  },
+  "provenance": {
+   "burn": "measured (real labelled windows)",
+   "idle": "measured (real labelled windows)",
+   "inference": "modelled",
+   "mining-like": "modelled",
+   "training": "calibrated (measured utilisation summary + pooled power line; memory modelled)"
+  },
+  "resnet_case": "The RTX 4050 ResNet-50 run with 2 of 21 intervals flagged (17 Dec) kept no telemetry (scratch database), so it cannot be re-scored here. Re-run ResNet-50 on a real GPU and refit to close it.",
+  "window_s": 60.0,
+  "windows": {
+   "burn": 6,
+   "idle": 189
+  }
+ },
+ "fit_id": "cal-6b142b991a",
+ "validation": {
+  "leave_one_gpu_out": [
+   {
+    "fit_on": "gtx-1650",
+    "n_test": 919,
+    "power": {
+     "by_label": {
+      "idle": {
+       "mae_w": 4.213,
+       "mape_pct": 200.68,
+       "n": 855,
+       "old_model_mape_pct": 419.47
+      },
+      "unlabelled": {
+       "mae_w": 6.137,
+       "mape_pct": 129.14,
+       "n": 64,
+       "old_model_mape_pct": 301.98
+      }
+     },
+     "ks": 0.9042,
+     "mae_w": 4.347,
+     "mape_pct": 195.7,
+     "old_model_mae_w": 8.873,
+     "old_model_mape_pct": 411.29
+    },
+    "temperature": {
+     "ks": 0.815,
+     "mae_c": 8.33,
+     "mape_pct": 21.82,
+     "old_model_mae_c": 1.734,
+     "old_model_mape_pct": 4.65,
+     "site_ambient": {
+      "mae_c": 0.766,
+      "mape_pct": 2.02,
+      "note": "ambient taken from the test GPU's own idle readings (one number per site)",
+      "t_amb_c": 36.53
+     }
+    },
+    "test_on": "rtx-4050-laptop",
+    "utilisation": {
+     "idle": {
+      "ks": 0.0183,
+      "mae_pp": 0.021,
+      "mape_pct": 30.81,
+      "n": 767,
+      "real_mean_pct": 0.069,
+      "sim_mean_pct": 0.047
+     }
+    }
+   },
+   {
+    "fit_on": "rtx-4050-laptop",
+    "n_test": 616,
+    "power": {
+     "by_label": {
+      "gemm-burn": {
+       "mae_w": 12.361,
+       "mape_pct": 48.06,
+       "n": 38,
+       "old_model_mape_pct": 180.55
+      },
+      "idle": {
+       "mae_w": 1.742,
+       "mape_pct": 51.23,
+       "n": 578,
+       "old_model_mape_pct": 190.0
+      }
+     },
+     "ks": 0.9383,
+     "mae_w": 2.397,
+     "mape_pct": 51.04,
+     "old_model_mae_w": 8.384,
+     "old_model_mape_pct": 189.42
+    },
+    "temperature": {
+     "old_model_mae_c": 12.824,
+     "old_model_mape_pct": 22.95,
+     "status": "not possible: the thermal model of rtx-4050-laptop is unidentifiable from its trace"
+    },
+    "test_on": "gtx-1650",
+    "utilisation": {
+     "idle": {
+      "ks": 0.0143,
+      "mae_pp": 0.014,
+      "mape_pct": 22.57,
+      "n": 558,
+      "real_mean_pct": 0.064,
+      "sim_mean_pct": 0.05
+     }
+    }
+   }
+  ],
+  "note": "MAPE on near-zero quantities (idle power of 2-3 W, idle utilisation) is large by construction; MAE is shown beside it.",
+  "temporal_holdout": {
+   "old_model_power_mape_pct": 223.21,
+   "old_model_power_w": 74.3,
+   "power_mape_pct": 15.72,
+   "predicted_mean_power_w": 26.62,
+   "predicted_mean_util_pct": 99.99,
+   "real_mean_power_w": [
+    24.24,
+    23.15,
+    21.75
+   ],
+   "real_mean_util_pct": [
+    98.7,
+    98.9,
+    98.6
+   ],
+   "runs": 3,
+   "util_mape_pct": 1.27
+  }
+ }
+}

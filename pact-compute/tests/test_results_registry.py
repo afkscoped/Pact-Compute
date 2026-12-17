@@ -50,6 +50,19 @@ def test_openb_proxy_evidence():
         assert len(errors) == 20 and round(sum(errors) * 100 / 20, 3) == item['value']
 
 
+def test_calibration_and_carbon_entries_match_their_reports():
+    by_id = {e['id']: e for e in evidence.registry()['entries']}
+    val = json.loads(evidence.SOURCES['calibration'].read_text(encoding='utf-8'))['validation']
+    pair = val['leave_one_gpu_out'][0]
+    key = f'calibration-{pair["fit_on"]}-to-{pair["test_on"]}-power-mape'
+    assert by_id[key]['value'] == pair['power']['mape_pct'] and by_id[key]['provenance'] == 'calibrated'
+    assert by_id['calibration-holdout-burn-power-mape']['value'] == val['temporal_holdout']['power_mape_pct']
+    carbon = json.loads(evidence.SOURCES['carbon'].read_text(encoding='utf-8'))['summary']
+    saved = by_id['carbon-aware-job-co2-saved']
+    assert saved['value'] == carbon['job_co2_saved_pct']['mean'] and saved['ci95'] == carbon['job_co2_saved_pct']['ci95']
+    assert by_id['carbon-deadline-miss-aware']['provenance'] == 'simulated'
+
+
 def test_twin_validation_numbers_come_from_the_validation_report():
     by_id = {e['id']: e for e in evidence.registry()['entries']}
     d = json.loads(evidence.SOURCES['twin_validation'].read_text(encoding='utf-8'))

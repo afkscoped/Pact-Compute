@@ -2,22 +2,22 @@
 
 A simulated node has no agent. Each controller cycle this module plays the agent's part for workloads placed only on
 simulated GPUs: admitted work starts, stop requests complete at once (after a modelled checkpoint), progress
-advances at the GPU's performance factor, and 1 Hz telemetry is synthesised from the template's utilisation and
-power profile with sensor noise. Everything produced here is labelled provenance 'simulated' and never mixes with
-real measurements in reports.
+advances at the GPU's performance factor, and 1 Hz telemetry is synthesised from the calibration fitted to real GPUs
+(calibration.py, calibration.json): a zero-inflated AR(1) utilisation process per workload type, board power from the
+fitted power-vs-utilisation line, SM clock from the fitted clock line and temperature from the fitted first-order
+thermal model, integrated per GPU. Everything produced here is labelled provenance 'simulated' with source
+'calibrated:<fit id>' and never mixes with real measurements in reports.
 """
-import math
 import random
 import time
 import zlib
 
 from sqlalchemy import select
 
-from . import catalog, inventory
+from . import calibration, catalog, inventory
 from .models import Gpu, Node, Workload
 from .workloads import TEMPLATES
 
-RNG = random.Random(7)
 
 
 def simulated_only(workload, nodes):
@@ -34,18 +34,52 @@ def planned_seconds(workload):
     return min(seconds, workload.spec.get('max_seconds') or seconds)
 
 
-def sample(model, spec, units, t, seed):
-    """One telemetry sample for a GPU running a workload described by `model` (util/power/mem ratios)."""
-    wobble = math.sin(t / 7.0 + seed) * 0.03 + RNG.gauss(0, 0.015)
-    util = max(0.0, min(1.0, model['util'] * min(1.0, units * 1.05) + wobble))
-    tdp = spec.get('power_w', 300)
-    idle_w = tdp * 0.12
-    power = idle_w + (tdp - idle_w) * max(0.0, min(1.0, model['power'] * min(1.0, units * 1.05) + wobble * 0.8))
+STATE = {}  # gpu id -> {'u': AR(1) state, 'temp': modelled board temperature, 't': time of the last reading}
+
+
+def _template_for(model):
+    if model is IDLE or model == IDLE:
+        return None
+    return next((name for name, tpl in TEMPLATES.items() if tpl.get('model') is model), 'trace-job')
+
+
+def sample(model, spec, units, t, seed, template=False, state=None, catalog_id=None):
+    """One 1 Hz telemetry sample for a GPU running a workload. Parameters come from the calibration: the template's
+    utilisation profile (`template`; found from `model` when not given, None for an idle GPU), and the GPU's power,
+    clock and thermal fit (its own when it was measured, else the pooled fit scaled by its spec sheet). `state`
+    carries the AR(1) and thermal state between readings of one GPU; without it the temperature is the model's
+    steady state for this power."""
+    if template is False:
+        template = _template_for(model)
+    state = state if state is not None else {}
+    rng = random.Random(f'{seed}:{t}') if 'rng' not in state else state['rng']
+    params = calibration.gpu_params(catalog_id, spec)
+    prof = calibration.profile(template)
+    scale = 1.0 if template is None else min(1.0, units * 1.05)
+    util = calibration.next_util(prof, state, rng, scale)
+    pw = params['power']
+    power = params['limit_w'] * max(0.02, min(1.0, pw['a'] + pw['b'] * util + rng.gauss(0, pw.get('resid_sd', 0.02))))
+    th = params['thermal']
+    target = th['t_amb_c'] + th['r_c_per_w'] * power
+    if 'temp' in state and 't' in state:
+        temp = calibration.thermal_step(state['temp'], power, max(0.0, t - state['t']), th['tau_s'], th['r_c_per_w'], th['t_amb_c'])
+    else:
+        temp = target
+    state['temp'], state['t'] = temp, t
+    ck = params['clock']
+    clock = params['peak_clock_mhz'] * max(0.05, min(1.0, ck['a'] + ck['b'] * util + rng.gauss(0, ck.get('resid_sd', 0.02) / 2)))
     vram = spec.get('vram_gb', 16) * 1024
-    temp = 38 + 45 * power / tdp + RNG.gauss(0, 0.4)
-    return {'util': round(util * 100, 1), 'power_w': round(power, 1), 'power_limit_w': tdp, 'temp_c': round(temp, 1),
-            'sm_clock_mhz': round(1400 + 400 * util + RNG.gauss(0, 10)), 'mem_used_mib': round(vram * model['mem'] * units),
-            'mem_free_mib': round(vram * (1 - model['mem'] * units)), 'provenance': 'simulated'}
+    used = min(vram, (prof.get('footprint_mib') or 0.0) * (units if template else 0) + 0.01 * vram)
+    return {'util': round(util * 100, 1), 'power_w': round(power, 1), 'power_limit_w': params['limit_w'], 'temp_c': round(temp + rng.gauss(0, 0.3), 1),
+            'sm_clock_mhz': round(clock), 'mem_used_mib': round(used), 'mem_free_mib': round(vram - used), 'provenance': 'simulated',
+            'source': calibration.tag()}
+
+
+def _state(gpu_id, seed):
+    st = STATE.get(gpu_id)
+    if st is None:
+        st = STATE[gpu_id] = {'rng': random.Random(seed)}
+    return st
 
 
 def tick(db, org_id, now=None):
@@ -97,7 +131,8 @@ def _idle_telemetry(db, nodes, now):
         if last and now - last[0] < 1:
             continue
         spec = catalog.gpus().get(gpu.catalog_id, {})
-        m = sample(IDLE, spec, 0, now, zlib.crc32(gpu.id.encode()) % 97)
+        seed = zlib.crc32(gpu.id.encode()) % 97
+        m = sample(IDLE, spec, 0, now, seed, template=None, state=_state(gpu.id, seed), catalog_id=gpu.catalog_id)
         step = min(10.0, now - last[0]) if last else 1.0
         m['energy_mj'] = round(((last[1].get('energy_mj') or 0) if last else 0.0) + m['power_w'] * 1000 * step, 1)
         inventory.HUB.add(gpu.id, now, m, persist=False)
@@ -122,8 +157,10 @@ def _telemetry(db, w, now):
         t = max(start, last[0] + 1 if last else start)
         energy = (last[1].get('energy_mj') or 0) if last else 0.0
         m = None
+        seed = zlib.crc32(p['gpu_id'].encode()) % 97
         while t <= now:
-            m = sample(model, spec, p.get('units', 1), t, zlib.crc32(p['gpu_id'].encode()) % 97)
+            m = sample(model, spec, p.get('units', 1), t, seed, template=w.template if w.template in TEMPLATES else 'trace-job',
+                       state=_state(p['gpu_id'], seed), catalog_id=gpu.catalog_id if gpu else None)
             energy += m['power_w'] * 1000
             m['energy_mj'] = round(energy, 1)
             inventory.HUB.add(p['gpu_id'], t, m, persist=False)

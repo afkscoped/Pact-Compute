@@ -48,6 +48,7 @@ const EXTRA = [
   { key: 'carbon', title: 'Energy and carbon', to: '/lab/carbon', label: 'Energy and carbon' },
   { key: 'scale', title: 'Scale on the real KAI scheduler (Teammate B)', to: '/platform/twin', label: 'Digital twin' },
   { key: 'real', title: 'Real GPU runs (Teammate A\'s GTX 1650)', to: '/platform/fleet', label: 'Whole fleet' },
+  { key: 'calibration', title: 'Simulated GPUs calibrated to real ones', to: '/lab/calibration', label: 'Why these simulated numbers' },
 ];
 
 function fmt(e: Entry) {
