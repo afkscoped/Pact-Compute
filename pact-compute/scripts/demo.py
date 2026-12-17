@@ -22,6 +22,8 @@ PORT = 8767
 URL = f'http://{HOST}:{PORT}'
 SIGN_IN_URL = f'{URL}/?start=sign-in'
 START_REQUIRED = 3  # Exit status for the PowerShell launcher's preflight.
+PLATFORM_ACCOUNTS = STATE / 'platform-credentials.json'  # researcher accounts of the GPU platform demo
+AGENT_HOME = STATE / 'agent'  # the real GPU's node identity on the GPU platform
 
 
 def registered_process(row):
@@ -47,6 +49,7 @@ def show_demo(args, already_running=False):
     print(f'Faculty demo {status}. Open the sign-in page at {SIGN_IN_URL}')
     print(f'Admin password (admin_password): {STATE / "local-credentials.json"}')
     print(f'Producer and consumer passwords: {STATE / "market-credentials.json"}')
+    print(f'GPU platform researcher passwords: {PLATFORM_ACCOUNTS}')
     print('Stop with run-demo.cmd -Stop. GPU readiness is shown in the console.')
     if not args.no_browser:
         webbrowser.open_new_tab(SIGN_IN_URL)
@@ -77,6 +80,57 @@ def open_existing(registry, args):
     if len(processes) < 3 and not args.no_gpu:
         raise SystemExit('The demo is running without the GPU. Run .\\run-demo.cmd -Stop and then .\\run-demo.cmd.')
     show_demo(args, already_running=True)
+    return True
+
+
+def agent_python():
+    """A Python with CUDA PyTorch for the GPU platform's node agent: PACT_DEMO_AGENT_PYTHON or pact-compute/.venv-agent."""
+    candidate = os.getenv('PACT_DEMO_AGENT_PYTHON') or str(ROOT / '.venv-agent' / 'Scripts' / 'python.exe')
+    return candidate if Path(candidate).exists() else None
+
+
+def platform_client(username, password):
+    import httpx
+    client = httpx.Client(base_url=URL + '/api/v2', timeout=60)
+    client.post('/auth/login', json={'username': username, 'password': password}).raise_for_status()
+    return client
+
+
+def seed_platform(env):
+    """Once: the GPU platform demo (department, projects, 12 simulated A100/H100 GPUs, grants, a rule, workloads, a twin run)
+    and its researcher accounts, kept in platform-credentials.json for demo-accounts.cmd."""
+    if PLATFORM_ACCOUNTS.exists():
+        return
+    done = subprocess.run([sys.executable, 'scripts/platform_demo.py', '--server', URL], cwd=ROOT, env=env,
+                          capture_output=True, text=True)
+    if done.returncode:
+        print('GPU platform demo data could not be seeded (the market demo still works):', (done.stdout + done.stderr)[-400:])
+        return
+    accounts = {}
+    for line in done.stdout.splitlines():
+        if line.startswith('user ') and ': temporary password ' in line:
+            name, password = line[5:].split(': temporary password ', 1)
+            accounts[name.strip()] = password.strip()
+    PLATFORM_ACCOUNTS.write_text(json.dumps(accounts, indent=2))
+
+
+def join_real_gpu(env, python):
+    """Once: enroll this machine's GPU on the GPU platform as a node owned by demo-producer (pool `campus`), measure its
+    passport, and publish demo-producer's offer for it, so real and simulated GPUs are scheduled side by side."""
+    if (AGENT_HOME / 'config.json').exists():
+        return True
+    agent_env = {**env, 'PACT_AGENT_HOME': str(AGENT_HOME)}
+    admin = platform_client('admin', env['PACT_ADMIN_PASSWORD'])
+    r = admin.post('/nodes/enrollments', json={'node_id': 'lab-rtx', 'name': 'Lab RTX (real GPU)', 'pool': 'campus',
+                                               'owner': 'demo-producer', 'site': 'campus'})
+    r.raise_for_status()
+    subprocess.run([python, '-m', 'pact.platform.agent', 'enroll', '--server', URL, '--token', r.json()['enrollment_token']],
+                   cwd=ROOT, env=agent_env, check=True, capture_output=True)
+    subprocess.run([python, '-m', 'pact.platform.agent', 'benchmark'], cwd=ROOT, env=agent_env, check=True, capture_output=True)
+    market = json.loads((STATE / 'market-credentials.json').read_text())
+    producer = platform_client('demo-producer', market['demo-producer'])
+    producer.post('/offers', json={'pool': 'campus', 'profile': 'whole', 'max_count': 1, 'rate_credits_hour': 1.2, 'hours': 24 * 60,
+                                   'terms': 'Lab RTX for student projects'}).raise_for_status()
     return True
 
 
@@ -162,6 +216,20 @@ def main():
                 time.sleep(.5)
         else:
             raise RuntimeError('API did not become ready.')
+        seed_platform(env)
+        python = agent_python()
+        if args.no_gpu or not python:
+            print('The real GPU is not joined to the GPU platform (needs -NoGpu off and a CUDA PyTorch environment: '
+                  'pact-compute/.venv-agent or PACT_DEMO_AGENT_PYTHON). Simulated GPUs still run.')
+        else:
+            try:
+                join_real_gpu(env, python)
+                with (STATE / 'agent.log').open('w') as log:
+                    children.append(subprocess.Popen([python, '-m', 'pact.platform.agent', 'run'], cwd=ROOT,
+                                                     env={**env, 'PACT_AGENT_HOME': str(AGENT_HOME)}, stdout=log,
+                                                     stderr=subprocess.STDOUT, creationflags=subprocess.CREATE_NO_WINDOW))
+            except Exception as error:  # the market demo must still start
+                print(f'The real GPU could not join the GPU platform: {error}. See {STATE / "agent.log"}.')
         registry.write_text(json.dumps([{'pid': child.pid, 'created': psutil.Process(child.pid).create_time()}
                                        for child in children]))
     except BaseException:
