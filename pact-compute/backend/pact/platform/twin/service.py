@@ -12,6 +12,8 @@ from ...config import STATE
 from . import engine, traces
 
 DIR = STATE / 'twin'
+TIMELINES = DIR / 'timelines'  # one file per result: the event log the 3D view replays (kept apart so listing stays cheap)
+MAX_TIMELINE_EVENTS = 400_000
 LOCK = threading.Lock()
 ACTIVE = {}
 MAX_CONCURRENT = 2
@@ -103,9 +105,10 @@ def start(org_id, actor, base, variants=(), fleet=None, wait=False):
 
 def _execute(doc, config, named, fleet):
     try:
-        for name, cfg in [('base', config)] + named:
-            result = engine.run(cfg, fleet=fleet)
+        for index, (name, cfg) in enumerate([('base', config)] + named):
+            result = engine.run(cfg, fleet=fleet, record=True)
             result['name'] = name
+            result['timeline'] = _write_timeline(doc['id'], index, name, result.pop('timeline'))
             doc['results'].append(result)
             _write(doc)
         doc['status'] = 'succeeded'
@@ -139,6 +142,34 @@ def compare(results):
             row['fake_share_of_billing'] = r['integrity']['fake_share_of_billing']
         rows.append(row)
     return rows
+
+
+def _write_timeline(run_id, index, name, timeline):
+    """Stores the result's event log; returns its size, or None when it is too long to replay in a browser."""
+    if len(timeline['events']) > MAX_TIMELINE_EVENTS:
+        return None
+    TIMELINES.mkdir(parents=True, exist_ok=True)
+    path = TIMELINES / f'{run_id}-{index}.json'
+    tmp = path.with_suffix('.tmp')
+    tmp.write_text(json.dumps({**timeline, 'run_id': run_id, 'result': index, 'name': name}, separators=(',', ':')), encoding='utf-8')
+    os.replace(tmp, path)
+    return {'events': len(timeline['events']), 'jobs': len(timeline['jobs'])}
+
+
+def timeline(org_id, run_id, index):
+    """A result's event log, for the organisation that started the run. None when the run or the log does not exist
+    (runs made before logs were recorded, or logs too long to store)."""
+    doc = get(org_id, run_id)
+    if not doc or not 0 <= index < len(doc.get('results') or []):
+        return None
+    try:
+        data = json.loads((TIMELINES / f'{run_id}-{int(index)}.json').read_text(encoding='utf-8'))
+    except FileNotFoundError:
+        return None
+    result = doc['results'][index]
+    data['config'], data['summary'], data['provenance'] = result['config'], result['summary'], 'simulated'
+    data['trace'] = result['trace']
+    return data
 
 
 def get(org_id, run_id):

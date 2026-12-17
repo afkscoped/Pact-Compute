@@ -75,14 +75,21 @@ class Job:
     fake_billed_s: float = 0.0
     duration: float = 0.0
     carbon_start: float | None = None
+    borrowed: bool = False  # admitted beyond its tenant's quota (as Workload.over_quota on the live platform)
+    index: int = -1         # position in the recorded timeline's job list
 
 
-def run(config: TwinConfig, fleet=None):
+def run(config: TwinConfig, fleet=None, workload=None, record=False):
     """`fleet` (a list of traces.TraceNode, e.g. the organisation's real inventory) replaces the trace's nodes; jobs are
-    then synthetic at the configured load, sized to that fleet."""
+    then synthetic at the configured load, sized to that fleet. `workload` = (nodes, jobs, meta) replaces both (tests,
+    validation against other schedulers). `record` adds a `timeline`: every arrival, start, finish, preemption and GPU
+    outage, enough to replay the run step by step (the 3D view does) and to check it independently (validation.py)."""
     started = clock.perf_counter()
     rng = random.Random(config.seed)
-    if fleet:
+    if workload:
+        tnodes, tjobs, meta = workload
+        tjobs = list(tjobs)
+    elif fleet:
         tnodes = fleet
         tjobs = traces.synthetic_jobs(sum(n.gpus for n in fleet), config.hours, config.seed, config.synthetic_load,
                                       max_count=max(n.gpus for n in fleet))
@@ -92,7 +99,9 @@ def run(config: TwinConfig, fleet=None):
         tnodes, tjobs, meta = traces.synthetic(config.nodes, config.hours, config.seed, load=config.synthetic_load)
     else:
         tnodes, tjobs, meta = traces.sample_openb(config.nodes, config.hours, config.seed, load=config.synthetic_load)
+    in_trace = len(tjobs)
     tjobs = sorted(tjobs, key=lambda j: j.arrival)[:config.max_jobs]
+    rejected = in_trace - len(tjobs)  # cut by max_jobs
     specs = catalog.gpus()
     gpus, power, perf = [], {}, {}
     for n in tnodes:
@@ -119,10 +128,18 @@ def run(config: TwinConfig, fleet=None):
         seq += 1
         heapq.heappush(events, (t, seq, kind, payload))
 
+    log = [] if record else None
+    gindex = {g.id: i for i, g in enumerate(gpus)}
+
+    def emit(*entry):
+        if log is not None:
+            log.append([round(entry[0], 3), *entry[1:]])
+
     for tj in tjobs:
-        if tj.count > 8:
+        if tj.count > 8:  # larger than any node: refused at submission, counted in jobs_rejected
+            rejected += 1
             continue
-        job = Job(tj.id, tj.arrival, tj.duration, tj.profile, tj.count, tj.kind, tenants[tj.tenant % config.tenants], duration=tj.duration)
+        job = Job(tj.id, tj.arrival, tj.duration, tj.profile, tj.count, tj.kind, tenants[tj.tenant % config.tenants], duration=tj.duration, index=len(jobs))
         jobs[job.id] = job
         push(tj.arrival, 'arrive', job.id)
     if config.mtbf_hours > 0:
@@ -179,7 +196,9 @@ def run(config: TwinConfig, fleet=None):
         return math.floor(done / step) * step if step > 0 else done
 
     def stop_job(job, at, reason):
+        """reason: reclaim (another tenant's quota), priority (same tenant), failure or quarantine."""
         nonlocal stats
+        emit(at, 'P', job.index, reason)
         saved = ckpt_progress(job, at)
         stats['lost_gpu_s'] += (at - job.started - saved) * job.count * catalog.profile_units(None, job.profile)
         job.work = max(0.0, job.work - saved)
@@ -187,7 +206,7 @@ def run(config: TwinConfig, fleet=None):
         job.version += 1
         running.pop(job.id, None)
         pending.add(job.id)
-        if reason == 'preempt':
+        if reason in ('reclaim', 'priority'):
             job.preemptions += 1
             stats['preemptions'] += 1
 
@@ -197,7 +216,7 @@ def run(config: TwinConfig, fleet=None):
             j = jobs[jid]
             prio, pre = PRIORITY[j.kind]
             out.append(Running(j.id, j.tenant, j.profile, [(g, None) for g in j.placement], pre, prio, j.started,
-                               j.started + config.min_runtime_s))
+                               j.started + config.min_runtime_s, over_quota=j.borrowed))
         return out
 
     def advance(to):
@@ -247,11 +266,13 @@ def run(config: TwinConfig, fleet=None):
             recheck_at = None
         if kind == 'arrive':
             pending.add(payload)
+            emit(t, 'A', jobs[payload].index)
         elif kind == 'finish':
             jid, version = payload
             j = jobs.get(jid)
             if j and j.version == version and jid in running:
                 j.finished = t
+                emit(t, 'F', j.index)
                 running.pop(jid)
                 _bill(j, t, dishonest_nodes, by_gpu)
                 j.placement = []
@@ -261,6 +282,7 @@ def run(config: TwinConfig, fleet=None):
                 stats['failures'] += 1
                 g.schedulable = False
                 down[g.id] = t
+                emit(t, 'D', gindex[g.id], 'failure')
                 for jid in [x for x in running if payload in jobs[x].placement]:
                     _bill(jobs[jid], t, dishonest_nodes, by_gpu)
                     stop_job(jobs[jid], t, 'failure')
@@ -269,13 +291,15 @@ def run(config: TwinConfig, fleet=None):
         elif kind == 'repair':
             if payload not in quarantined:
                 by_gpu[payload].schedulable = True
+                emit(t, 'U', gindex[payload])
         elif kind == 'audit':
-            _audit(config, rng, t, running, jobs, rep, dishonest_nodes, by_gpu, quarantined, stats, stop_job)
+            _audit(config, rng, t, running, jobs, rep, dishonest_nodes, by_gpu, quarantined, stats, stop_job,
+                   lambda gid: emit(t, 'D', gindex[gid], 'quarantine'))
         if kind == 'audit' and stats['quarantined_at'] and len(stats['quarantined_at']) != last_quarantined:
             dirty, last_quarantined = True, len(stats['quarantined_at'])
         if pending and dirty and t >= last_cycle + config.cycle_s:
             held = _cycle(config, t, queues, gpus, pending, running, jobs, state_running, push, stop_job, stats,
-                          lambda job, at: _bill(job, at, dishonest_nodes, by_gpu), hold)
+                          lambda job, at: _bill(job, at, dishonest_nodes, by_gpu), hold, emit, gindex)
             last_cycle, dirty = t, False
             if held:  # wake when the half hour changes or the first held job reaches its deferral cap or chosen start
                 wake = min([(int(t // 1800) + 1) * 1800.0] + [jobs[j].arrival + config.carbon_defer_hours * 3600 for j in held]
@@ -298,7 +322,21 @@ def run(config: TwinConfig, fleet=None):
     now = horizon
     for jid in list(running):
         _bill(jobs[jid], horizon, dishonest_nodes, by_gpu)
+    ledger = {'jobs_in_trace': in_trace, 'jobs_rejected': rejected, 'jobs_after_window': sum(1 for j in jobs.values() if j.arrival > horizon),
+              'jobs_running_at_end': len(running), 'jobs_requeued_at_end': sum(1 for j in pending if jobs[j].first_start is not None)}
     report = _report(config, meta, capacity, quota, tenants, jobs, stats, series, rep, dishonest_nodes, by_gpu, horizon, started)
+    report['summary'].update(ledger)
+    if record:
+        report['timeline'] = {
+            'version': 1, 'horizon_s': horizon, 'cycle_s': config.cycle_s, 'capacity_gpus': capacity,
+            'nodes': [{'id': n.id, 'catalog_id': n.catalog_id, 'gpus': n.gpus, 'source_model': n.source_model} for n in tnodes],
+            'tenants': [{'name': t, 'quota': quota} for t in tenants],
+            'jobs': [[j.id, tenants.index(j.tenant), j.kind, j.profile, j.count, round(j.arrival, 3)] for j in jobs.values()],
+            'events': log,
+            'codes': {'A': 'arrived [t, A, job]', 'S': 'started [t, S, job, [gpu...], borrowed]', 'F': 'finished [t, F, job]',
+                      'P': 'stopped and queued again [t, P, job, reclaim|priority|failure|quarantine]',
+                      'D': 'GPU out of service [t, D, gpu, failure|quarantine]', 'U': 'GPU back in service [t, U, gpu]'},
+        }
     report['carbon_source'] = carbon_source  # live, cached or recorded: a live run is not reproducible later
     report['power_model'] = calibration.tag()  # calibrated:<fit id> when calibration.json is present
     return report
@@ -314,7 +352,7 @@ def _bill(job, t, dishonest, by_gpu):
         job.billed_s += seconds
 
 
-def _cycle(config, t, queues, gpus, pending, running, jobs, state_running, push, stop_job, stats, bill, hold=None):
+def _cycle(config, t, queues, gpus, pending, running, jobs, state_running, push, stop_job, stats, bill, hold=None, emit=None, gindex=None):
     """One scheduling cycle. Returns the ids `hold` kept back this cycle (carbon-aware policy)."""
     stats['cycles'] += 1
     reqs, held = [], []
@@ -331,13 +369,25 @@ def _cycle(config, t, queues, gpus, pending, running, jobs, state_running, push,
         for g in j.placement:
             used[g] += catalog.profile_units(None, j.profile)
     decision = schedule(queues, gpus, state_running(), reqs, t, config.strategy, allow_reclaim=config.reclaim)
-    for victim in decision.preemptions:
+    for victim, why in decision.preemptions.items():
         v = jobs[victim]
         bill(v, t)
-        stop_job(v, t, 'preempt')  # in the twin an eviction completes at once, so the freed GPU binds this cycle
-    for jid, placement in decision.placements.items():
+        # in the twin an eviction completes at once, so the freed GPU binds this cycle
+        stop_job(v, t, 'reclaim' if why.get('code') == 'RECLAIMED' else 'priority')
+    quota = {q.name: q.quota for q in queues if q.leaf}
+    in_use = {}
+    for jid in running:
+        r = jobs[jid]
+        in_use[r.tenant] = in_use.get(r.tenant, 0.0) + catalog.profile_units(None, r.profile) * len(r.placement)
+    for jid, placement in decision.placements.items():  # in the order the scheduler placed them
         gids = [g for g, _ in placement]
         j = jobs[jid]
+        units = catalog.profile_units(None, j.profile) * len(gids)
+        q = quota.get(j.tenant, -1)
+        j.borrowed = q >= 0 and in_use.get(j.tenant, 0.0) + units > q + 1e-9  # the live platform's rule (allocation.py)
+        in_use[j.tenant] = in_use.get(j.tenant, 0.0) + units
+        if emit:
+            emit(t, 'S', j.index, [gindex[g] for g in gids], int(j.borrowed))
         j.placement, j.started = gids, t
         if j.first_start is None:
             j.first_start = t
@@ -350,7 +400,7 @@ def _cycle(config, t, queues, gpus, pending, running, jobs, state_running, push,
     return held
 
 
-def _audit(config, rng, t, running, jobs, rep, dishonest, by_gpu, quarantined, stats, stop_job):
+def _audit(config, rng, t, running, jobs, rep, dishonest, by_gpu, quarantined, stats, stop_job, on_quarantine=None):
     """Every 10 minutes: each allocated GPU is challenged with probability sampling_rate(reputation)."""
     if not config.verification:
         return
@@ -369,9 +419,11 @@ def _audit(config, rng, t, running, jobs, rep, dishonest, by_gpu, quarantined, s
             if node not in stats['quarantined_at']:
                 stats['quarantined_at'][node] = t
             for g in by_gpu.values():
-                if g.node_id == node:
+                if g.node_id == node and g.id not in quarantined:
                     g.schedulable = False
                     quarantined.add(g.id)
+                    if on_quarantine:
+                        on_quarantine(g.id)
             for jid in [x for x in list(running) if any(by_gpu[g].node_id == node for g in jobs[x].placement)]:
                 _bill(jobs[jid], t, dishonest, by_gpu)
                 stop_job(jobs[jid], t, 'quarantine')

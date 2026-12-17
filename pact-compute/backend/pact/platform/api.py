@@ -19,8 +19,8 @@ from sqlalchemy import desc, func, select
 from ..config import COOKIE_SECURE, SESSION_SECONDS
 from ..db import LedgerEntry, Member, session
 from ..security import COOKIE
-from . import (agreements, allocation, audit_chain, builder, catalog, feed, identity, inventory, logs, metering, monitoring, orgtree,
-               settings, shield, verification, why)
+from . import (agreements, allocation, audit_chain, builder, catalog, cyclelog, fairshare, feed, identity, inventory, kai_demo, logs,
+               metering, monitoring, orgtree, reputation_explain, settings, shield, verification, why)
 from .identity import AuthError, Principal
 from .models import (Agreement, Budget, Challenge, Department, Dispute, Gpu, Grant, MeterInterval, Node, Offer, PlatformRule, Project, Receipt,
                      TelemetrySample, Workload)
@@ -1205,6 +1205,102 @@ def rule_check(body: RuleCheckBody, p: P):
         return {'violation': shield.check(allocation.active_rules(db, p.org_id), body.action)}
 
 
+class RuleExplainBody(BaseModel):
+    sources: list[str] = Field(min_length=1, max_length=12)
+
+
+@router.post('/rules/explain')
+def rule_explain(body: RuleExplainBody, _p: P):
+    """Read-only: each sentence -> matched pattern, LTLf formula and DFA, or the reason it is rejected (never guessed)."""
+    from ..campus import dfa
+    out = []
+    for source in body.sources:
+        source = source.strip()[:400]
+        try:
+            rule = shield.compile_rule(source)
+        except shield.RuleError as error:
+            out.append({'source': source, 'ok': False, 'error': str(error)})
+            continue
+        automaton = dfa.shield(rule.pattern, rule.params)
+        out.append({'source': source, 'ok': True, 'pattern': rule.pattern, 'label': shield.PATTERNS[rule.pattern]['label'],
+                    'params': rule.params, 'text': rule.text, 'ltlf_rule': rule.ltlf,
+                    'automaton': dfa.public(automaton) if automaton else None, 'no_dfa': dfa.NO_DFA.get(rule.pattern)})
+    return {'results': out}
+
+
+# ---------------------------------------------------------------- scheduler internals, explained (KAI semantics)
+
+SCHED_READ = ('admin', 'operator', 'auditor', 'researcher')
+
+
+@router.get('/scheduler/queues')
+def scheduler_queues(p: P):
+    """Queue tree with quota, weight, limit, allocated, borrowed, pending and each queue's computed fair share."""
+    need(p, *SCHED_READ)
+    with session() as db:
+        queues, gpus, running, pending, nodes = allocation.build_state(db, p.org_id, time.time())
+        cfg = settings.get(db, p.org_id, 'cluster')
+        kinds = {}
+        for g in gpus:
+            node = nodes.get(g.node_id)
+            kinds[node.provenance if node else 'unknown'] = kinds.get(node.provenance if node else 'unknown', 0) + 1
+        return {'tree': fairshare.tree(queues, gpus, running, pending), 'gpus_by_provenance': kinds,
+                'strategy': cfg['strategy'], 'min_runtime_s': cfg['min_runtime_s'], 'backend': cfg['backend']}
+
+
+@router.get('/scheduler/cycles')
+def scheduler_cycles(p: P, limit: int = Query(30, ge=1, le=80)):
+    """The embedded scheduler's recent cycles with every action and its reason (in memory; see cyclelog.py)."""
+    need(p, *SCHED_READ)
+    return {'cycles': cyclelog.recent(p.org_id, limit), 'kept': cyclelog.CAPACITY}
+
+
+@router.get('/scheduler/demo')
+def scheduler_demo(_p: P):
+    """Preloaded borrow-then-reclaim scenario: three cycles of the real scheduler on 4 simulated GPUs. No data read."""
+    return kai_demo.run()
+
+
+# ---------------------------------------------------------------- GPU reputation and spot re-checks, explained
+
+@router.get('/reputation')
+def reputation_list(p: P):
+    need(p, *SCHED_READ)
+    with session() as db:
+        base = settings.get(db, p.org_id, 'verification')['reexecution_base_rate']
+        nodes = {n.id: n for n in db.scalars(select(Node).where(Node.org_id == p.org_id))}
+        rows = []
+        for g in db.scalars(select(Gpu).where(Gpu.node_id.in_(list(nodes)))) if nodes else []:
+            f = reputation_explain.formula(g.rep_alpha, g.rep_beta, base)
+            rows.append({'gpu': g.id, 'model': g.model, 'node': g.node_id, 'provenance': nodes[g.node_id].provenance, 'health': g.health,
+                         'alpha': f['alpha'], 'beta': f['beta'], 'rep': f['rep'], 'p': f['p']})
+        rows.sort(key=lambda r: (r['provenance'] != 'real', r['gpu']))
+        return {'gpus': rows, 'base': base}
+
+
+_SIMULATED = {}
+
+
+@router.get('/reputation/simulated')
+def reputation_simulated(_p: P):
+    """Seeded honest vs cheating simulated GPU, with the platform's own update and sampling rules. No data read."""
+    if 'default' not in _SIMULATED:
+        _SIMULATED['default'] = reputation_explain.simulate()
+    return _SIMULATED['default']
+
+
+@router.get('/reputation/{gpu_id}')
+def reputation_detail(gpu_id: str, p: P):
+    need(p, *SCHED_READ)
+    with session() as db:
+        gpu = db.get(Gpu, gpu_id)
+        node = db.get(Node, gpu.node_id) if gpu else None
+        if not gpu or not node or node.org_id != p.org_id:
+            raise HTTPException(404, 'GPU not found.')
+        base = settings.get(db, p.org_id, 'verification')['reexecution_base_rate']
+        return reputation_explain.live(db, gpu, node, base)
+
+
 # ---------------------------------------------------------------- contract-grounded agreements (producers offer, projects agree)
 
 class OfferBody(BaseModel):
@@ -1553,16 +1649,19 @@ def twin_start(body: TwinIn, p: P):
     return doc
 
 
+TWIN_READ = READ_ALL + ('researcher',)  # researchers study scheduling policy in the twin and its 3D replay
+
+
 @router.get('/twin/runs')
 def twin_list(p: P):
-    need(p, *READ_ALL)
+    need(p, *TWIN_READ)
     from .twin import service as twin
     return twin.listing(p.org_id)
 
 
 @router.get('/twin/runs/{run_id}')
 def twin_get(run_id: str, p: P):
-    need(p, *READ_ALL)
+    need(p, *TWIN_READ)
     from .twin import service as twin
     try:
         doc = twin.get(p.org_id, run_id)
@@ -1573,9 +1672,23 @@ def twin_get(run_id: str, p: P):
     return doc
 
 
+@router.get('/twin/runs/{run_id}/timeline')
+def twin_timeline(run_id: str, p: P, result: int = Query(0, ge=0, le=6)):
+    """Every arrival, start, finish, preemption and GPU outage of one result, for the 3D replay (simulated)."""
+    need(p, *TWIN_READ)
+    from .twin import service as twin
+    try:
+        data = twin.timeline(p.org_id, run_id, result)
+    except twin.TwinError as error:
+        raise HTTPException(400, str(error))
+    if not data:
+        raise HTTPException(404, 'No replay for this result: the run is unknown, still running, or older than replay recording.')
+    return data
+
+
 @router.get('/twin/defaults')
 def twin_defaults(p: P):
-    need(p, *READ_ALL)
+    need(p, *TWIN_READ)
     from dataclasses import asdict
 
     from .twin import engine, service as twin
@@ -1730,3 +1843,84 @@ def integrity_scan(p: P, days: float = Query(7.0, ge=0.1, le=90), only: str | No
     from . import integrity
     with session() as db:
         return integrity.scan(db, p.org_id, days=days, only=set(only.split(',')) if only else None)
+
+
+# ---------------------------------------------------------------- Live collusion watch (Lab)
+
+class WatchBody(BaseModel):
+    cast: Literal['collusive_pair', 'q_learning_pair', 'competitive'] = 'collusive_pair'
+    seed: int = Field(default=1, ge=0, le=10_000)
+    demand: Literal['synthetic', 'trace'] = 'synthetic'
+    shield: bool = False
+
+
+class WatchStep(BaseModel):
+    hours: int = Field(default=1, ge=1, le=24)
+    after: int = Field(default=0, ge=0, le=10_000)
+
+
+class WatchControl(BaseModel):
+    shield: bool | None = None
+    producer: int | None = Field(default=None, ge=0, le=2)
+    strategy: Literal['punisher', 'q_learning', 'competitive', 'follower', 'scarcity', 'fixed_premium'] | None = None
+    after: int = Field(default=0, ge=0, le=10_000)
+
+
+def _watch_view(p, key, entry, after):
+    """Open an Integrity finding for any new alert (one audit entry each), then return the watch's state."""
+    watch = entry['watch']
+    if any(not a.get('finding') for a in watch.alerts):
+        from . import collusion
+        with session(write=True) as db:
+            collusion.open_findings(db, p, key, watch)
+    return {'id': key, **watch.view(after)}
+
+
+@router.post('/collusion/watch')
+def collusion_start(body: WatchBody, p: P):
+    """Start a seeded market with the online collusion detector (simulated producers; see campus/live.py)."""
+    from . import collusion
+    try:
+        key, watch = collusion.start(p, body.cast, body.seed, body.demand, body.shield)
+    except (OSError, ValueError, KeyError) as failure:  # trace demand needs the verified Alibaba file
+        raise HTTPException(503, f'Could not start the market: {failure}') from failure
+    return {'id': key, **watch.view()}
+
+
+def _watch_or_404(p, watch_id):
+    from . import collusion
+    try:
+        return collusion.get(p, watch_id)
+    except collusion.NotFound:
+        raise HTTPException(404, 'Watch not found. It may have expired; start a new one.')
+
+
+@router.post('/collusion/watch/{watch_id}/step')
+def collusion_step(watch_id: str, body: WatchStep, p: P):
+    entry = _watch_or_404(p, watch_id)
+    with entry['lock']:
+        entry['watch'].step(body.hours)
+        return _watch_view(p, watch_id, entry, body.after)
+
+
+@router.post('/collusion/watch/{watch_id}/control')
+def collusion_control(watch_id: str, body: WatchControl, p: P):
+    entry = _watch_or_404(p, watch_id)
+    with entry['lock']:
+        watch = entry['watch']
+        if body.shield is not None and body.shield != watch.shield:
+            watch.set_shield(body.shield)
+        if body.producer is not None and body.strategy:
+            if body.producer >= len(watch.kinds):
+                raise HTTPException(422, 'No such producer.')
+            watch.set_agent(body.producer, body.strategy)
+        return _watch_view(p, watch_id, entry, body.after)
+
+
+@router.get('/collusion/offers')
+def collusion_offers(p: P, days: float = Query(30, gt=0, le=365)):
+    """The real producers' offer prices per pool, oldest first, with the passive price-signalling audit."""
+    need(p, *READ_ALL)
+    from . import collusion
+    with session() as db:
+        return {'pools': collusion.offer_stream(db, p.org_id, time.time() - days * 86400)}
