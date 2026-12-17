@@ -77,7 +77,9 @@ When a PR is green, review it, merge it, then `git pull` on `main`. Expect small
 4. **Short Alibaba trace jobs on your GPU** (§23 "against real GPUs"): run about 20 openb jobs scaled to minutes, then compare the twin's predicted durations and power with the measured ones.
 5. Your remaining batch tasks from `TEAMMATE_A_HANDOFF.md`: ResNet NaN, R2 centroids (the calibration session refits the L4 centroids; check its PR first), telemetry error noise, thermal-aware L1 (the 57 % false alarms on hot GPUs).
 
-## 3b. Teammate B: what you can do without a GPU
+## 3b. Teammate B: RTX 3060 onboarding and parallel EL work
+
+Sashank now has an RTX 3060. Start with [the RTX 3060 handoff](TEAMMATE_B_HANDOFF.md) for private tailnet access, agent enrollment and the five GPU work items. The tasks below can be done while shared GPU access is pending.
 
 Use your own branch from the latest `main` (for example `sashank/el-<task>`), push it, and open a PR. The owner merges
 it. Pick from this list; each item touches separate files, so it merges cleanly:
