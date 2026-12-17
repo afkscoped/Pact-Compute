@@ -186,7 +186,7 @@ test('researcher previews two half shares and reopens the simulated batch', asyn
   await page.getByLabel('Service weights').selectOption('3');
   await expect(page.getByText(/Jain fairness/)).toBeVisible();
   await page.getByText('Distribute a synthetic embedding batch').click();
-  await page.getByLabel('Pool', {exact:true}).fill(project.pool);
+  await page.getByRole('combobox', { name: 'Pool', exact: true }).selectOption(project.pool);
   await page.getByLabel('GPU per worker').selectOption('fraction-0.5');
   await page.getByRole('button', {name:'Preview distribution'}).click();
   await expect(page.getByText(/rows 8–15/)).toBeVisible();
