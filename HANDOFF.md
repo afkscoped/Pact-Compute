@@ -851,3 +851,5 @@ Items: 1 membership/onboarding, 2 reliability, 3 artifact storage. Items 4-5 and
 - [x] People and access has a **Project membership** form, so an admin can add existing researchers to a project (`frontend/e2e/membership.spec.ts`). The class-list import no longer claims a `projects` column, which the server ignored.
 - [x] `scripts/rehearse_upgrade.py` backs up a SQLite demo database and rehearses the upgrade on the copy (`tests/test_rehearse_upgrade.py`). On empty databases, `bb510cf` to this version adds 10 tables and changes none. The live database has not been tested or changed.
 - [x] Nithesh's handoff is cut down to agent update, login, T10, T25 and the literature table. **The agent at `bb510cf` still answers challenges after `reclaim on`**, so he must stop it and start the updated one. Host steps moved to `SOHAN_HOST_HANDOFF.md`.
+- [x] Shared server on 8767 upgraded from `bb510cf` to `3055545` after a passing rehearsal; details in `SOHAN_HOST_HANDOFF.md`.
+- [x] Private images: photos over 1 MB or 4 megapixels were refused, so most phone photos failed. The page now shrinks them before upload (`frontend/e2e/images.spec.ts`).

@@ -1,7 +1,13 @@
 # Sohan's host steps and the remaining work, 18 December 2026
 
 These steps were in Nithesh's handoff, but they can only be done on the laptop that runs the shared server. Nithesh's
-own part is in [NITHESH_HANDOFF.md](NITHESH_HANDOFF.md). Nothing here has been done to the shared server yet.
+own part is in [NITHESH_HANDOFF.md](NITHESH_HANDOFF.md).
+
+**Done on 18 December, about 3:00 IST: sections 2 and 3.** The rehearsal on the real data passed, and the server on port
+8767 now runs `3055545`, plus the photo fix below in its console. The 29 jobs and the wallet totals are unchanged, and
+the three GPUs reconnected. The backup, the old console and the old state files are in
+`pact-compute/.local/upgrade-backups` on Sohan's laptop. Upload, the processor classifier and deletion were tested on
+the live server through Tailscale. **No image has run on a real GPU yet:** no owner has switched on private files.
 
 Last audit, 18 December about 2:21 IST (Sohan's, not repeated since): server on port 8767 at `bb510cf`, SQLite, three
 GPUs connected, no active workloads, no holds, RTX Lab has 10 credits, a quota of 1 and a limit of 2. The accounts
@@ -10,8 +16,8 @@ GPUs connected, no active workloads, no holds, RTX Lab has 10 credits, a quota o
 ## 1. Order for today
 
 - [ ] **Nithesh stops his old agent first.** It still answers challenges, which load his GTX 1650. `reclaim on` doesn't stop them in that version.
-- [ ] Rehearse the upgrade on a copy (section 2).
-- [ ] Upgrade the server (section 3). **If there isn't enough time before 9:30, present on the old server or the local demo and upgrade afterwards.**
+- [x] Rehearse the upgrade on a copy (section 2).
+- [x] Upgrade the server (section 3). **If there isn't enough time before 9:30, present on the old server or the local demo and upgrade afterwards.**
 - [ ] Create the three accounts (section 4).
 - [ ] Sashank and Sohan update their agents (section 5).
 - [ ] Run the checks between laptops (section 6).

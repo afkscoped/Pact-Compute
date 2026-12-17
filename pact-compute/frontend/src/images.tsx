@@ -4,17 +4,37 @@ import { Empty, Notice, Page, Panel, Status, TableScroll } from './shared';
 import { act, ago, credits, send, useV2, type Me } from './v2';
 
 type Machine = { id: string; name: string; pool: string; gpu: string | null; eligible: boolean; reason: string; rtt_ms: number | null };
-type Options = { machines: Machine[]; consent: string; limits: { files: number; bytes: number; total_bytes: number; default_hours: number } };
+type Options = { machines: Machine[]; consent: string; limits: { files: number; bytes: number; total_bytes: number; pixels: number; default_hours: number } };
 type SetView = { id: string; state: string; task: string; count: number; bytes: number; created_at: number; expires_at: number; consent: { machines: string[] } | null };
 type Result = SetView & { complete: boolean; covered: number;
   parts: { job: string; machine: string | null; status: string; message: string | null; start: number; end: number; replay: string; charged_cents: number }[];
   rows: { row: number; name: string | null; duplicate_of: number | null; missing?: boolean; machine?: string; predictions?: { label: string; probability: number }[]; error?: string }[] };
 
 const id32 = () => Array.from(crypto.getRandomValues(new Uint8Array(16)), b => b.toString(16).padStart(2, '0')).join('');
-const base64 = (file: File) => new Promise<string>((ok, fail) => {
+const SIDE = 1600;  // longest side after shrinking; the model itself looks at 224 pixels
+/** Phone photos exceed the server's limits, so larger ones are redrawn smaller here. This also drops their hidden data. */
+async function shrink(file: File, limits: Options['limits']): Promise<Blob> {
+  const image = await createImageBitmap(file).catch(() => { throw new Error(file.name + ' could not be read as an image.'); });
+  try {
+    if (file.size <= limits.bytes && image.width * image.height <= limits.pixels) return file;
+    for (let side = SIDE; side >= 400; side /= 2) {
+      const scale = Math.min(1, side / Math.max(image.width, image.height)), canvas = document.createElement('canvas');
+      canvas.width = Math.max(1, Math.round(image.width * scale));
+      canvas.height = Math.max(1, Math.round(image.height * scale));
+      const context = canvas.getContext('2d')!;
+      context.fillStyle = '#fff';  // JPEG has no transparency
+      context.fillRect(0, 0, canvas.width, canvas.height);
+      context.drawImage(image, 0, 0, canvas.width, canvas.height);
+      const small = await new Promise<Blob | null>(done => canvas.toBlob(done, 'image/jpeg', 0.85));
+      if (small && small.size <= limits.bytes) return small;
+    }
+    throw new Error(file.name + ' is too large, even after shrinking it.');
+  } finally { image.close(); }
+}
+const base64 = (file: Blob) => new Promise<string>((ok, fail) => {
   const reader = new FileReader();
   reader.onload = () => ok(String(reader.result).split(',')[1] ?? '');
-  reader.onerror = () => fail(new Error('Could not read ' + file.name));
+  reader.onerror = () => fail(new Error('Could not read the image.'));
   reader.readAsDataURL(file);
 });
 
@@ -27,9 +47,16 @@ export default function Images() {
   const [open, setOpen] = useState('');
   const projectId = project || me?.projects[0]?.id || '';
   const limits = options?.limits;
-  const tooBig = limits && (files.length > limits.files || files.some(f => f.size > limits.bytes) || files.reduce((a, f) => a + f.size, 0) > limits.total_bytes);
+  const tooMany = !!limits && files.length > limits.files;
   const upload = (sample: boolean) => act('Images are stored.', async () => {
-    const images = sample ? [] : await Promise.all(files.map(async f => ({ name: f.name, content: await base64(f) })));
+    const images: { name: string; content: string }[] = [];
+    let total = 0;
+    for (const f of sample ? [] : files) {  // one at a time, so large photos don't fill the memory
+      const small = await shrink(f, limits!);
+      total += small.size;
+      if (total > limits!.total_bytes) throw new Error('These images are too large together. Upload fewer at once.');
+      images.push({ name: f.name, content: await base64(small) });
+    }
     const made = await send<SetView>('POST', '/inputs', { project_id: projectId, images, request_id: id32() });
     setFiles([]);
     setOpen(made.id);
@@ -42,10 +69,10 @@ export default function Images() {
           <label>Project<select value={projectId} onChange={e => setProject(e.target.value)}>{me?.projects.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}</select></label>
           <label>Images<input type="file" multiple accept="image/png,image/jpeg,image/webp" onChange={e => setFiles([...(e.target.files ?? [])])} /></label>
         </div>
-        {limits && <p className="muted">Up to {limits.files} images of {Math.floor(limits.bytes / 1e6)} MB. They are deleted after {limits.default_hours} hours.</p>}
-        {tooBig && <Notice>Too many images, or one is too large.</Notice>}
+        {limits && <p className="muted">Up to {limits.files} images. Large photos are made smaller before they are sent. They are deleted after {limits.default_hours} hours.</p>}
+        {tooMany && <Notice>Choose at most {limits!.files} images.</Notice>}
         <div className="flex flex-wrap gap-2">
-          <button className="button" disabled={!projectId || !files.length || !!tooBig} onClick={() => void upload(false)}>Upload {files.length || ''}</button>
+          <button className="button" disabled={!projectId || !files.length || !limits || tooMany} onClick={() => void upload(false)}>Upload {files.length || ''}</button>
           <button className="button secondary" disabled={!projectId} onClick={() => void upload(true)}>Use sample drawings</button>
         </div>
         {me && !me.projects.length && <p>Join a project first.</p>}
