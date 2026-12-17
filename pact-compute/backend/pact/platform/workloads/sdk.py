@@ -82,6 +82,24 @@ def checkpoint(path, **meta):
     emit('checkpoint', path=os.path.abspath(path), **meta)
 
 
+def save(torch, path, state, generator=None):
+    """Write a checkpoint that a kill cannot damage, with the random state, so a resumed job sees the next batch and not the first one again."""
+    state = {**state, 'rng': torch.get_rng_state(), 'data_rng': generator.get_state() if generator is not None else None,
+             'cuda_rng': torch.cuda.get_rng_state() if torch.cuda.is_available() else None}
+    torch.save(state, path + '.part')
+    os.replace(path + '.part', path)
+
+
+def restore_random(torch, state, generator=None):
+    """Older checkpoints have no random state; they resume as before."""
+    if state.get('rng') is not None:
+        torch.set_rng_state(state['rng'].cpu())
+    if generator is not None and state.get('data_rng') is not None:
+        generator.set_state(state['data_rng'].cpu())
+    if torch.cuda.is_available() and state.get('cuda_rng') is not None:
+        torch.cuda.set_rng_state(state['cuda_rng'].cpu())
+
+
 def should_checkpoint():
     minutes = float(os.getenv('PACT_CHECKPOINT_MINUTES', '10'))
     return time.time() - _LAST_CHECKPOINT >= minutes * 60 or _STOP

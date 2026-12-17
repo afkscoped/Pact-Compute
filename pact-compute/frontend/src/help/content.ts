@@ -358,6 +358,18 @@ export const PAGE_HELP: Record<string, PageHelp> = {
     read: 'Rings show progress. Green dots run, amber dots wait. Credits are shown after holds: the amount reserved for work that is still running is not counted as available.',
     data: 'The /api/v2 workloads and projects routes, refreshed by live events.',
   },
+  'Private images': {
+    what: 'Classify your own pictures on real machines that you pick by name. No other machine receives them.',
+    steps: { default: ['Add pictures, or use the sample drawings.', 'Tick the machines that may receive them and read the consent text.', 'Run the job and watch each part.', 'Download the result, then delete the pictures.'] },
+    read: 'Rows stay in upload order. "Not done" means that no checked result has arrived for that row.',
+    data: 'Your own files. A machine owner must first allow private file jobs.',
+  },
+  'Checks and studies': {
+    what: 'See how rules, checks and sharing decide, and what the five research questions show so far.',
+    steps: { default: ['Open a research question to see its numbers and what is missing.', 'Type a rule and see which words were understood.', 'Compare what each check catches alone.'] },
+    read: 'Counts come before percentages. An interval shows how uncertain a number is.',
+    data: 'Fixed examples, simulations and archived results. No GPU runs and no credits move.',
+  },
   'Cluster and slicing': {
     what: 'Divide a generated image batch between workers. Sharing changes the capacity reserved on a virtual device. Each device keeps its own memory.',
     steps: { default: ['Select a funded project and its pool.', 'Preview simulated workers and inspect the row ranges and holds.', 'Submit only when ready. Open any shard to inspect coverage, verification and billing.', 'Compare admission strategies and replay the separate historical recordings.'] },
@@ -421,6 +433,17 @@ export const PAGE_HELP: Record<string, PageHelp> = {
 
 /** Help for each panel, keyed by the panel title (or the `help` key the panel passes). */
 export const PANEL_HELP: Record<string, PanelHelp> = {
+  'Add images': { plain: 'Pictures are redrawn and stored without hidden data such as location.' },
+  'Your image sets': { plain: 'Your uploads. Only you can open them.' },
+  'Choose machines': { plain: 'Each machine shows why it can or cannot take private pictures.' },
+  'Image results': { plain: 'One row per picture, in upload order, with the machine that did the work.' },
+  'Six checks, one by one': { plain: 'Every check has its own result. Missing or old evidence is never shown as a pass.' },
+  'Five research questions': { plain: 'The answer so far for each question of the presentation, and what still has to be measured.' },
+  'Try a rule': { plain: 'Shows which words were understood. Nothing is saved and no rule is switched on.' },
+  'Rules, step by step': { plain: 'Examples that are allowed, refused or undecided, with the state machine behind each rule.' },
+  'What each check adds': { plain: 'The same modelled cases, judged by one check alone and by all checks except that one.' },
+  'Misuse and its innocent twin': { plain: 'Pairs that look alike. Only one of each pair should open a review.' },
+  'Sharing one GPU': { plain: 'A simulation of several jobs taking turns on one card.' },
   // four objectives and results
   'Objective evidence': { plain: 'One objective: what question it answers, how PACT does it, where to see it live, which tests prove it, and the numbers with their source.', read: 'Green labels are measured or real data; yellow are modelled or simulated. The orange box is the honest limit.', terms: ['Provenance', 'Bootstrap'] },
   'Supporting evidence': { plain: 'Further results behind the objectives: energy and carbon, scale on the real KAI scheduler (Teammate B) and runs on a real GPU (Teammate A).', read: 'Each line is one number with its source file; open Reproduce this result for the command.', terms: ['Provenance'] },

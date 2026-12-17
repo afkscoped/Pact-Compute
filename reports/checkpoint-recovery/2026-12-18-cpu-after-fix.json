@@ -1,0 +1,75 @@
+{
+  "protocol": "T16",
+  "provenance": "measured on a processor with CUDA hidden",
+  "steps": 60,
+  "uninterrupted": {
+    "checkpoints": [
+      1,
+      6,
+      12,
+      17,
+      22,
+      27,
+      32,
+      37,
+      43,
+      48,
+      53,
+      57,
+      60
+    ],
+    "progress": [
+      10,
+      20,
+      30,
+      40,
+      50,
+      60
+    ],
+    "seconds": 5.27,
+    "step": 60,
+    "model_and_optimizer_sha256": "0427f9eab0e0543336d38dbd2f5183333dd0799b1e2b5c652c8a954aef4a0e45"
+  },
+  "killed_and_resumed": [
+    {
+      "killed_after_step": 18,
+      "resumed_first_checkpoint": 19,
+      "steps_done_again": 0,
+      "seconds_before_kill": 4.49,
+      "seconds_after_resume": 5.14,
+      "step": 60,
+      "model_and_optimizer_sha256": "0427f9eab0e0543336d38dbd2f5183333dd0799b1e2b5c652c8a954aef4a0e45"
+    },
+    {
+      "killed_after_step": 32,
+      "resumed_first_checkpoint": 33,
+      "steps_done_again": 0,
+      "seconds_before_kill": 4.55,
+      "seconds_after_resume": 5.14,
+      "step": 60,
+      "model_and_optimizer_sha256": "0427f9eab0e0543336d38dbd2f5183333dd0799b1e2b5c652c8a954aef4a0e45"
+    },
+    {
+      "killed_after_step": 58,
+      "resumed_first_checkpoint": 59,
+      "steps_done_again": 0,
+      "seconds_before_kill": 4.72,
+      "seconds_after_resume": 4.82,
+      "step": 60,
+      "model_and_optimizer_sha256": "0427f9eab0e0543336d38dbd2f5183333dd0799b1e2b5c652c8a954aef4a0e45"
+    }
+  ],
+  "no_checkpoint": {
+    "steps_done_again": 30,
+    "seconds_for_full_restart": 5.43,
+    "note": "Killed at half way without a checkpoint, all those steps are repeated."
+  },
+  "identical": true,
+  "steps_paid_once": 60,
+  "worker_sha256": "ea0cda332d9d08c62ff4c84e829d4bcb8a9dc7abfd341a181ec8dcb7edeb0cf7",
+  "python": "3.12.16",
+  "system": "Windows",
+  "at": "2026-12-17T19:52:37Z",
+  "torch": "2.14.1+cu126",
+  "limits": "Three kill points on one laptop processor and a very small model. It says nothing about GPU recovery time."
+}

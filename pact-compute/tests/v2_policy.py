@@ -151,6 +151,10 @@ V2_POLICY = {
     ('POST', '/api/v2/lab/rules/trace'): (AUTHED, None),  # pure: text and action come from the caller
     ('GET', '/api/v2/lab/rules/scenarios'): (AUTHED, None),  # fixed examples
     ('GET', '/api/v2/lab/rules/runtime'): (AUTHED, READ_ALL),
+    ('GET', '/api/v2/lab/studies/{name}'): (AUTHED, None),  # fixed inputs, no organisation data
+    ('GET', '/api/v2/lab/capabilities'): (AUTHED, READ_ALL),
+    ('GET', '/api/v2/lab/access'): (AUTHED, READ_ALL),
+    ('GET', '/api/v2/lab/workloads/{workload_id}/export.csv'): (AUTHED, None),
     ('GET', '/api/v2/lab/layers/study'): (AUTHED, None),  # modelled study
     ('GET', '/api/v2/lab/layers/{workload_id}'): (AUTHED, None),
     ('POST', '/api/v2/rules/explain'): (AUTHED, None),  # read-only: sentence -> pattern, LTLf, DFA (no data read)

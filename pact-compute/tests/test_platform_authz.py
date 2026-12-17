@@ -113,7 +113,7 @@ def world():
                'challenge_id': challenge.json().get('id', 'none') if challenge.status_code == 200 else 'none', 'budget_id': budget['id'],
                'rule_id': rule['id'], 'run_id': twin.json()['id'],
                'offer_id': offer['id'], 'agreement_id': agreement.json()['id'], 'key': 'monitoring', 'check_id': 'none', 'dispute_id': 'none',
-               'watch_id': watch.json()['id'], 'contract_id': contract.json()['id'], 'evidence_id': 'none', 'set_id': images.json()['id'], 'row': '0'}
+               'watch_id': watch.json()['id'], 'contract_id': contract.json()['id'], 'evidence_id': 'none', 'set_id': images.json()['id'], 'row': '0', 'name': 'energy'}
         secrets = [ids[k] for k in ('department_id', 'project_id', 'grant_id', 'workload_id', 'node_id', 'budget_id', 'rule_id', 'run_id', 'token_id', 'offer_id', 'agreement_id', 'contract_id', 'set_id')]
         secrets += [f'Secret department {S}', f'Secret project {S}', f'secretjob{S}', f'secretpool{S}', f'secrettoken{S}', f'secretproj{S}']
         yield {'a': a, 'b': b, 'ids': ids, 'secrets': secrets, 'boot': boot}
@@ -177,7 +177,7 @@ def test_wrong_roles_are_forbidden_and_allowed_roles_are_not(world, method, temp
 def test_other_tenants_learn_nothing(world, method, template):
     if template in ('/api/v2/me/password', '/api/v2/me/mfa/begin', '/api/v2/me/mfa/confirm'):
         pytest.skip('self-service routes act only on the caller')
-    by_id = '{' in template and template != '/api/v2/settings/{key}' and '/me/' not in template
+    by_id = '{' in template and template not in ('/api/v2/settings/{key}', '/api/v2/lab/studies/{name}') and '/me/' not in template
     for role in ROLES:
         status, text = call(world['b'][role], method, template, world['ids'], use_ids_in_body=True)
         assert status < 500, (method, template, role, status, text[:300])
@@ -188,6 +188,15 @@ def test_other_tenants_learn_nothing(world, method, template):
             assert status in (403, 404), (method, template, role, status, text[:200])  # A's project id in the body
         leaked = [s for s in world['secrets'] if s in text]
         assert not leaked, (method, template, role, leaked)
+
+
+def test_no_study_carries_another_tenants_data(world):
+    from pact.platform.api_lab import STUDIES
+    for name in STUDIES:
+        answers = [world[side]['admin'].get(f'/api/v2/lab/studies/{name}') for side in 'ab']
+        assert [r.status_code for r in answers] == [200, 200], name
+        assert answers[0].json() == answers[1].json(), name  # the same for everyone, so it cannot depend on a tenant
+        assert not [s for s in world['secrets'] if s in answers[1].text], name
 
 
 def test_agent_and_webhook_routes_need_their_own_credentials(world):

@@ -1,5 +1,6 @@
 // GPU platform console (/api/v2): fleet, workloads, allocations, people, usage, health, integrity and the digital twin.
 // Every page reads the same API the `pact` CLI uses, so what an administrator sees here can be checked from a terminal.
+import { LayerCards } from './checks';
 import { lazy, Suspense, useEffect, useState, type FormEvent, type ReactNode } from 'react';
 import { CartesianGrid, Legend, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { toast } from 'sonner';
@@ -252,7 +253,7 @@ function SubmitWorkload({ onDone }: { onDone: () => void }) {
       <Field label="Project"><select required value={form.project_id} onChange={e => setForm({ ...form, project_id: e.target.value })}>
         {(me?.projects ?? []).map(p => <option key={p.id} value={p.id}>{p.name} ({p.slug})</option>)}</select></Field>
       <Field label="Workload"><select value={form.template} onChange={e => setForm({ ...form, template: e.target.value })}>
-        {(templates ?? []).filter(t => t.id !== 'trace-job').map(t => <option key={t.id} value={t.id}>{t.title}</option>)}</select></Field>
+        {(templates ?? []).filter(t => t.id !== 'trace-job' && t.id !== 'image-batch').map(t => <option key={t.id} value={t.id}>{t.title}</option>)}</select></Field>
       <Field label="GPU share"><select value={form.profile} onChange={e => setForm({ ...form, profile: e.target.value })}>{PROFILES.map(p => <option key={p}>{p}</option>)}</select></Field>
       <Field label="GPUs (gang)"><input type="number" min={1} max={64} value={form.count} onChange={e => setForm({ ...form, count: Number(e.target.value) })} /></Field>
       <Field label="Pool" hint="Leave empty for the project's default pool."><input value={form.pool} onChange={e => setForm({ ...form, pool: e.target.value })} /></Field>
@@ -359,6 +360,7 @@ export function WorkloadDetail({ id, role }: { id: string; role: string }) {
         </details>}
       </Panel>
     </div>
+    <LayerCards id={id} />
     <Panel title="Live metrics" subtitle="The first GPU's last ten minutes at 1 Hz.">
       {!series.length ? <p className="muted">No live samples (the workload is not running, or its node has not reported yet).</p> :
         <div className="h-64"><ResponsiveContainer><LineChart data={series}>

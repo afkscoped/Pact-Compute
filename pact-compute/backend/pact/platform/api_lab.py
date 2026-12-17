@@ -1,12 +1,13 @@
 """Read-only routes for the explanation and study pages: rule traces, layer evidence and the studies behind the research questions."""
 import time
 
-from fastapi import APIRouter, Query
+from fastapi import APIRouter, HTTPException, Query
+from fastapi.responses import PlainTextResponse
 from pydantic import BaseModel, Field
 from sqlalchemy import select
 
 from ..db import session
-from . import layers, policy_trace
+from . import export, layers, policy_trace, sharing, studies
 from .api import READ_ALL, P, _verification_report, need, workload_or_404
 from .models import Gpu
 
@@ -52,3 +53,37 @@ def layer_cards(workload_id: str, p: P):
         ran = end - w.started_at if w.started_at else 0
         return {'workload_id': w.id, 'name': w.name, 'status': w.status,
                 **layers.cards(report, end, min(measured) if measured else None, max(1, ran) * len(gpu_ids) if ran else None)}
+
+
+STUDIES = {'schedules': studies.schedules, 'energy': studies.energy_example, 'rules': studies.rule_cost, 'pricing': studies.pricing, 'markets': studies.markets, 'fairness': studies.fairness, 'swapped': studies.swapped,
+           'decoder': studies.decoder, 'access': studies.access, 'institutions': studies.institutions, 'misuse': studies.misuse, 'questions': lambda: {'questions': studies.questions()}, 'sharing': sharing.lab}
+
+
+@router.get('/studies/{name}')
+def study(name: str, _p: P):
+    """Fixed inputs and seeds, no organisation data. The same answer on every computer."""
+    if name not in STUDIES:
+        raise HTTPException(404, 'No such study.')
+    return STUDIES[name]()
+
+
+@router.get('/capabilities')
+def device_capabilities(p: P):
+    need(p, *READ_ALL)
+    with session() as db:
+        return sharing.capabilities(db, p.org_id)
+
+
+@router.get('/access')
+def live_access(p: P, days: float = Query(90, gt=0, le=366)):
+    need(p, *READ_ALL)
+    with session() as db:
+        return studies.live_access(db, p.org_id, time.time() - days * 86400)
+
+
+@router.get('/workloads/{workload_id}/export.csv')
+def workload_export(workload_id: str, p: P):
+    """Meter windows of one job with names replaced by stable pseudonyms. A window without a reading stays empty."""
+    with session() as db:
+        w = workload_or_404(db, p, workload_id)
+        return PlainTextResponse(export.workload_csv(db, w), media_type='text/csv', headers={'Content-Disposition': f'attachment; filename="job-{w.id[:8]}.csv"', 'Cache-Control': 'private, no-store'})

@@ -116,7 +116,7 @@ export function RequestWizard() {
   const request = { ...form, duration_s: undefined, params: probe ? { probe_version: 1, duration_s: form.duration_s } : {},
     pool: form.pool || null, node_id: form.node_id.trim() || null };
   const chosen = templates?.find(t => t.id === form.template);
-  const choices = useMemo(() => (templates ?? []).filter(t => t.id !== 'trace-job'), [templates]);
+  const choices = useMemo(() => (templates ?? []).filter(t => t.id !== 'trace-job' && t.id !== 'image-batch'), [templates]);
   useEffect(() => { if (me?.projects.length && !form.project_id) setForm(f => ({ ...f, project_id: me.projects[0].id })); }, [me, form.project_id]);
   useEffect(() => {
     if (!form.project_id) return;

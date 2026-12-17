@@ -79,6 +79,42 @@ test('Request a GPU, every step', async ({ page }) => {
   }
 });
 
+test('Private images, from upload to deletion', async ({ page }) => {
+  const researcher = await admin.person('researcher');
+  await admin.project([researcher]);
+  await enter(page, researcher);
+  await open(page, '/compute/images');
+  await expect(page.getByText('No images yet')).toBeVisible();
+  await check(page, 'Private images: empty');
+  await page.getByRole('button', { name: 'Use sample drawings' }).click();
+  await expect(page.getByRole('heading', { name: 'Image results' })).toBeVisible();
+  await expect(page.getByRole('cell', { name: 'Not done' }).first()).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Download result' })).toHaveCount(0);  // nothing has run
+  await expect(page.getByRole('button', { name: /^Run on/ })).toBeDisabled();  // no machine, no consent
+  await check(page, 'Private images: stored');
+  page.once('dialog', dialog => dialog.accept());
+  await page.getByRole('button', { name: 'Delete images' }).click();
+  await expect(page.getByText('The images are deleted. Their file names stay with the result.')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Delete images' })).toHaveCount(0);
+  await expect(page.getByRole('heading', { name: 'Choose machines' })).toHaveCount(0);  // a deleted set cannot be run
+});
+
+test('Checks and studies, and the checks of one job', async ({ page }) => {
+  const researcher = await admin.person('researcher'), project = await admin.project([researcher]);
+  const job = await admin.post<{ id: string }>('/workloads', { project_id: project.id, template: 'gemm-burn' });
+  await enter(page, researcher);
+  await open(page, '/lab/checks');
+  await expect(page.getByRole('table', { name: 'Ways to share one simulated card' })).toBeVisible({ timeout: 60_000 });
+  await expect(page.locator('summary', { hasText: 'RQ5' })).toBeVisible({ timeout: 60_000 });
+  await page.locator('summary', { hasText: 'RQ3' }).click();
+  await page.getByRole('button', { name: 'Read the rule' }).click();
+  await expect(page.getByText(/not supported\./)).toBeVisible();
+  await check(page, 'Checks and studies');
+  await open(page, '/platform/workloads/' + job.id);
+  await expect(page.getByRole('table', { name: 'Verification layers of this job' })).toBeVisible();
+  await check(page, 'Six checks of a job');
+});
+
 test('Cluster builder, every step', async ({ page }) => {
   const project = await admin.project();
   await asAdmin(page);

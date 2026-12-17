@@ -70,6 +70,7 @@ def main():
     import torch
     p = sdk.params()
     dev = sdk.device()
+    torch.manual_seed(sdk.seed(p))
     if dev.type == 'cpu':
         p = {**p, 'hidden': min(int(p.get('hidden', 512)), 128), 'layers': min(int(p.get('layers', 6)), 2), 'seq_len': 64, 'batch_size': 8}
     vocab = int(p.get('vocab', 8192))
@@ -80,12 +81,15 @@ def main():
     scaler = torch.amp.GradScaler('cuda', enabled=dev.type == 'cuda')
     ckpt = os.path.join(sdk.workdir(), 'transformer.pt')
     step = 0
+    gen = torch.Generator().manual_seed(99)
     if sdk.resume_from():
         state = torch.load(sdk.resume_from(), map_location=dev)
         model.load_state_dict(state['model'])
         opt.load_state_dict(state['opt'])
+        if state.get('scaler'):
+            scaler.load_state_dict(state['scaler'])
         step = state['step']
-    gen = torch.Generator().manual_seed(99)
+        sdk.restore_random(torch, state, gen)
     params_total = sum(q.numel() for q in model.parameters())
     print(f'model {params_total / 1e6:.1f}M parameters, {sum(q.numel() for q in trainable) / 1e6:.2f}M trainable, on {dev}', flush=True)
     deadline = sdk.deadline()
@@ -114,7 +118,7 @@ def main():
                          lr=round(lr, 6), fraction=round(step / total, 4))
             window, tokens = now, 0
         if sdk.should_checkpoint() or step == total:
-            torch.save({'model': model.state_dict(), 'opt': opt.state_dict(), 'step': step}, ckpt)
+            sdk.save(torch, ckpt, {'model': model.state_dict(), 'opt': opt.state_dict(), 'scaler': scaler.state_dict(), 'step': step}, gen)
             sdk.checkpoint(ckpt, step=step)
     print(f'finished at step {step}/{total}', flush=True)
 

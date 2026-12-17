@@ -57,7 +57,15 @@ Verify heartbeat, temperature freshness, throttle flags, clock offset, free stor
 
 After upgrading the isolated demo, submit a 12-row simulated embedding batch with one worker. As admin, open its successful job and expand Work journal sandbox. Record the close once and refund the first five rows. Reload and check 70,000 millicents net, 56,000 for the producer and 14,000 for the platform. The journal assumes all synthetic rows succeed. It is separate from the actual time tariff. Refund targets are cumulative. Repeating a target cannot add another credit. Check the original statement and each signed amount in the sandbox. A digest detects accidental changes but does not authenticate the parties.
 
-PostgreSQL deployment requires the host to back up and migrate through 0012 before starting this revision. Downgrade to 0010 refuses to discard existing journal rows. Never perform that rehearsal on the hub.
+PostgreSQL deployment requires the host to back up and migrate through 0014 before starting this revision. Downgrade to 0010 refuses to discard existing journal rows. Never perform that rehearsal on the hub.
+
+### Show the checks and studies
+
+Open Lab, then Checks and studies. Open RQ1 to RQ5 and read the "Still missing" line aloud with each answer. In Try a rule, the sentence "Students should be nice" must come back as not supported. Every number on this page is simulated, modelled or archived.
+
+### Private images
+
+Open My compute, then Private images. Choose Use sample drawings. Each machine shows why it can or cannot take the images. Without a cleared machine whose owner has opted in, the rows stay Not done, and that is the correct result. Delete the images at the end.
 
 ### Split a batch
 
