@@ -338,6 +338,8 @@ Until the server is hosted (task H2), this only works on the same machine or LAN
 
 ### 4. Task board
 
+- [x] 18 December 2026 · Sohan progress log — added CPU inference with sixteen occlusion comparisons, model setup and local five-role browser preflight. See [inference evidence](reports/sohan/2026-12-18/cpu-demo.html). No deployment, device jobs or account privilege changes.
+
 - [x] 18 December 2026 · Sohan progress log — independent and replay smoke on one laptop, demo walkthrough, sandbox calculator, operations, producer links, CLI search and offline study. See [checks](reports/sohan/2026-12-18/README.md). Physical execution, T07/T10/T25 and multi-host acceptance remain open.
 
 - [x] Specify the Cluster and slicing lab and record the offline OpenB admission comparison in EL_VALIDATION_ROADMAP.md §12.

@@ -72,6 +72,7 @@ V2_POLICY = {
     ('POST', '/api/v2/agreements/{agreement_id}/decline'): (AUTHED, ('admin', 'producer')),
     ('POST', '/api/v2/agreements/{agreement_id}/cancel'): (AUTHED, None),  # the parties or an administrator
     # useful-work contracts (work_ledger)
+    ('POST', '/api/v2/inputs/cpu'): (AUTHED, None),  # ephemeral CPU preview for browser sessions
     ('GET', '/api/v2/inputs/options'): (AUTHED, None),  # machines in the caller's pools
     ('GET', '/api/v2/inputs'): (AUTHED, None),  # own uploads only
     ('POST', '/api/v2/inputs'): (AUTHED, NOT_AUDITOR),  # project membership decides
@@ -200,6 +201,7 @@ V2_POLICY = {
 
 # Valid request bodies, so role checks are reached (FastAPI validates bodies before the handler runs).
 BODIES = {
+    '/api/v2/inputs/cpu': {'name': 'test', 'content': 'YmFk'},
     '/api/v2/inputs': {'project_id': 'nope', 'request_id': 'b' * 32},
     '/api/v2/inputs/{set_id}/submit': {'machines': ['nope'], 'consent': True},
     '/api/v2/work/contracts': {'project_id': 'nope', 'request_id': 'c' * 32},

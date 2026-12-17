@@ -365,10 +365,10 @@ export const PAGE_HELP: Record<string, PageHelp> = {
     data: 'Your own files. A machine owner must first allow private file jobs.',
   },
   'Demo walkthrough': {
-    what: 'Trace a request through placement, verification and a sample bill.',
+    what: 'Trace a request through placement, verification and a sample bill. Classify an image on the host CPU and inspect which regions affect the result.',
     steps: { default: ['Open a step and use Back to return.', 'Change accepted and refunded rows and check the remaining charge.'] },
     read: 'Rejected rows release the hold. Refunds reverse previously accepted work.',
-    data: 'The calculator is modelled, the register is archived and the journal belongs to the current workspace.',
+    data: 'CPU predictions are live. The calculator is modelled, the register is archived and the journal belongs to the current workspace.',
   },
   'Checks and studies': {
     what: 'See how rules, checks and sharing decide, and what the five research questions show so far.',

@@ -59,6 +59,13 @@ if ($Refresh -or -not (Test-Path $stamp) -or (Get-Content $stamp -Raw).Trim() -n
     if ($LASTEXITCODE) { throw 'Dependencies are inconsistent.' }
     Set-Content -LiteralPath $stamp -Value $fingerprint
 }
+# Prepare the classifier once. Inference never downloads weights.
+$oldPath = $env:PYTHONPATH
+try {
+    $env:PYTHONPATH = 'backend'
+    & $python -m pact.platform.cpu_demo --prepare
+    if ($LASTEXITCODE) { Write-Warning 'CPU classifier not prepared. The simulation and replay remain available.' }
+} finally { $env:PYTHONPATH = $oldPath }
 if (-not (Get-Command npm.cmd -ErrorAction SilentlyContinue)) { throw 'Install Node.js 24 with npm and reopen the terminal.' }
 Push-Location frontend
 try {

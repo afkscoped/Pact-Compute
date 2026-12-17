@@ -10,10 +10,22 @@ For replay run `present.cmd -ProfileName replay` from the repository root in Com
 
 **If the app is unavailable**, double-click [the offline evidence brief](reports/sohan/2026-12-18/brief.html). It needs no server or internet. Present it as a recorded study.
 
+## Lead with real inference · same controls for every presenter
+
+1. In Demo walkthrough, choose **Classify sample clock**. Wait for the first model load. Repeat once so the next request uses the warm model. The CPU path is live even in the replay profile. It uses no GPU or metered credits. If setup reports missing weights, run option 8 while online after stopping your own isolated profiles.
+2. Choose a permitted JPEG, PNG or WebP and select **Classify my photo**. The browser crops to a square, encodes JPEG and sends the crop to the displayed PACT host. The server normalizes it, then scores the central 224 × 224 pixels. Avoid sensitive images. Clear the result when finished.
+3. Read the top five and the gap to the runner-up. Click a coloured region. “We mask each of sixteen patches separately and run the model again. The displayed difference is the original winner's score minus its score after masking. The colour shows sensitivity to that region. This is a local explanation, and masking can introduce artifacts.” Hide the map to show the exact scored crop.
+4. Separate model batch latency, server latency and browser time. All seventeen variants run in one CPU batch. The request is synchronous. A busy host can ask the next presenter to retry. A failed load never substitutes a simulated answer.
+5. For the offline results and negative controls, open [the inference brief](reports/sohan/2026-12-18/cpu-demo.html). The circle control scored only 9.09% for its top choice. A high rank alone does not guarantee correctness.
+
+All five practice identities use the same authenticated classifier. Roles still govern platform administration, allocation and access to other people's data. Localhost means this laptop computes. A shared HTTPS host running this revision would compute on its own CPU, with the host able to see the crop. The existing central app has not been upgraded. Do not claim a Tailscale or GPU measurement for a localhost request.
+
+Leave **Plain English** on. For placement, show the matched constraint and what would change it. For billing, show the accepted count and refund. For verification, show the sample count and age. In the twin, identify simulated capacity and incomplete jobs. For collusion, compare the active result with the simpler baseline. Only the image map is a neural model attribution. The remaining explanations use rules, observed events, studies or static guidance.
+
 ## 9:30 · Three minutes
 
 1. **0:00 · Admin → Demo walkthrough** in the banner. “We allocate GPU capacity by policy. This is an isolated simulated fleet.” Point to the operations wall, heartbeat age and health. A blank sensor means unknown. Use Back after each step.
-2. **0:25 · Submit work**. Preview a simulated workload and show why a candidate is eligible. Use a seeded job on the wall if the queue is slow. For images, show the placement requirements only. No native runner is required for this script.
+2. **0:25 · Submit work**. Preview a simulated workload and show why a candidate is eligible. Use a seeded job on the wall if the queue is slow. For the private GPU path, show placement requirements only. Run the separate CPU classifier above for live predictions. No native runner is required for this script.
 3. **0:50 · Verify a decision**. In Checks and studies open Rules, step by step. Follow one clause from its matching words to the guard, event, resulting state and evidence. Change one input and compare the reason. Open a job and distinguish a failed check from a missing sample. A signature authenticates the reporter. It cannot certify that the reported work is correct.
 4. **1:25 · Billing sandbox**. Start at Partial delivery. Explain 12 held, 3 released, 0.50 reversed, 8.50 charged, 6.80 to producer and 1.70 to platform. Click All rejected, then Full refund. Both net to zero for different reasons. The calculator has no posting side effects. The job's Work journal sandbox is the separate persisted demonstration. The 21-job register is archived time billing.
 5. **2:00 · Cluster and slicing**. The three virtual cards admitted 300 versus 382 of 800 requests. Explain excess reservation and show the tie at 24 completions in the separate 80-request replay. These are logical allocations. No physical partition or GPU speedup was measured.

@@ -1,6 +1,19 @@
 import { expect, test } from '@playwright/test';
 import { adminPassword, signIn } from './people';
 
+test('offline explanation handles unavailable models without a fabricated result', async ({page}) => {
+  await signIn(page, {username:'admin', password:adminPassword()}, 'operations');
+  await page.goto('/#/lab/demo');
+  await page.route('**/api/v2/inputs/cpu', route => route.fulfill({
+    status:503, json:{detail:'Model missing. Run option 8 on the host while connected.'}
+  }));
+  await page.getByRole('button',{name:'Classify sample clock'}).click();
+  await expect(page.getByText(/Model missing/)).toBeVisible();
+  await expect(page.getByRole('button',{name:'Hide explanation'})).toHaveCount(0);
+  await page.getByRole('button',{name:'Clear image'}).click();
+  await expect(page.getByText(/Model missing/)).toHaveCount(0);
+});
+
 test('walkthrough separates the model, archive and journal', async ({ page }) => {
   await signIn(page, { username: 'admin', password: adminPassword() }, 'operations');
   await page.goto('/#/lab/demo');

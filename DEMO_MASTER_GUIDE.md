@@ -24,13 +24,19 @@ Every presenter uses the same checkout and their own local state. A shared host 
 
 The existing run-demo.cmd still owns the legacy faculty-demo profile on 8767. Never use that profile to reset a practice run. Do not share a checkout or generated databases between presenters. Open the selected private profile directory through Explorer. Admin uses the admin_password field of local-credentials.json. The exchange accounts use market-credentials.json. Platform students use platform-credentials.json. These are generated locally. Never commit, display or send these files.
 
+## Real offline inference for every presenter
+
+Option 8 also prepares checksum-verified MobileNetV2 weights in the current Windows user's Torch cache. Look for “MobileNetV2 CPU ready”. Sign in to an independent or replay profile, select Demo walkthrough and run Classify sample clock. Inspect the heatmap, try a permitted image and clear it. This uses the CPU on the server. The private GPU workflow still requires separate authorization. [Presenter notes](EVALUATION.md) cover the timing, explanation and limitations.
+
+For an automated local check, run both isolated profiles, install the frontend development dependencies and use Microsoft Edge. From pact-compute/frontend run `node check-cpu.mjs`. This signs in with the five local identities in an isolated browser, blocks requests to other origins, runs a sample and exercises file upload. It prints only measurements for generated drawings. It does not contact the shared host.
+
 ## Independent walkthrough
 
 1. Start option 1. Press Enter at the temperature prompt for simulated practice. With owner clearance and exclusive use, a supported RTX owner may enter their agreed stop temperature. Stop the other agent for this GPU after draining its leases first. A shared worker and native runner cannot safely reserve the same device independently.
 2. Sign in as admin. In Control, inspect the two simulated machines and twelve GPU slots. Open Scheduler internals and explain a quota, queued request and placement filter. In Cluster builder use simulated capacity only. In Compute request a half GPU from the twin pool, then compare a whole request. A fractional reservation cannot demonstrate physical memory isolation or MIG.
 3. Open Contract agreements and inspect the seeded one-GPU proposal, price ceiling and terms. As priya use vision-lab and Request a GPU to preview a small job. Check maximum hold, placement and cancellation. The v2 embeddings benchmark generates synthetic input. Use the exchange for real files.
 4. In separate sessions use demo-producer to inspect Capacity, demo-consumer to open the exchange and demo-reviewer to inspect the buyer workspace. Use an approved policy and one small public sample first. Check the runner is ready before confirming a real job. Check artifact rows and model identity after completion. A simulation cannot produce evidence of physical inference.
-5. The native path needs the NVIDIA driver, compatible runtime and verified MobileNetV3 weights. Perform initial model preparation online with clearance, then retain the profile torch cache. Option 8 alone does not download model weights. If setup fails, simulation remains available. Never stress hardware for a demonstration.
+5. The native path needs the NVIDIA driver, compatible runtime and verified MobileNetV3 weights. Perform initial model preparation online with clearance, then retain the profile torch cache. Option 8 prepares MobileNetV2 for CPU use only. Native MobileNetV3 weights remain separate. If setup fails, simulation remains available. Never stress hardware for a demonstration.
 6. In Lab use Policy studio to change one threshold and follow the refusal. Open Live collusion watch with synthetic participants and compare competition and a demand shock before interpreting a flag. Show GPU reputation, prior and posterior. A flag requires review.
 7. Show Four objectives and results, the source checksums, replay player and field report. Open Digital twin and 3D digital twin for the same simulated run. Use the table when WebGL is unavailable.
 
@@ -40,9 +46,9 @@ Use option 3 for the existing server. Type the private HTTPS origin directly and
 
 | Worker | Operating boundary |
 |---|---|
-| Sohan, 4050 | Approved for guarded experiments after local protection and telemetry are confirmed |
+| Sohan, 4050 | Ask Sohan before every run for approval and a stop temperature. Verify both guards first |
 | Sashank, 3060 | Prior 87 C event. Owner clearance and local protection required |
-| Nithesh, 1650 | Prior 86 C and throttling. Monitoring only until storage, thermal and owner clearance |
+| Nithesh, 1650 | Prior 86 C and throttling. Monitor only. No GPU execution |
 
 Use a matching reviewed revision on host and workers. Keep each existing PACT_AGENT_HOME and node key. Check no other agent or native runner controls the parent. For a cleared worker only, in its existing PowerShell environment from pact-compute run
 

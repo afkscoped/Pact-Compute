@@ -488,7 +488,7 @@ function DemoBanner() {
   useEffect(() => {
     fetch('/api/health').then(r => r.json()).then(v => setMode(v.demo_profile)).catch(() => {});
   }, []);
-  const text = mode === 'replay' ? 'Offline replay · Archived observations and simulated nodes only' :
+  const text = mode === 'replay' ? 'Offline replay · Simulated fleet · Live CPU classifier available after setup' :
     mode === 'independent' ? 'Independent demo · Simulated fleet · Native file jobs require a ready local runner' :
     mode === 'shared' ? 'Shared server · Check job provenance before reporting results' : '';
   return text ? <aside className="bg-primary-soft px-4 py-2 text-center text-sm text-text">{text} · <a className="underline" href="#/lab/evidence">Research replay</a> · <a className="underline" href="#/lab/demo">Demo walkthrough</a></aside> : null;

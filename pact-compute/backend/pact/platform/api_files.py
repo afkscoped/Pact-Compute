@@ -39,6 +39,21 @@ def person(p):
         raise HTTPException(403, 'Open private files in the web console.')
 
 
+@router.post('/inputs/cpu')
+def cpu_image(body: Upload, p: P):
+    """One transient image on the API host, with no allocation, lease or charge."""
+    from . import cpu_demo
+    person(p)
+    if not cpu_demo.SLOT.acquire(blocking=False):
+        raise HTTPException(429, 'Another image is being explained. Try again shortly.')
+    try:
+        return cpu_demo.predict(inputs.decode_uploads([body])[0][1])
+    except cpu_demo.Unavailable as error:
+        raise HTTPException(503, str(error)) from error
+    finally:
+        cpu_demo.SLOT.release()
+
+
 @router.get('/inputs/options')
 def options(p: P, pool: str | None = None):
     """Machines with the reason each can or cannot take private files, the exact consent text, and the limits."""

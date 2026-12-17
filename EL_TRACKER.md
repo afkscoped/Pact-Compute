@@ -4,6 +4,8 @@ Written 18 December 2026 on branch `sasha/el-integration-1217`. The full require
 
 18 December, Sohan. [Evaluation script](EVALUATION.md) and [offline study](reports/sohan/2026-12-18/brief.html). R3.2 calculator, R4.3 producer links, R9 wall and command search, and R10.2 comparisons are partial. No new KWOK/KAI run or physical clearance. R0-1 remains open pending separate presenter checks.
 
+18 December, CPU follow-up. All five local identities can run a real, unmetered, host CPU classifier from the walkthrough. [Class scores, occlusion controls and timings](reports/sohan/2026-12-18/cpu-demo.html). Tailscale, GPU validation and multi-laptop checks remain separate. No new roadmap box closed.
+
 Status of T01 to T27: [EL_INTEGRATION_STATUS.md](EL_INTEGRATION_STATUS.md).
 
 | Status | Items |
@@ -92,7 +94,7 @@ Status of T01 to T27: [EL_INTEGRATION_STATUS.md](EL_INTEGRATION_STATUS.md).
 | R5.2-2 | Scheduling view orders events by server time with source offsets (line 214) | Partially implemented | Scheduler internals page | One ordered event view with rejected alternatives |
 | R5.2-3 | Verification view exposes six evidence cards, sample counts, missingness, threshold units, status, applicable scope and next action (line 215) | Implemented and validated offline | Six cards on every job page, `platform/layers.py`, `tests/test_layers.py` | Physical evidence |
 | R5.2-4 | Billing view links each interval to receipt sequence, unit delta, journal transaction and hold history (line 216) | Partially implemented | Bill trace, carbon, reputation and collusion pages exist | Link each interval to its receipt and posting |
-| R5.2-5 | Preserve deterministic explanations when the language model is offline (line 217) | Partially implemented | Help text, tables and accessibility tests | Compare explanation text with stored values in tests |
+| R5.2-5 | Preserve deterministic explanations when the language model is offline (line 217) | Partially implemented | Help text, tables, accessibility and prediction masking | Extend the CPU score-to-text browser check to scheduling and ledger events |
 
 ### 6. Six-layer evidence contract
 

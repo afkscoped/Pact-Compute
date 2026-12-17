@@ -1,3 +1,4 @@
+import CpuDemo from './cpuDemo';
 import { useState } from 'react';
 import { Page, Notice } from './shared';
 import { Card } from './ui';
@@ -92,6 +93,7 @@ export default function Demo({role}:{role:string}) {
         <span className="font-mono text-xs text-muted">{number} / 06</span>
         <h2 className="my-1 font-semibold">{title} →</h2><p className="text-sm text-muted">{why}</p>
       </a>)}</div>
+    <CpuDemo />
     <Billing />
     {['admin','operator'].includes(role) && <Operations />}
     <Card className="p-4"><details><summary className="cursor-pointer font-semibold">CLI reference · search commands and flags</summary>
