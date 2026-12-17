@@ -57,6 +57,7 @@ export const WORKSPACES: WorkspaceDef[] = [
       { path: '/platform/twin', title: 'Digital twin', icon: 'network', group: 'Research', roles: READ_ALL },
       { path: '/platform/integrity', title: 'Integrity', icon: 'shield', group: 'Research', roles: ['admin', 'auditor'] },
       { path: '/lab/carbon', title: 'Energy and carbon', icon: 'leaf', group: 'Research' },
+      { path: '/lab/calibration', title: 'Why these simulated numbers', icon: 'gauge', group: 'Research' },
       { path: '/campus', title: 'Campus overview', icon: 'cap', group: 'Automata research' },
       { path: '/campus/policies', title: 'Policy studio', icon: 'wand', group: 'Automata research' },
       { path: '/campus/audit', title: 'Audit lab', icon: 'scan', group: 'Automata research' },

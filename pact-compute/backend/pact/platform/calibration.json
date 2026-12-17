@@ -1,0 +1,699 @@
+{
+ "fingerprint": {
+  "centroids": {
+   "burn": [
+    1.0,
+    0.0,
+    0.354,
+    0.187
+   ],
+   "idle": [
+    0.001,
+    0.5,
+    0.035,
+    0.17
+   ],
+   "inference": [
+    0.45,
+    0.45,
+    0.45,
+    0.5
+   ],
+   "mining-like": [
+    0.05,
+    0.2,
+    0.75,
+    0.3
+   ],
+   "training": [
+    0.99,
+    0.0,
+    0.515,
+    0.7
+   ]
+  },
+  "false_flags": {
+   "fit_windows": {
+    "after": {
+     "false_flags": 0,
+     "rate": 0.0,
+     "windows": 195
+    },
+    "before": {
+     "false_flags": 0,
+     "rate": 0.0,
+     "windows": 195
+    }
+   },
+   "held_out_runs": {
+    "after": {
+     "false_flags": 0,
+     "rate": 0.0,
+     "windows": 3
+    },
+    "before": {
+     "false_flags": 0,
+     "rate": 0.0,
+     "windows": 3
+    }
+   }
+  },
+  "old_centroids": {
+   "burn": [
+    0.99,
+    0.01,
+    0.97,
+    0.4
+   ],
+   "idle": [
+    0.02,
+    0.5,
+    0.12,
+    0.1
+   ],
+   "inference": [
+    0.45,
+    0.45,
+    0.45,
+    0.5
+   ],
+   "mining-like": [
+    0.05,
+    0.2,
+    0.75,
+    0.3
+   ],
+   "training": [
+    0.9,
+    0.08,
+    0.8,
+    0.7
+   ]
+  },
+  "provenance": {
+   "burn": "measured (real labelled windows)",
+   "idle": "measured (real labelled windows)",
+   "inference": "modelled",
+   "mining-like": "modelled",
+   "training": "calibrated (measured utilisation summary + pooled power line; memory modelled)"
+  },
+  "resnet_case": "The RTX 4050 ResNet-50 run with 2 of 21 intervals flagged (17 Dec) kept no telemetry (scratch database), so it cannot be re-scored here. Re-run ResNet-50 on a real GPU and refit to close it.",
+  "window_s": 60.0,
+  "windows": {
+   "burn": 6,
+   "idle": 189
+  }
+ },
+ "fit_id": "cal-0e03699719",
+ "fitter_version": 1,
+ "gpus": {
+  "gtx-1650": {
+   "alias": "gtx-1650#1",
+   "clock_line": {
+    "a": 0.17809,
+    "b": 0.74833,
+    "n": 616,
+    "peak_clock_mhz": 1785.0,
+    "r2": 0.8884,
+    "resid_sd": 0.06234,
+    "units": "SM clock / highest observed clock = a + b * utilisation"
+   },
+   "idle_mem_mib": 554.0,
+   "labels": {
+    "gemm-burn": 38,
+    "idle": 578
+   },
+   "power_line": {
+    "a": 0.06506,
+    "b": 0.46732,
+    "n": 616,
+    "power_limit_w": 50.0,
+    "r2": 0.955,
+    "resid_sd": 0.02384,
+    "units": "power / power limit = a + b * utilisation"
+   },
+   "samples": 616,
+   "thermal": {
+    "n": 605,
+    "r_c_per_w": 1.438,
+    "rise_at_limit_c": 71.9,
+    "rmse_c": 4.46,
+    "status": "ok",
+    "t_amb_c": 47.19,
+    "tau_s": 111.4,
+    "units": "dT/dt = (R*P - (T - T_amb)) / tau"
+   },
+   "vram_mib": 4096.0
+  },
+  "rtx-4050-laptop": {
+   "alias": "rtx-4050-laptop#1",
+   "clock_line": {
+    "a": 0.10972,
+    "b": 0.98827,
+    "n": 919,
+    "peak_clock_mhz": 2421.0,
+    "r2": 0.1915,
+    "resid_sd": 0.09875,
+    "units": "SM clock / highest observed clock = a + b * utilisation"
+   },
+   "idle_mem_mib": 1255.3,
+   "labels": {
+    "idle": 855,
+    "unlabelled": 64
+   },
+   "power_line": {
+    "a": 0.03032,
+    "b": 0.24766,
+    "n": 919,
+    "power_limit_w": 90.0,
+    "r2": 0.0208,
+    "resid_sd": 0.08259,
+    "units": "power / power limit = a + b * utilisation"
+   },
+   "samples": 919,
+   "thermal": {
+    "detail": "temperature does not rise with board power in this trace (power range too small; on a laptop the shared cooler is driven by the CPU)",
+    "n": 878,
+    "status": "unidentifiable"
+   },
+   "vram_mib": 6141.0
+  }
+ },
+ "pooled": {
+  "clock_line": {
+   "a": 0.14409,
+   "b": 0.78448,
+   "n": 1535,
+   "provenance": "calibrated",
+   "r2": 0.6954,
+   "resid_sd": 0.08897,
+   "units": "SM clock / boost clock = a + b * utilisation"
+  },
+  "power_line": {
+   "a": 0.04609,
+   "b": 0.47366,
+   "n": 1535,
+   "provenance": "calibrated",
+   "r2": 0.6163,
+   "resid_sd": 0.06405,
+   "units": "power / power limit = a + b * utilisation"
+  },
+  "thermal": {
+   "from": 1,
+   "provenance": "calibrated",
+   "rise_at_limit_c": 71.9,
+   "t_amb_c": 47.19,
+   "tau_s": 111.4,
+   "units": "R = rise_at_limit / power limit"
+  }
+ },
+ "roofline": {
+  "efficiency": {
+   "bandwidth": 1.0,
+   "compute": 0.551,
+   "note": "GTX 1650 bandwidth measured at 135 % of the catalogue value: the catalogue lists the GDDR5 board (128 GB/s) and this card has GDDR6; bandwidth efficiency is capped at 100 %.",
+   "per_gpu": {
+    "gtx-1650": {
+     "bandwidth": 1.352,
+     "fp32": 0.52
+    },
+    "rtx-4050-laptop": {
+     "bandwidth": 0.874,
+     "fp32": 0.583
+    }
+   }
+  },
+  "gpus": {
+   "a100-40-pcie": {
+    "attainable_bandwidth_gbs": 1555.0,
+    "attainable_fp32_tflops": 10.754,
+    "attainable_tflops_by_template": {
+     "bert-finetune": 10.754,
+     "distributed-train": 10.754,
+     "embeddings": 10.754,
+     "gemm-burn": 10.754,
+     "llm-inference": 10.754,
+     "lora-finetune": 10.754,
+     "resnet50-train": 10.754,
+     "trace-job": 10.754,
+     "workspace": 10.754
+    },
+    "boost_clock_mhz": 1410,
+    "name": "A100 40GB PCIe",
+    "perf_factor": 1.789,
+    "ridge_flop_per_byte": 6.9,
+    "spec_bandwidth_gbs": 1555,
+    "spec_fp32_tflops": 19.5
+   },
+   "a100-80-pcie": {
+    "attainable_bandwidth_gbs": 1935.0,
+    "attainable_fp32_tflops": 10.754,
+    "attainable_tflops_by_template": {
+     "bert-finetune": 10.754,
+     "distributed-train": 10.754,
+     "embeddings": 10.754,
+     "gemm-burn": 10.754,
+     "llm-inference": 10.754,
+     "lora-finetune": 10.754,
+     "resnet50-train": 10.754,
+     "trace-job": 10.754,
+     "workspace": 10.754
+    },
+    "boost_clock_mhz": 1410,
+    "name": "A100 80GB PCIe",
+    "perf_factor": 1.789,
+    "ridge_flop_per_byte": 5.6,
+    "spec_bandwidth_gbs": 1935,
+    "spec_fp32_tflops": 19.5
+   },
+   "gtx-1650": {
+    "attainable_bandwidth_gbs": 128.0,
+    "attainable_fp32_tflops": 1.643,
+    "attainable_tflops_by_template": {
+     "bert-finetune": 1.643,
+     "distributed-train": 1.643,
+     "embeddings": 1.643,
+     "gemm-burn": 1.643,
+     "llm-inference": 1.024,
+     "lora-finetune": 1.643,
+     "resnet50-train": 1.643,
+     "trace-job": 1.643,
+     "workspace": 1.643
+    },
+    "boost_clock_mhz": null,
+    "name": "GeForce GTX 1650",
+    "perf_factor": 0.273,
+    "ridge_flop_per_byte": 12.8,
+    "spec_bandwidth_gbs": 128,
+    "spec_fp32_tflops": 2.98
+   },
+   "h100-sxm": {
+    "attainable_bandwidth_gbs": 3350.0,
+    "attainable_fp32_tflops": 36.95,
+    "attainable_tflops_by_template": {
+     "bert-finetune": 36.95,
+     "distributed-train": 36.95,
+     "embeddings": 36.95,
+     "gemm-burn": 36.95,
+     "llm-inference": 26.8,
+     "lora-finetune": 36.95,
+     "resnet50-train": 36.95,
+     "trace-job": 36.95,
+     "workspace": 36.95
+    },
+    "boost_clock_mhz": 1980,
+    "name": "H100 80GB SXM",
+    "perf_factor": 6.147,
+    "ridge_flop_per_byte": 11.0,
+    "spec_bandwidth_gbs": 3350,
+    "spec_fp32_tflops": 67.0
+   },
+   "rtx-4050-laptop": {
+    "attainable_bandwidth_gbs": 192.0,
+    "attainable_fp32_tflops": 6.673,
+    "attainable_tflops_by_template": {
+     "bert-finetune": 6.673,
+     "distributed-train": 6.673,
+     "embeddings": 4.8,
+     "gemm-burn": 6.673,
+     "llm-inference": 1.536,
+     "lora-finetune": 6.673,
+     "resnet50-train": 6.673,
+     "trace-job": 6.673,
+     "workspace": 3.84
+    },
+    "boost_clock_mhz": null,
+    "name": "GeForce RTX 4050 Laptop",
+    "perf_factor": 1.11,
+    "ridge_flop_per_byte": 34.8,
+    "spec_bandwidth_gbs": 192,
+    "spec_fp32_tflops": 12.1
+   },
+   "tesla-t4": {
+    "attainable_bandwidth_gbs": 320.0,
+    "attainable_fp32_tflops": 4.467,
+    "attainable_tflops_by_template": {
+     "bert-finetune": 4.467,
+     "distributed-train": 4.467,
+     "embeddings": 4.467,
+     "gemm-burn": 4.467,
+     "llm-inference": 2.56,
+     "lora-finetune": 4.467,
+     "resnet50-train": 4.467,
+     "trace-job": 4.467,
+     "workspace": 4.467
+    },
+    "boost_clock_mhz": 1590,
+    "name": "Tesla T4",
+    "perf_factor": 0.743,
+    "ridge_flop_per_byte": 14.0,
+    "spec_bandwidth_gbs": 320,
+    "spec_fp32_tflops": 8.1
+   },
+   "v100-16": {
+    "attainable_bandwidth_gbs": 900.0,
+    "attainable_fp32_tflops": 7.721,
+    "attainable_tflops_by_template": {
+     "bert-finetune": 7.721,
+     "distributed-train": 7.721,
+     "embeddings": 7.721,
+     "gemm-burn": 7.721,
+     "llm-inference": 7.2,
+     "lora-finetune": 7.721,
+     "resnet50-train": 7.721,
+     "trace-job": 7.721,
+     "workspace": 7.721
+    },
+    "boost_clock_mhz": 1530,
+    "name": "Tesla V100 16GB",
+    "perf_factor": 1.284,
+    "ridge_flop_per_byte": 8.6,
+    "spec_bandwidth_gbs": 900,
+    "spec_fp32_tflops": 14.0
+   },
+   "v100-32": {
+    "attainable_bandwidth_gbs": 900.0,
+    "attainable_fp32_tflops": 7.721,
+    "attainable_tflops_by_template": {
+     "bert-finetune": 7.721,
+     "distributed-train": 7.721,
+     "embeddings": 7.721,
+     "gemm-burn": 7.721,
+     "llm-inference": 7.2,
+     "lora-finetune": 7.721,
+     "resnet50-train": 7.721,
+     "trace-job": 7.721,
+     "workspace": 7.721
+    },
+    "boost_clock_mhz": 1530,
+    "name": "Tesla V100 32GB",
+    "perf_factor": 1.284,
+    "ridge_flop_per_byte": 8.6,
+    "spec_bandwidth_gbs": 900,
+    "spec_fp32_tflops": 14.0
+   }
+  },
+  "intensity_flop_per_byte": {
+   "bert-finetune": 60.0,
+   "distributed-train": 90.0,
+   "embeddings": 25.0,
+   "gemm-burn": 1365.0,
+   "llm-inference": 8.0,
+   "lora-finetune": 40.0,
+   "resnet50-train": 90.0,
+   "trace-job": 60.0,
+   "workspace": 20.0
+  },
+  "intensity_provenance": "modelled (GEMM exact; others order-of-magnitude estimates)",
+  "provenance": "calibrated (passport efficiency x spec sheet)"
+ },
+ "sources": [
+  {
+   "path": "reports/calibration/real-telemetry.csv",
+   "provenance": "measured",
+   "rows": 1535,
+   "sha256": "b05ef249f0ef2e3c7dcf56b6085642293f92d73795a6654184b242ab4f9cd62c",
+   "what": "NVML telemetry, 10 s means of 1 Hz readings, two real GPUs (anonymised)"
+  },
+  {
+   "path": "reports/real-gpu/gtx-1650-2026-12-13.json",
+   "provenance": "measured",
+   "what": "GTX 1650 gemm-burn runs of 13 Dec 2026 (validation only, not fitted)"
+  },
+  {
+   "provenance": "measured",
+   "values": {
+    "gtx-1650": {
+     "fp32_tflops": 1.55,
+     "mem_bandwidth_gbs": 173.1,
+     "source": "passport, teammate GTX 1650, 17 Dec 2026"
+    },
+    "rtx-4050-laptop": {
+     "fp32_tflops": 7.06,
+     "mem_bandwidth_gbs": 167.8,
+     "source": "passport, owner RTX 4050 Laptop, 17 Dec 2026"
+    }
+   },
+   "what": "Passports (benchmarked FP32 and bandwidth)"
+  },
+  {
+   "path": "backend/pact/campus/data/gpu_catalog.json",
+   "provenance": "spec",
+   "what": "Spec sheets"
+  }
+ ],
+ "validation": {
+  "leave_one_gpu_out": [
+   {
+    "fit_on": "gtx-1650",
+    "n_test": 919,
+    "power": {
+     "by_label": {
+      "idle": {
+       "mae_w": 4.213,
+       "mape_pct": 200.68,
+       "n": 855,
+       "old_model_mape_pct": 419.47
+      },
+      "unlabelled": {
+       "mae_w": 6.137,
+       "mape_pct": 129.14,
+       "n": 64,
+       "old_model_mape_pct": 301.98
+      }
+     },
+     "ks": 0.9042,
+     "mae_w": 4.347,
+     "mape_pct": 195.7,
+     "old_model_mae_w": 8.873,
+     "old_model_mape_pct": 411.29
+    },
+    "temperature": {
+     "ks": 0.815,
+     "mae_c": 8.33,
+     "mape_pct": 21.82,
+     "old_model_mae_c": 1.734,
+     "old_model_mape_pct": 4.65,
+     "site_ambient": {
+      "mae_c": 0.766,
+      "mape_pct": 2.02,
+      "note": "ambient taken from the test GPU's own idle readings (one number per site)",
+      "t_amb_c": 36.53
+     }
+    },
+    "test_on": "rtx-4050-laptop",
+    "utilisation": {
+     "idle": {
+      "ks": 0.0183,
+      "mae_pp": 0.021,
+      "mape_pct": 30.81,
+      "n": 767,
+      "real_mean_pct": 0.069,
+      "sim_mean_pct": 0.047
+     }
+    }
+   },
+   {
+    "fit_on": "rtx-4050-laptop",
+    "n_test": 616,
+    "power": {
+     "by_label": {
+      "gemm-burn": {
+       "mae_w": 12.361,
+       "mape_pct": 48.06,
+       "n": 38,
+       "old_model_mape_pct": 180.55
+      },
+      "idle": {
+       "mae_w": 1.742,
+       "mape_pct": 51.23,
+       "n": 578,
+       "old_model_mape_pct": 190.0
+      }
+     },
+     "ks": 0.9383,
+     "mae_w": 2.397,
+     "mape_pct": 51.04,
+     "old_model_mae_w": 8.384,
+     "old_model_mape_pct": 189.42
+    },
+    "temperature": {
+     "old_model_mae_c": 12.824,
+     "old_model_mape_pct": 22.95,
+     "status": "not possible: the thermal model of rtx-4050-laptop is unidentifiable from its trace"
+    },
+    "test_on": "gtx-1650",
+    "utilisation": {
+     "idle": {
+      "ks": 0.0143,
+      "mae_pp": 0.014,
+      "mape_pct": 22.57,
+      "n": 558,
+      "real_mean_pct": 0.064,
+      "sim_mean_pct": 0.05
+     }
+    }
+   }
+  ],
+  "note": "MAPE on near-zero quantities (idle power of 2-3 W, idle utilisation) is large by construction; MAE is shown beside it.",
+  "temporal_holdout": {
+   "old_model_power_mape_pct": 223.21,
+   "old_model_power_w": 74.3,
+   "power_mape_pct": 15.72,
+   "predicted_mean_power_w": 26.62,
+   "predicted_mean_util_pct": 99.99,
+   "real_mean_power_w": [
+    24.24,
+    23.15,
+    21.75
+   ],
+   "real_mean_util_pct": [
+    98.7,
+    98.9,
+    98.6
+   ],
+   "runs": 3,
+   "util_mape_pct": 1.27
+  }
+ },
+ "workloads": {
+  "bert-finetune": {
+   "autocorr_1s": 0.0,
+   "fields": {
+    "footprint": "modelled (template minimum VRAM)",
+    "shape": "borrowed from the measured gemm-burn trace",
+    "util": "modelled (template assumption, no trace yet)"
+   },
+   "footprint_mib": 3000.0,
+   "mean": 0.9,
+   "provenance": "modelled",
+   "sd_1s": 0.00115
+  },
+  "distributed-train": {
+   "autocorr_1s": 0.0,
+   "fields": {
+    "footprint": "modelled (template minimum VRAM)",
+    "shape": "borrowed from the measured gemm-burn trace",
+    "util": "measured (one summary value): same ResNet-50 measurement; gloo traffic not measured"
+   },
+   "footprint_mib": 4000.0,
+   "mean": 0.99,
+   "provenance": "summary",
+   "sd_1s": 0.00115
+  },
+  "embeddings": {
+   "autocorr_1s": 0.8,
+   "fields": {
+    "footprint": "modelled (template minimum VRAM)",
+    "shape": "modelled (bursty service load, no trace yet)",
+    "util": "modelled (template assumption, no trace yet)"
+   },
+   "footprint_mib": 1000.0,
+   "mean": 0.7,
+   "provenance": "modelled",
+   "sd_1s": 0.24499999999999997
+  },
+  "gemm-burn": {
+   "autocorr_10s": -0.0008,
+   "autocorr_1s": 0.0,
+   "fields": {
+    "footprint": "measured",
+    "shape": "measured",
+    "util": "measured"
+   },
+   "footprint_mib": 211.9,
+   "gpus": [
+    "gtx-1650"
+   ],
+   "mean": 0.9999,
+   "n": 36,
+   "p05": 0.9997,
+   "p50": 1.0,
+   "p95": 1.0,
+   "p_zero_10s": 0.0,
+   "p_zero_1s": 0.0,
+   "provenance": "measured",
+   "sd_10s": 0.00036,
+   "sd_1s": 0.00115
+  },
+  "idle": {
+   "autocorr_10s": -0.0001,
+   "autocorr_1s": 0.0,
+   "footprint_mib": 0.0,
+   "gpus": [
+    "gtx-1650",
+    "rtx-4050-laptop"
+   ],
+   "mean": 0.0007,
+   "n": 1345,
+   "p05": 0.0,
+   "p50": 0.0,
+   "p95": 0.0,
+   "p_zero_10s": 0.968,
+   "p_zero_1s": 0.9968,
+   "provenance": "measured",
+   "sd_10s": 0.005,
+   "sd_1s": 0.0158
+  },
+  "llm-inference": {
+   "autocorr_1s": 0.8,
+   "fields": {
+    "footprint": "modelled (template minimum VRAM)",
+    "shape": "modelled (bursty service load, no trace yet)",
+    "util": "modelled (template assumption, no trace yet)"
+   },
+   "footprint_mib": 2500.0,
+   "mean": 0.55,
+   "provenance": "modelled",
+   "sd_1s": 0.1925
+  },
+  "lora-finetune": {
+   "autocorr_1s": 0.0,
+   "fields": {
+    "footprint": "modelled (template minimum VRAM)",
+    "shape": "borrowed from the measured gemm-burn trace",
+    "util": "modelled (template assumption, no trace yet)"
+   },
+   "footprint_mib": 6000.0,
+   "mean": 0.88,
+   "provenance": "modelled",
+   "sd_1s": 0.00115
+  },
+  "resnet50-train": {
+   "autocorr_1s": 0.0,
+   "fields": {
+    "footprint": "modelled (template minimum VRAM)",
+    "shape": "borrowed from the measured gemm-burn trace",
+    "util": "measured (one summary value): RTX 4050 Laptop ResNet-50 run, 99 % utilisation (HANDOFF.md, 17 Dec 2026)"
+   },
+   "footprint_mib": 4000.0,
+   "mean": 0.99,
+   "provenance": "summary",
+   "sd_1s": 0.00115
+  },
+  "trace-job": {
+   "autocorr_1s": 0.0,
+   "fields": {
+    "footprint": "modelled (template minimum VRAM)",
+    "shape": "borrowed from the measured gemm-burn trace",
+    "util": "modelled (template assumption, no trace yet)"
+   },
+   "footprint_mib": 0.0,
+   "mean": 0.85,
+   "provenance": "modelled",
+   "sd_1s": 0.00115
+  },
+  "workspace": {
+   "autocorr_1s": 0.8,
+   "fields": {
+    "footprint": "modelled (template minimum VRAM)",
+    "shape": "modelled (bursty service load, no trace yet)",
+    "util": "modelled (template assumption, no trace yet)"
+   },
+   "footprint_mib": 0.0,
+   "mean": 0.15,
+   "provenance": "modelled",
+   "sd_1s": 0.08
+  }
+ }
+}

@@ -24,7 +24,7 @@ from . import (agreements, allocation, audit_chain, builder, catalog, feed, iden
 from .identity import AuthError, Principal
 from .models import (Agreement, Budget, Challenge, Department, Dispute, Gpu, Grant, MeterInterval, Node, Offer, PlatformRule, Project, Receipt,
                      TelemetrySample, Workload)
-from .workloads import catalogue as template_catalogue
+from .workloads import TEMPLATES, catalogue as template_catalogue
 
 router = APIRouter(prefix='/api/v2', tags=['platform'])
 ERRORS = (AuthError, orgtree.OrgError, allocation.AllocationError, inventory.InventoryError, metering.BudgetError, builder.BuildError)
@@ -556,6 +556,7 @@ class WorkloadBody(BaseModel):
     params: dict = Field(default_factory=dict)
     kind: str | None = None
     preemptible: bool | None = None
+    finish_within_hours: float | None = Field(default=None, gt=0, le=72)  # carbon-aware: may wait for a cleaner grid within this
 
 
 @router.post('/workloads')
@@ -564,7 +565,8 @@ def submit_workload(body: WorkloadBody, p: P):
     with session(write=True) as db:
         project = project_or_404(db, p, body.project_id)
         w = allocation.submit(db, p, project.id, body.template, body.name, body.profile, body.count, body.pool, body.grant_id,
-                              body.max_hours * 3600 if body.max_hours else None, body.params, body.kind, body.preemptible)
+                              body.max_hours * 3600 if body.max_hours else None, body.params, body.kind, body.preemptible,
+                              finish_within_s=body.finish_within_hours * 3600 if body.finish_within_hours else None)
         return allocation.workload_view(db, w)
 
 
@@ -1639,6 +1641,71 @@ def grid_carbon(_p: P):
     No database session: a slow fetch must not hold one (the feed itself caps fetches and retries)."""
     from .. import carbon
     return carbon.gb_feed()
+
+
+def _carbon_args(factor, pue):
+    if factor not in ('gb', 'india'):
+        raise HTTPException(400, 'factor must be gb or india.')
+    if pue is not None and not 1.0 <= pue <= 3.0:
+        raise HTTPException(400, 'PUE must be between 1.0 and 3.0.')
+
+
+@router.get('/carbon/footprint')
+def carbon_footprint(p: P, factor: str = 'gb', pue: float | None = None, limit: int = Query(60, le=300)):
+    """The carbon estimation chain for the fleet: grid intensity timeline (24 h back, 24 h ahead) with job placements,
+    each visible job's emissions and its "if run immediately" counterfactual, fleet totals and a preloaded what-if for a
+    deferrable job. Scoped like the workload list."""
+    from . import carbon_aware
+    _carbon_args(factor, pue)
+    with session() as db:
+        rows = list(db.scalars(select(Workload).where(Workload.org_id == p.org_id).order_by(desc(Workload.created_at)).limit(limit)))
+        if p.role not in READ_ALL:
+            allowed = {pr.id for pr in orgtree.my_projects(db, p)}
+            rows = [w for w in rows if w.project_id in allowed or w.member_id == p.id]
+        return carbon_aware.fleet(db, rows, factor, pue)
+
+
+@router.get('/carbon/receipts/{workload_id}')
+def carbon_receipt(workload_id: str, p: P, factor: str = 'gb', pue: float | None = None):
+    """One job's carbon receipt: energy x PUE x grid intensity per metered interval, the counterfactual and the
+    deferral decision."""
+    from . import carbon_aware
+    _carbon_args(factor, pue)
+    with session() as db:
+        w = workload_or_404(db, p, workload_id)
+        intervals = list(db.scalars(select(MeterInterval).where(MeterInterval.workload_id == w.id)))
+        series, _, _ = carbon_aware.gb_series()
+        return carbon_aware.receipt(intervals, w, factor, pue, series)
+
+
+class CarbonPlanBody(BaseModel):
+    template: str = 'resnet50-train'
+    count: int = Field(default=1, ge=1, le=64)
+    runtime_hours: float = Field(default=1.5, gt=0, le=72)
+    finish_within_hours: float | None = Field(default=12.0, gt=0, le=72)
+    factor: str = 'gb'
+    pue: float | None = None
+
+
+@router.post('/carbon/plan')
+def carbon_plan(body: CarbonPlanBody, _p: P):
+    """What-if: the deferral decision a job would get if submitted now. Writes nothing."""
+    from . import carbon_aware
+    _carbon_args(body.factor, body.pue)
+    if body.template not in TEMPLATES:
+        raise HTTPException(400, f'Unknown template {body.template}.')
+    return carbon_aware.what_if(body.template, body.count, body.runtime_hours, body.finish_within_hours, body.factor, body.pue)
+
+
+@router.get('/calibration')
+def calibration_report(_p: P):
+    """Why the simulated numbers are what they are: every fitted parameter with its source, the validation errors
+    (fit on one GPU, predict the other) and the refitted fingerprint centroids. Same for every tenant."""
+    from . import calibration
+    cal = calibration.load()
+    if not cal:
+        raise HTTPException(404, 'No calibration.json: run scripts/fit_calibration.py.')
+    return {**cal, 'tag': calibration.tag()}
 
 
 # ---------------------------------------------------------------- Integrity scan

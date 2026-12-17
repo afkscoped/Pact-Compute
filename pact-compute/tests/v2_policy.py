@@ -124,6 +124,10 @@ V2_POLICY = {
     ('GET', '/api/v2/integrity'): (AUTHED, AUDIT),
     ('GET', '/api/v2/stream'): (AUTHED, None),  # live notices, scoped per role inside (platform/feed.py)
     ('GET', '/api/v2/carbon'): (AUTHED, None),  # public NESO grid data, same for every tenant
+    ('GET', '/api/v2/carbon/footprint'): (AUTHED, None),  # scoped inside like the workload list
+    ('GET', '/api/v2/carbon/receipts/{workload_id}'): (AUTHED, None),  # object-level: workload_or_404
+    ('POST', '/api/v2/carbon/plan'): (AUTHED, None),  # what-if, writes nothing
+    ('GET', '/api/v2/calibration'): (AUTHED, None),  # how the simulated GPUs were calibrated, same for every tenant
     # cluster and twin
     ('POST', '/api/v2/cluster/build'): (AUTHED, OPS),  # quotas and the Kubernetes switch: admin only (inside)
     ('GET', '/api/v2/k8s/manifests'): (AUTHED, OPS),
@@ -177,4 +181,5 @@ BODIES = {
     '/api/v2/settings/{key}': {},
     '/api/v2/cluster/build': {'node_ids': ['nope'], 'pool': 'probe'},
     '/api/v2/twin/runs': {'base': {'trace': 'synthetic', 'nodes': 1, 'hours': 0.5}},
+    '/api/v2/carbon/plan': {'template': 'gemm-burn', 'runtime_hours': 1, 'finish_within_hours': 6},
 }

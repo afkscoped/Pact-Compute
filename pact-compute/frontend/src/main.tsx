@@ -48,6 +48,7 @@ const ClusterBuilder = lazy(() => import('./builder').then(m => ({ default: m.Cl
 const lab = () => import('./lab');
 const LabHome = lazy(() => lab().then(m => ({ default: m.LabHome })));
 const CarbonPage = lazy(() => lab().then(m => ({ default: m.CarbonPage })));
+const CalibrationPage = lazy(() => import('./calibration').then(m => ({ default: m.CalibrationPage })));
 
 type Theme = 'dark' | 'light';
 function initialTheme(): Theme {
@@ -353,6 +354,7 @@ function Shell({ user, logout }: { user: User; logout: () => Promise<void> }) {
   else if (route_ === '/control/builder') screen = <ClusterBuilder role={user.role} />;
   else if (route_ === '/lab') screen = <LabHome role={user.role} />;
   else if (route_ === '/lab/carbon') screen = <CarbonPage />;
+  else if (route_ === '/lab/calibration') screen = <CalibrationPage />;
   else if (route_.startsWith('/platform')) screen = <PlatformRoute route={route_} role={user.role} />;
   else if (data) {
     const { jobs, runners, policies, runs, datasets, config } = data;
@@ -413,7 +415,7 @@ function Shell({ user, logout }: { user: User; logout: () => Promise<void> }) {
           <UserMenu user={user} theme={theme} onTheme={flipTheme} signOut={() => void signOut()} signingOut={signingOut} />
         </div>
       </header>
-      <main className="main animate-fade-in" id="main-content" tabIndex={-1} ref={mainRef} key={visibleRoute}>{error && !route_.startsWith('/platform') && !['/compute', '/compute/request', '/machines', '/control', '/control/timeline', '/control/builder', '/lab', '/lab/carbon'].includes(route_) && <Notice>{error}</Notice>}<Suspense fallback={<PageSkeleton />}>{screen ?? (!error && <PageSkeleton />)}</Suspense></main>
+      <main className="main animate-fade-in" id="main-content" tabIndex={-1} ref={mainRef} key={visibleRoute}>{error && !route_.startsWith('/platform') && !['/compute', '/compute/request', '/machines', '/control', '/control/timeline', '/control/builder', '/lab', '/lab/carbon', '/lab/calibration'].includes(route_) && <Notice>{error}</Notice>}<Suspense fallback={<PageSkeleton />}>{screen ?? (!error && <PageSkeleton />)}</Suspense></main>
     </div>
     <Toaster theme={theme} position="bottom-right" richColors closeButton toastOptions={{ className: 'font-sans' }} />
   </div></TooltipProvider></HelpProvider>;
