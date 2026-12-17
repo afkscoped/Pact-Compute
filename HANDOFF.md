@@ -17,7 +17,7 @@ Use the [release checks at the top of the upgrade plan](EL_UPGRADE_PLAN.md) for 
 
 ## ⚠️ Before deploying (read first)
 
-**Since 17 Dec 2026 the head is migration 0010 (additive: `p_offers`, `p_agreements`); `alembic upgrade head` applies 0009 and 0010.** **This batch needs migration 0009. The Neon database is at 0008 and needs `alembic upgrade head` before deploying, or console sign-in fails.** Console sign-in and every `/api/v1` request now read the v2 tables `p_user_profiles` and `p_session_meta` (migration 0009).
+**18 Dec integration branch requires migration 0012.** Confirm the actual server revision with `alembic current` on the host. Migration 0009 adds the platform tables used for sign-in, 0010 adds offers and agreements, 0011 adds the separate work journal and 0012 adds bounded synthetic shard storage. A disposable PostgreSQL 16 instance passed upgrade, empty rollback to 0010 and re-upgrade. The central server has not been migrated by this work. Deploy matching guarded worker code before enabling physical group opt-in. Preserve all three independent demo modes on every presenter laptop.
 
 1. Back up the database first (`BACKUP_RESTORE.md`). It is the team's database: upgrade only, never downgrade, drop or reset.
 2. From `pact-compute/`, with `PACT_DATABASE_URL` pointing at it: `alembic upgrade head`.
@@ -98,6 +98,10 @@ Original physical shards require admission, distinct pinned devices, fresh polls
 ### 18 Dec 2026 - T20 offline overlap and mixed-load checks
 
 Run python scripts/check_t20.py on a redacted evidence JSON as described in DEMO_MASTER_GUIDE.md. Duplicate identities, gaps, missing telemetry and short overlap cannot establish physical coverage. The short admin probe is insufficient for the study. No new physical results. Each presenter still validates independent, shared and replay modes.
+
+### 18 Dec 2026 - Regression and demo isolation
+
+The full backend through 7c89000 passed 1076 tests with 12 skipped and one Starlette warning. The subsequent T20 and guard selection passed 38. PostgreSQL 16 passed five integration tests through migration 0012. The console passed 89 unit tests, build and 24 browser tests. Independent, replay and shared loopback profiles each passed five sign-ins with separate local secrets. Shared publication, actual host transfer and three individual laptop rehearsals remain pending.
 
 ## Handoff status (branch `sasha/batch-1`, updated 12 Dec 2026)
 

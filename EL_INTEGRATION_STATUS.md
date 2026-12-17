@@ -1,6 +1,6 @@
 # Integration checkpoint | 17 December 2026
 
-Scope through d187c4a. A test below exercises part of a requirement. No row grants a physical signoff. Commands use the project environment from pact-compute. Keep the data preflight directory beside it. Use a disposable checkout without .env or private state for pytest. Never point these tests at a running hub.
+Updated through 5a8f5a8 on 18 December 2026. A test below exercises part of a requirement. No row grants a physical signoff. Commands use the project environment from pact-compute. Keep the data preflight directory beside it. Use a disposable checkout without .env or private state for pytest. Never point these tests at a running hub.
 
 | Protocol | Existing implementation or reproduction path | Remaining acceptance evidence |
 |---|---|---|
@@ -23,10 +23,10 @@ Scope through d187c4a. A test below exercises part of a requirement. No row gran
 | T17 | Existing KWOK assets and archived runs | Fresh KAI bindings, scale repeats, cleanup and conservation |
 | T18 | python scripts/compare_s2.py and tests/test_twin_validation.py | Time-aligned three-way replay with audited outcomes |
 | T19 | python scripts/e2e.py exercises role navigation and denials | Each presenter and scoped artifact walkthrough |
-| T20 | No new hardware run | Separate three- and five-device cohorts with common verified interval |
+| T20 | scripts/check_t20.py and tests/test_mixed_protocol.py verify timing logic offline | Separate three- and five-device cohorts with common verified interval |
 | T21 | tests/test_slice_study.py and Results | Additional held-out windows and calibrated memory |
 | T22 | frontend/test/sharing.test.ts and Cluster and slicing | Cooperative execution on cleared hardware, isolation and quarter shares |
-| T23 | Batch preview, submission and coverage in tests/test_platform_estimate.py | Synchronized starts, physical transfer validation and row verification on public inputs |
+| T23 | tests/test_shard_files.py checks coordinated admission, ordered assembly, signed fixtures and access controls | Synchronized starts, physical transfer validation and row verification on public inputs |
 | T24 | Manifest generation excludes simulated output | Live mirror, worker failure and virtual continuation experiment |
 | T25 | Browser reload and batch reopening checks | Nithesh owns gap injection, recovery, scoped export and clock drift |
 | T26 | Shadow journal and original workload totals displayed separately | Shared interval accounting with one parent energy measurement |
@@ -35,6 +35,6 @@ Scope through d187c4a. A test below exercises part of a requirement. No row gran
 ## Release gates
 
 1. Keep shadow pricing separate from time-based settlement. Require sandbox reconciliation, migration testing and owner review before switching any contract.
-2. Keep mixed-device training, physical sharing and automatic file movement disabled until authorization and isolation are tested. Batch jobs currently start independently. A complete receipt manifest does not certify vector accuracy.
+2. Keep mixed-device training, physical sharing and automatic file movement disabled until authorization and isolation are tested. The physical dispatch gate waits for all admitted workers. Exact output digest agreement permits delivery of bounded generated arrays. A complete receipt manifest does not certify vector accuracy.
 3. Each presenter rehearses independent, shared and replay modes following DEMO_MASTER_GUIDE.md. Include UTC, revision, profile, hardware and failures. Repeat without connectivity for independent and replay modes. Do not publish tokens or enrollment files.
 4. Nithesh supplies T07, T10 and T25 evidence for review. Sohan controls live deployment and restart. Use individual web sessions. No GTX 1650 workloads, no RTX 3060 use without owner clearance and no live workload without tested automatic protection.

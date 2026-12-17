@@ -56,6 +56,8 @@ A checked item means the named artifact or observation exists. An unchecked item
 
 - [x] Offline implementation - T20 offline overlap and mixed-load checks. Run python scripts/check_t20.py on a redacted evidence JSON as described in DEMO_MASTER_GUIDE.md. Duplicate identities, gaps, missing telemetry and short overlap cannot establish physical coverage. The short admin probe is insufficient for the study. No new physical results. Each presenter still validates independent, shared and replay modes.
 
+- [x] Offline implementation - Regression and demo isolation. The full backend through 7c89000 passed 1076 tests with 12 skipped and one Starlette warning. The subsequent T20 and guard selection passed 38. PostgreSQL 16 passed five integration tests through migration 0012. The console passed 89 unit tests, build and 24 browser tests. Independent, replay and shared loopback profiles each passed five sign-ins with separate local secrets. Shared publication, actual host transfer and three individual laptop rehearsals remain pending.
+
 ## 1. Test register first
 
 ### 1.1 Freeze the reference before changes
