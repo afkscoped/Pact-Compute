@@ -48,6 +48,8 @@ A checked item means the named artifact or observation exists. An unchecked item
 
 - [x] Offline implementation - T06 physical replay acceptance. Equivalent summaries with different file digests now abstain. Automatic embedding acceptance checks the manifest, summary hash, full artifact digest and unique agent keys, nodes and GPU UUIDs across all votes. Forty-four targeted tests passed. Worker claims still need artifact retrieval and hardware validation. Rehearse all three demos per member.
 
+- [x] Offline implementation - Browser billing regression. All 24 console tests passed including a 12-row simulated job and a persistent five-row reversal after reload. The isolated backend run on the journal revision passed 1067 with 12 skipped. Repeat independent, shared and replay rehearsals on every laptop.
+
 ## 1. Test register first
 
 ### 1.1 Freeze the reference before changes

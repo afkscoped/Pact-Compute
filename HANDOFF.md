@@ -83,6 +83,10 @@ Migration 0011 adds append-only close and linked cumulative refund entries. Insp
 
 Equivalent summaries with different file digests now abstain. Automatic embedding acceptance checks the manifest, summary hash, full artifact digest and unique agent keys, nodes and GPU UUIDs across all votes. Forty-four targeted tests passed. Worker claims still need artifact retrieval and hardware validation. Rehearse all three demos per member.
 
+### 18 Dec 2026 - Browser billing regression
+
+All 24 console tests passed including a 12-row simulated job and a persistent five-row reversal after reload. The isolated backend run on the journal revision passed 1067 with 12 skipped. Repeat independent, shared and replay rehearsals on every laptop.
+
 ## Handoff status (branch `sasha/batch-1`, updated 12 Dec 2026)
 
 Everything below is on `sasha/batch-1`, which is not merged yet. A single pull request to `main` is planned.

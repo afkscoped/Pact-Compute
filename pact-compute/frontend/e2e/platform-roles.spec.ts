@@ -196,3 +196,20 @@ test('researcher previews two half shares and reopens the simulated batch', asyn
   await expect(page.getByText('Simulation produces no embedding files.')).toBeVisible();
   await expect(page.getByRole('link', {name:'Rows 8–15'})).toBeVisible();
 });
+
+test('administrator closes simulated work and sees a persisted sandbox refund', async ({ page }) => {
+  const project = await admin.project();
+  const job = await admin.post<{id:string}>('/workloads', {project_id:project.id, pool:project.pool,
+    template:'embeddings', params:{images:12,sim_seconds:2}});
+  await signIn(page, {username:'admin',password:adminPassword()}, 'operations');
+  await page.goto('/#/platform/workloads/'+job.id);
+  await page.getByText(/Work journal sandbox/).click({timeout:45000});
+  await page.getByRole('button',{name:'Record sandbox close'}).click();
+  await expect(page.getByText(/12 accepted .* 0 refunded/)).toBeVisible();
+  await page.getByLabel(/Refund the first N rows/).fill('5');
+  await page.getByRole('button',{name:'Record sandbox reversal'}).click();
+  await expect(page.getByText(/12 accepted .* 5 refunded/)).toBeVisible();
+  await page.reload();
+  await page.getByText(/Work journal sandbox/).click();
+  await expect(page.getByText(/released 0, net 70000/)).toBeVisible();
+});
