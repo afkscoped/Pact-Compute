@@ -213,3 +213,27 @@ test('administrator closes simulated work and sees a persisted sandbox refund', 
   await page.getByText(/Work journal sandbox/).click();
   await expect(page.getByText(/released 0, net 70000/)).toBeVisible();
 });
+
+test('billing inspector shows delayed or missing evidence without inventing steps', async ({page}) => {
+  const project = await admin.project();
+  const job = await admin.post<{id:string}>('/workloads', {project_id:project.id, pool:project.pool,
+    template:'embeddings', params:{images:12,sim_seconds:2}});
+  await signIn(page, {username:'admin',password:adminPassword()}, 'operations');
+  await page.route('**/api/v2/workloads/'+job.id+'/verify', async route=>{
+    const response = await route.fetch();
+    const json = await response.json();
+    json.statement.window_count = 2;
+    json.statement.outside_windows = 1;
+    json.statement.window_trace = [
+      {start:10,end:20,status:'verified',sequences:[1,2],step_change:3,billable_mc:600,new_cents:0,carry_mc:600},
+      {start:20,end:30,status:'unverified',sequences:[],step_change:null,billable_mc:0,new_cents:0,carry_mc:600},
+    ];
+    await route.fulfill({response,json});
+  });
+  await page.goto('/#/platform/workloads/'+job.id);
+  await page.getByText('Trace this bill',{exact:true}).click();
+  await expect(page.getByText(/Receipt sequences received here: none.*unknown/)).toBeVisible();
+  await page.getByLabel('Inspect a billing window').selectOption('10');
+  await expect(page.getByText(/Receipt sequences received here: 1, 2.*attempt: 3/)).toBeVisible();
+  await expect(page.getByText(/leaves 600 millicents/)).toBeVisible();
+});

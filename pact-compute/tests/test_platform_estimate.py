@@ -200,3 +200,39 @@ def test_shadow_close_and_refund_are_durable_and_serialized(admin):
         records = journal.entries(db, db.get(Workload, job))
         records[0].payload['delta']['project'] += 1
         assert not journal.reconcile(records)['reconciled']
+
+
+def test_three_distinct_presenters_can_submit_and_monitor_same_project(admin):
+    pool = 'present' + SUFFIX
+    api = '/api/v2'
+    dep = admin.post(api+'/departments', json=dict(slug=pool,name='Presentation')).json()
+    project = admin.post(api+'/projects',json=dict(slug=pool,name='Campus rehearsal',department_id=dep['id'],
+                                                   quota=1,limit=2,pool=pool)).json()
+    admin.post(api+'/credits/projects/'+project['id']+'/fund',json={'credits':100}).raise_for_status()
+    admin.post(api+'/nodes/simulated',json=dict(node_id=pool,pool=pool,count=2)).raise_for_status()
+    users, jobs = [], []
+    try:
+        for i in range(3):
+            username = pool+str(i)
+            created = admin.post(api+'/users',json=dict(username=username,role='researcher',project_ids=[project['id']]))
+            created.raise_for_status()
+            user = TestClient(app)
+            users.append(user)
+            user.post(api+'/auth/login',json={'username':username,'password':created.json()['temporary_password']}).raise_for_status()
+            assert user.get(api+'/users').status_code == 403
+            request = dict(project_id=project['id'],template='embeddings',pool=pool,node_id=pool,profile='whole')
+            quote = user.post(api+'/workloads/estimate',json=request)
+            quote.raise_for_status()
+            assert quote.json()['affordable']
+            job = user.post(api+'/workloads',json=request)
+            job.raise_for_status()
+            jobs.append(api+'/workloads/'+job.json()['id'])
+        for user in users:
+            for path in jobs:
+                for suffix in ('','/metrics','/logs','/verify'):
+                    assert user.get(path+suffix).status_code == 200
+    finally:
+        for path in jobs:
+            admin.post(path+'/cancel').raise_for_status()
+        for user in users:
+            user.close()

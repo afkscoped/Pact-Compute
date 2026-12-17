@@ -18,7 +18,7 @@ from sqlalchemy import func, select
 from .. import credits as ledger
 from ..db import LedgerEntry, Member, Wallet
 from . import feed, settings, verification
-from .models import Alert, BoardWindow, Budget, Dispute, Gpu, MeterInterval, Node, Project, Workload, WorkloadEvent
+from .models import Alert, BoardWindow, Budget, Dispute, Gpu, MeterInterval, Node, Project, Receipt, Workload, WorkloadEvent
 
 INTERVAL = 10.0
 
@@ -124,6 +124,35 @@ def place_hold(db, workload):
     return amount
 
 
+def window_trace(windows, receipts):
+    """Explain cumulative time pricing. Server arrival is distinct from execution time.
+
+    Windows must be ordered and disjoint. Never turn receipt counts into billable work.
+    """
+    rows, cumulative, cursor = [], 0, 0
+    for window in windows:
+        arrivals = []
+        while cursor < len(receipts) and receipts[cursor].at < window.end:
+            receipt = receipts[cursor]
+            cursor += 1
+            if receipt.at >= window.start:
+                arrivals.append(receipt)
+        steps = [(r.payload.get('fence'), r.payload.get('step')) for r in arrivals
+                 if type(r.payload.get('step')) in (int, float) and math.isfinite(r.payload['step'])]
+        change = None
+        if (len(steps) >= 2 and type(steps[0][0]) is int
+                and all(f == steps[0][0] for f, _ in steps)
+                and all(a[1] <= b[1] for a, b in zip(steps, steps[1:]))):
+            change = steps[-1][1] - steps[0][1]
+        cost = window.cost_millicents if window.charged else 0
+        before = cumulative // 1000
+        cumulative += cost
+        rows.append(dict(start=window.start, end=window.end, status=window.status,
+                         sequences=[r.seq for r in arrivals], step_change=change,
+                         billable_mc=cost, new_cents=cumulative // 1000 - before, carry_mc=cumulative % 1000))
+    return rows
+
+
 def statement(db, workload):
     entries = list(db.scalars(select(LedgerEntry).where(
         LedgerEntry.org_id == workload.org_id, LedgerEntry.ref_type == 'workload',
@@ -133,12 +162,23 @@ def statement(db, workload):
         party = ('platform' if e.key.startswith('pfee:') else
                  'reversal' if ':refund:' in e.key and e.kind == 'payout' else
                  'producer' if e.kind == 'payout' else 'project')
-        journal.append(dict(at=e.created_at, party=party, kind=e.kind, cents=e.amount, held=e.held_delta))
+        # The existing ledger uses the previous cumulative cent count to group a debit and its splits.
+        parts = e.key.split(':')
+        group = None
+        if len(parts) >= 3 and parts[0] in ('pcharge', 'ppayout', 'pfee') and parts[2].isdecimal():
+            group = int(parts[2])
+        journal.append(dict(entry_id=e.id, posting_group=group, at=e.created_at, party=party, kind=e.kind,
+                            cents=e.amount, held=e.held_delta))
     reviews = [dict(status=d.status, cents=d.cents) for d in db.scalars(select(Dispute).where(
         Dispute.org_id == workload.org_id, Dispute.workload_id == workload.id))]
-    windows = list(db.scalars(select(MeterInterval).where(MeterInterval.workload_id == workload.id)))
+    windows = list(db.scalars(select(MeterInterval).where(MeterInterval.workload_id == workload.id)
+                              .order_by(MeterInterval.start)))
+    receipts = list(db.scalars(select(Receipt).where(Receipt.workload_id == workload.id)
+                                .order_by(Receipt.at, Receipt.seq))) if windows else []
+    trace = window_trace(windows, receipts)
     charged = sum(r.cost_millicents for r in windows if r.charged)
     return dict(quote=workload.spec.get('quote_v1'), journal=journal, reviews=reviews,
+                window_trace=trace[-2000:], outside_windows=len(receipts)-sum(len(r['sequences']) for r in trace),
                 posted_cents=workload.charged_cents, held_cents=sum(e.held_delta for e in entries),
                 net_cents=sum(e.amount for e in entries), billable_mc=charged,
                 remainder_mc=charged % 1000, window_count=len(windows),

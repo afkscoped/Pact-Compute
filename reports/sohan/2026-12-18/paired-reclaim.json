@@ -1,0 +1,161 @@
+{
+  "provenance": "embedded simulation",
+  "inputs": [
+    [
+      {
+        "leaf": true,
+        "limit": -1.0,
+        "name": "borrower",
+        "parent": null,
+        "priority": 0,
+        "quota": 1,
+        "weight": 1.0
+      },
+      {
+        "leaf": true,
+        "limit": -1.0,
+        "name": "owner",
+        "parent": null,
+        "priority": 0,
+        "quota": 1,
+        "weight": 1.0
+      }
+    ],
+    [
+      {
+        "catalog_id": "a100-80-pcie",
+        "exclusive": false,
+        "id": "g0",
+        "labels": {},
+        "mig_layout": [],
+        "node_id": "n0",
+        "pool": "test",
+        "schedulable": true,
+        "sharing": "fraction",
+        "used_fraction": 0.0,
+        "vram_mib": 81920
+      },
+      {
+        "catalog_id": "a100-80-pcie",
+        "exclusive": false,
+        "id": "g1",
+        "labels": {},
+        "mig_layout": [],
+        "node_id": "n1",
+        "pool": "test",
+        "schedulable": true,
+        "sharing": "fraction",
+        "used_fraction": 0.0,
+        "vram_mib": 81920
+      }
+    ],
+    [
+      {
+        "id": "base",
+        "over_quota": false,
+        "placement": [
+          [
+            "g0",
+            null
+          ]
+        ],
+        "preemptible": false,
+        "priority": 50,
+        "profile": "whole",
+        "protected_until": 0.0,
+        "queue": "borrower",
+        "started_at": 0.0
+      },
+      {
+        "id": "loan",
+        "over_quota": true,
+        "placement": [
+          [
+            "g1",
+            null
+          ]
+        ],
+        "preemptible": true,
+        "priority": 50,
+        "profile": "whole",
+        "protected_until": 0.0,
+        "queue": "borrower",
+        "started_at": 0.0
+      }
+    ],
+    [
+      {
+        "count": 1,
+        "created_at": 1,
+        "exclude_gpus": [],
+        "exclude_nodes": [],
+        "id": "entitled",
+        "multi_node": true,
+        "node_id": "n1",
+        "pool": null,
+        "preemptible": true,
+        "priority": 50,
+        "profile": "whole",
+        "queue": "owner",
+        "replay_source": null
+      },
+      {
+        "count": 1,
+        "created_at": 2,
+        "exclude_gpus": [],
+        "exclude_nodes": [],
+        "id": "half",
+        "multi_node": true,
+        "node_id": null,
+        "pool": null,
+        "preemptible": true,
+        "priority": 50,
+        "profile": "fraction-0.5",
+        "queue": "borrower",
+        "replay_source": null
+      },
+      {
+        "count": 1,
+        "created_at": 3,
+        "exclude_gpus": [],
+        "exclude_nodes": [],
+        "id": "quarter",
+        "multi_node": true,
+        "node_id": null,
+        "pool": null,
+        "preemptible": true,
+        "priority": 50,
+        "profile": "fraction-0.25",
+        "queue": "borrower",
+        "replay_source": null
+      }
+    ]
+  ],
+  "input_sha256": "a1e4b9a1ae8ca3673624654a20c7e03067d6ff23b495efbd49367774e9ab86fc",
+  "now": 100,
+  "runs": [
+    {
+      "allow_reclaim": false,
+      "admitted": [],
+      "waiting": {
+        "entitled": "NO_CAPACITY",
+        "half": "NO_CAPACITY",
+        "quarter": "NO_CAPACITY"
+      },
+      "displaced": []
+    },
+    {
+      "allow_reclaim": true,
+      "admitted": [
+        "entitled"
+      ],
+      "waiting": {
+        "half": "NO_CAPACITY",
+        "quarter": "NO_CAPACITY"
+      },
+      "displaced": [
+        "loan"
+      ]
+    }
+  ]
+}

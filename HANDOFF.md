@@ -844,3 +844,6 @@ Items: 1 membership/onboarding, 2 reliability, 3 artifact storage. Items 4-5 and
 - `deploy/entrypoint.sh`: a failed import now prints `ERROR: dataset import failed (exit N); research snapshots are UNAVAILABLE ...` to stderr (success prints `dataset import ok`). The API still starts. Check the Render log for that line after the next deploy.
 
 - Draft pull request opened: https://github.com/afkscoped/Pact-Compute/pull/1 (head `sashank-talapaneni:sasha-work`, base `main`). Its description carries the migration warning (0003-0007 run automatically at every deploy), the numbers, the not-verified list, review steps and the CLI import bug fix. Do not merge until the warning is handled.
+
+### 18 December 2026 · Sohan checkpoint
+- [x] Added local presenter checks, a simulated three-user regression, billing evidence windows and per-attempt chart bounds. See [shared setup](NITHESH_SHARED_HANDOFF.md). Full regression still running at checkpoint.

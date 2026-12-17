@@ -670,7 +670,12 @@ def workload_metrics(workload_id: str, p: P, since: float = 0):
         w = workload_or_404(db, p, workload_id)
         series = {}
         for place in w.placement:
-            live = [{'at': t, **m} for t, m in inventory.HUB.series(place['gpu_id'], since or (time.time() - 600))]
+            # The ring buffer belongs to the device. Never borrow another job's time range.
+            live = []
+            if w.started_at is not None:
+                begin = max(w.started_at, since or (time.time() - 600))
+                end = w.finished_at if w.finished_at is not None else time.time()
+                live = [{**m, 'at': t} for t, m in inventory.HUB.series(place['gpu_id'], begin) if t < end]
             series[place['gpu_id']] = live
         stored = [{'at': s.at, 'gpu_id': s.gpu_id, **s.metrics} for s in inventory.workload_samples(db, w.id, since)]
         intervals = [{'start': m.start, 'end': m.end, 'status': m.status, 'charged': m.charged, 'cost_millicents': m.cost_millicents,

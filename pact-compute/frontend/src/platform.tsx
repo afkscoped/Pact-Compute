@@ -266,13 +266,18 @@ function SubmitWorkload({ onDone }: { onDone: () => void }) {
 
 type Statement = {
   quote?: { tariff: string; units: number; source: string; quoted_rate: number; producer_share: number; available_before: number; ceiling_cents: number };
-  journal: { at: number; party: string; kind: string; cents: number; held: number }[];
+  journal: { entry_id:string; posting_group:number|null; at: number; party: string; kind: string; cents: number; held: number }[];
+  window_trace?: {start:number;end:number;status:string;sequences:number[];step_change:number|null;billable_mc:number;new_cents:number;carry_mc:number}[];
+  outside_windows?:number;
   reviews: { status: string; cents: number }[];
   posted_cents: number; held_cents: number; net_cents: number; billable_mc: number; remainder_mc: number; window_count: number; override_mc: number;
 };
 
 function StatementView({ bill }: { bill: Statement }) {
   const q = bill.quote;
+  const [selected, setSelected] = useState<number>();
+  const trace = bill.window_trace ?? [];
+  const row = trace.find(r=>r.start===selected) ?? trace[trace.length-1];
   return <details className="mt-3 text-sm"><summary>Trace this bill</summary>
     <h4>Agreement and tariff</h4>
     <p>{q ? `${q.tariff} · ${q.source} · ${q.units} GPU units · ${q.quoted_rate} cents/hour quoted · ${q.producer_share * 100}% producer share at submission` : 'No saved quote for this job.'}</p>
@@ -281,10 +286,20 @@ function StatementView({ bill }: { bill: Statement }) {
     <h4>Evidence windows</h4>
     <p>{bill.window_count} windows · {bill.billable_mc} billable millicents · {bill.remainder_mc} below the next cent. Window decisions precede the final review.</p>
     {bill.override_mc > 0 && <strong>Charged outside verified windows: {bill.override_mc} millicents. Exclude from strict verified-only comparisons.</strong>}
+    {row && <div className="my-3 space-y-2 rounded-lg bg-panel-2 p-3">
+      <label>Inspect a billing window<select value={row.start} onChange={e=>setSelected(Number(e.target.value))}>
+        {trace.map(r=><option key={r.start} value={r.start}>{new Date(r.start*1000).toISOString()} / {r.status}</option>)}
+      </select></label>
+      {trace.length < bill.window_count && <p>Showing the latest {trace.length} windows with earlier cost carried forward.</p>}
+      <p>Receipt sequences received here: {row.sequences.join(', ') || 'none'}. Reported step change within one attempt: {row.step_change ?? 'unknown'}.</p>
+      <p>{row.billable_mc} billable millicents in {(row.end-row.start).toFixed(1)} seconds. With previous fractions this adds {row.new_cents} whole cents and leaves {row.carry_mc} millicents.</p>
+      <p>These are server arrivals. Batching can delay a receipt. {bill.outside_windows} arrived outside the metered windows. Steps are diagnostic only. Time pricing uses the interval verdict and any overrides.</p>
+    </div>}
     <h4>Journal</h4>
+    <p>Each group links a project debit to its payouts by the prior cumulative cent count. A posting can cover several windows. Reviews can change the final totals.</p>
     <table><caption>{bill.posted_cents} cents posted · net across parties {bill.net_cents} cents</caption>
       <thead><tr><th>Party</th><th>Entry</th><th>Cents</th><th>Hold change</th></tr></thead>
-      <tbody>{bill.journal.map((e,i) => <tr key={i}><td>{e.party}</td><td>{e.kind}</td><td>{e.cents}</td><td>{e.held}</td></tr>)}</tbody>
+      <tbody>{bill.journal.map((e,i) => <tr key={i}><td>{e.party}</td><td>{e.kind}<small>{new Date(e.at*1000).toLocaleTimeString()} · {e.entry_id?.slice(0,8)}{e.posting_group != null && ' · group '+e.posting_group}</small></td><td>{e.cents}</td><td>{e.held}</td></tr>)}</tbody>
     </table>
     <h4>Review</h4><p>{bill.reviews.map(r => r.status + ' ' + r.cents + ' cents').join(', ') || 'No dispute recorded.'}</p>
   </details>;
@@ -297,16 +312,23 @@ type Verify = { work_journal?: WorkJournal; work_quote?: {source:string; accepte
   process?: { status: string; detail: string; shared_gpu: boolean };
   reexecution?: { status: string; node?: string; rel_diff?: number; reason?: string };
   gpus: { id: string; model: string; reputation: number; passport: { status?: string } | null }[]; charged_cents: number; disputed_cents: number };
-type Metrics = { live: Record<string, ({ at: number } & GpuMetrics)[]>; intervals: MeterLine[] };
+type Metrics = { history?:({at:number;gpu_id:string} & GpuMetrics)[]; live: Record<string, ({ at: number } & GpuMetrics)[]>; intervals: MeterLine[] };
 
 export function WorkloadDetail({ id, role }: { id: string; role: string }) {
   const { data: w, error, refresh } = useV2<Workload>(`/workloads/${id}`, 4000, ['workload', 'meter']);
   const { data: verify, refresh: refreshJournal } = useV2<Verify>(`/workloads/${id}/verify`, 10000, ['meter']);
   const { data: metrics } = useV2<Metrics>(`/workloads/${id}/metrics`, 5000, ['telemetry', 'meter']);
   const { data: logs } = useV2<{ lines: string[] }>(`/workloads/${id}/logs?lines=300`, 5000, ['workload', 'telemetry']);
+  const [device,setDevice] = useState('');
   if (error) return <Problem error={error} />;
   if (!w) return <p className="muted">Loading workload…</p>;
-  const first = metrics ? Object.values(metrics.live)[0] ?? [] : [];
+  const devices = w.placement.map(p=>p.gpu_id);
+  const gpu = devices.includes(device) ? device : devices[0];
+  const recent = metrics?.live[gpu] ?? [];
+  const historical = !!w.finished_at || !recent.length;
+  const stored = metrics?.history?.filter(s=>s.gpu_id===gpu && w.started_at!=null && s.at>=w.started_at &&
+      (w.finished_at==null || s.at<w.finished_at)) ?? [];
+  const first = historical && stored.length ? stored : recent;
   const series = first.map(s => ({ t: Math.round(s.at - (first[0]?.at ?? 0)), util: s.util, power: s.power_w, temp: s.temp_c }));
   const verdictTone = verify?.verdict === 'verified' ? 'green' : verify?.verdict === 'failed' || verify?.verdict === 'suspect' ? 'red' : verify?.verdict === 'simulated' ? 'blue' : 'gold';
   return <Page title={w.name} help="Workload detail" subtitle={`${w.template} · ${w.kind} · project ${w.project} · submitted by ${w.member}`}
@@ -361,8 +383,10 @@ export function WorkloadDetail({ id, role }: { id: string; role: string }) {
       </Panel>
     </div>
     <LayerCards id={id} />
-    <Panel title="Live metrics" subtitle="The first GPU's last ten minutes at 1 Hz.">
-      {!series.length ? <p className="muted">No live samples (the workload is not running, or its node has not reported yet).</p> :
+    <Panel title="Live metrics" subtitle="Device readings within this attempt. Other processes on the GPU can contribute.">
+      <p className="mb-2 text-sm">{w.provenance === 'simulated' ? 'Simulated capacity' : w.provenance === 'real' ? 'Physical allocation' : 'Source pending'} · {historical && stored.length ? 'Stored 10-second aggregates' : w.finished_at ? 'Recent samples retained from this run' : 'Recent device samples'} · {first.length} samples · seconds from first sample</p>
+      {devices.length>1 && <label>Chart GPU<select value={gpu} onChange={e=>setDevice(e.target.value)}>{devices.map(id=><option key={id}>{id}</option>)}</select></label>}
+      {!series.length ? <p className="muted">No samples available within this attempt. A missing reading does not mean zero utilization.</p> :
         <div className="h-64"><ResponsiveContainer><LineChart data={series}>
           <CartesianGrid stroke="var(--border)" /><XAxis dataKey="t" stroke="var(--muted)" unit=" s" /><YAxis yAxisId="l" stroke="var(--muted)" domain={[0, 100]} /><YAxis yAxisId="r" orientation="right" stroke="var(--muted)" />
           <Tooltip contentStyle={tooltip} /><Legend />
