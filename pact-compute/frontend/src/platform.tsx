@@ -511,6 +511,7 @@ export function PeoplePage({ role }: { role: string }) {
           </div>}</td>}
         </tr>)}</tbody></table></TableScroll>}
     </Panel>
+    {admin && <ProjectMembers />}
     {admin && <AddPerson onDone={(who, password) => { setSecret({ who, password }); void refresh(); }} />}
   </Page>;
 }
@@ -588,6 +589,40 @@ export function PersonDetail({ id }: { id: string }) {
   </Page>;
 }
 
+/** Adds existing researchers to a project as members. People already in it are not offered a change, so a lead is never demoted here. */
+function ProjectMembers() {
+  const { data: tree, error, refresh } = useV2<Dept[]>('/org', 10000);
+  const { data: people } = useV2<Person[]>('/users?status=active', 10000);
+  const [projectId, setProjectId] = useState('');
+  const [username, setUsername] = useState('');
+  const [busy, setBusy] = useState(false);
+  const projects = (tree ?? []).flatMap(d => d.projects.map(p => ({ ...p, dept: d.slug })));
+  const project = projects.find(p => p.id === projectId);
+  const researchers = (people ?? []).filter(p => p.role === 'researcher');
+  const already = project?.members.some(m => m.username === username) ?? false;
+  async function submit(event: FormEvent) {
+    event.preventDefault();
+    if (!project) return;
+    setBusy(true);
+    try { await act(`${username} is now a member of ${project.name}`, () => send('POST', `/projects/${project.id}/members`, { username, role: 'member' }), refresh); }
+    finally { setBusy(false); }
+  }
+  return <Panel title="Project membership" subtitle="A researcher can submit work and see a project's jobs only after being added to that project. Their platform role does not change.">
+    <Problem error={error} />
+    <form className="stack" onSubmit={submit}>
+      <div className="grid gap-2 sm:grid-cols-2">
+        <Field label="Target project"><select required value={projectId} onChange={e => setProjectId(e.target.value)}><option value="">Choose a project</option>
+          {projects.map(p => <option key={p.id} value={p.id}>{p.name} ({p.dept}/{p.slug})</option>)}</select></Field>
+        <Field label="Active researcher"><select required value={username} onChange={e => setUsername(e.target.value)}><option value="">Choose a researcher</option>
+          {researchers.map(p => <option key={p.id} value={p.username}>{p.username}</option>)}</select></Field>
+      </div>
+      {project && <p className="text-[13px]">Members: {project.members.length ? project.members.map((m, i) => <span key={m.username}>{i > 0 && ', '}<span>{`${m.username} (${m.role})`}</span></span>) : 'none yet'}</p>}
+      {already && <p className="muted text-[13px]">{username} is already in this project.</p>}
+      <div className="button-row"><Button variant="primary" type="submit" disabled={busy || !project || !username || already}>Add project member</Button></div>
+    </form>
+  </Panel>;
+}
+
 function AddPerson({ onDone }: { onDone: (who: string, password: string) => void }) {
   const [form, setForm] = useState({ username: '', full_name: '', email: '', role: 'researcher' });
   const [csv, setCsv] = useState('');
@@ -610,7 +645,7 @@ function AddPerson({ onDone }: { onDone: (who: string, password: string) => void
         <div className="button-row"><Button variant="primary" type="submit">Create</Button></div>
       </form>
     </Panel>
-    <Panel title="Import a class list" subtitle="CSV with a header row: username, role, full_name, email, department, projects.">
+    <Panel title="Import a class list" subtitle="CSV with a header row: username, role, full_name, email. Add each person to a project afterwards, under Project membership.">
       <form className="stack" onSubmit={bulk}>
         <textarea rows={7} value={csv} onChange={e => setCsv(e.target.value)} placeholder={'username,role,full_name,email\nasha,researcher,Asha R,asha@example.edu'} />
         <div className="button-row"><Button type="submit" disabled={csv.length < 10}>Import</Button></div>

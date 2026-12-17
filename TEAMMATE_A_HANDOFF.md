@@ -1,5 +1,7 @@
 # Teammate A (Nithesh): handoff, 17 December 2026
 
+**18 December: follow [NITHESH_HANDOFF.md](NITHESH_HANDOFF.md) instead.** It is shorter, and the GTX 1650 is now monitor-only. Don't run the GPU steps below.
+
 ## Mandatory three-laptop demo gate
 
 Every subsequent handoff must carry this gate forward. Sashank, Nithesh and Sohan each run pact-demo.cmd independently. Follow [DEMO_MASTER_GUIDE.md](DEMO_MASTER_GUIDE.md). Record the revision, UTC interval, hardware, failures and redacted evidence separately per presenter. Shared access is web-only with individual accounts. Keep Nithesh's T07, T10 and T25 validation separate.

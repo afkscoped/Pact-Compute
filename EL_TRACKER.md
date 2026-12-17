@@ -209,4 +209,4 @@ Status of T01 to T27: [EL_INTEGRATION_STATUS.md](EL_INTEGRATION_STATUS.md).
 | R12.7-6 | T26 · Shared billing (line 492) | Implemented and validated offline | `sharing.shared_bill` on fixtures | One physical interval |
 | R12.7-7 | T27 · Explain and roll back (line 493) | Partially implemented | `sharing.admit` and `sharing.rollback` in simulation | The same on a real node after it is drained |
 
-18 December 2026 · Sohan checkpoint — [Nithesh shared handoff](NITHESH_SHARED_HANDOFF.md). R7.2-3 now has a controlled embedded reclaim pair. R5.2-4 adds receipt arrivals, reported steps, carry and journal groups. Physical and deployment gates remain open.
+18 December 2026 · Sohan checkpoint — [host steps and remaining work](SOHAN_HOST_HANDOFF.md). R7.2-3 now has a controlled embedded reclaim pair. R5.2-4 adds receipt arrivals, reported steps, carry and journal groups. Physical and deployment gates remain open.

@@ -589,6 +589,7 @@ export const PANEL_HELP: Record<string, PanelHelp> = {
   'Time-bound grants': { plain: 'Grants of a set amount of GPU for a set time, with their status and time left.' },
   'Grant GPUs': { plain: 'Give (or, for non-administrators, request) a set amount of GPU for a time window.' },
   'Directory': { plain: 'Everyone who can sign in, with role, status, MFA and last sign-in.' },
+  'Project membership': { plain: 'Adds an existing researcher to a project, so they can submit work there and see its jobs.', read: 'The current members and their roles are listed under the project. Adding someone never changes their platform role.' },
   'Add a person': { plain: 'Creates an account with a temporary password.' },
   'Import a class list': { plain: 'Creates many accounts from a CSV file at once.' },
   'GPU usage by project': { plain: 'Allocated, busy, idle and verified GPU-hours with energy, carbon and credits per project.' },

@@ -34,6 +34,7 @@ pg8000==1.31.6
 pillow==13.0.0
 pluggy==1.7.0
 protobuf==6.33.6
+psutil==7.0.0
 py-partiql-parser==0.6.3
 pyarrow==26.0.1
 pycparser==3.12

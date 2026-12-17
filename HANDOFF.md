@@ -11,7 +11,7 @@ Every subsequent handoff must carry this gate forward. Sashank, Nithesh and Soha
 - [ ] Rehearse host transfer with a single writer and original device identities. Validate eligible local file inference under owner limits. GTX 1650 remains monitor-only.
 
 
-**18 Dec, current branch:** `sasha/el-integration-1217`. Nithesh continues from [NITHESH_HANDOFF.md](NITHESH_HANDOFF.md). Do not merge it into `main`.
+**18 Dec, current state:** `sasha/el-integration-1217` is merged into `main` at Sohan's request. Merging does not deploy: the shared server still needs the steps in [SOHAN_HOST_HANDOFF.md](SOHAN_HOST_HANDOFF.md). Nithesh follows the light [NITHESH_HANDOFF.md](NITHESH_HANDOFF.md).
 
 **17 Dec EL update** — Read [the implementation audit](EL_IMPLEMENTATION_AUDIT.md) before the earlier instructions below. The GPU implementation at f2b4ba7 adds targeted placement, replay tooling, agent measurements and a paced single-card OpenB proxy. Physical replay agreement, simultaneous five-device load and L4 recalibration remain unproven. The local demo guide and copy-demo-password.cmd use the current local demo files. The account picker appears only at http://127.0.0.1:8767. Keep credentials local.
 
@@ -846,4 +846,8 @@ Items: 1 membership/onboarding, 2 reliability, 3 artifact storage. Items 4-5 and
 - Draft pull request opened: https://github.com/afkscoped/Pact-Compute/pull/1 (head `sashank-talapaneni:sasha-work`, base `main`). Its description carries the migration warning (0003-0007 run automatically at every deploy), the numbers, the not-verified list, review steps and the CLI import bug fix. Do not merge until the warning is handled.
 
 ### 18 December 2026 · Sohan checkpoint
-- [x] Added local presenter checks, a simulated three-user regression, billing evidence windows and per-attempt chart bounds. See [shared setup](NITHESH_SHARED_HANDOFF.md). Full regression still running at checkpoint.
+- [x] Added local presenter checks, a simulated three-user regression, billing evidence windows and per-attempt chart bounds. See [host steps](SOHAN_HOST_HANDOFF.md). Full regression still running at checkpoint.
+- [x] CI was red on this branch for one reason: `psutil` was missing from `requirements-win-py312.lock.txt`. Pinned to 7.0.0, as in `scripts/demo.ps1`.
+- [x] People and access has a **Project membership** form, so an admin can add existing researchers to a project (`frontend/e2e/membership.spec.ts`). The class-list import no longer claims a `projects` column, which the server ignored.
+- [x] `scripts/rehearse_upgrade.py` backs up a SQLite demo database and rehearses the upgrade on the copy (`tests/test_rehearse_upgrade.py`). On empty databases, `bb510cf` to this version adds 10 tables and changes none. The live database has not been tested or changed.
+- [x] Nithesh's handoff is cut down to agent update, login, T10, T25 and the literature table. **The agent at `bb510cf` still answers challenges after `reclaim on`**, so he must stop it and start the updated one. Host steps moved to `SOHAN_HOST_HANDOFF.md`.
