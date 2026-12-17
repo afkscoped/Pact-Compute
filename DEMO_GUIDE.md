@@ -1,5 +1,7 @@
 # PACT-Compute / PACT-Campus — demo guide
 
+**For the evaluation, start with [DEMO_CHEATSHEET.md](DEMO_CHEATSHEET.md):** logins and the exact values to type on each tab, and how Teammate A adds his GPU.
+
 How to start the project, what every tab does, a role-by-role demo script, and the methodology and novelty to explain to the teacher.
 
 ---
@@ -32,6 +34,7 @@ The demo uses its own local database (`pact-compute\.local\faculty-demo\demo.db`
 | `demo-consumer-2` | Consumer (student) | A second student (Research Studio) — for the "two people want the same slot" race |
 | `demo-reviewer`, `demo-reviewer-2` | Operations and research | Faculty/TA who approve each student workspace's agreements |
 | `asha`, `ravi`, `meera` | Operations and research | GPU platform researchers (Vision lab, NLP lab) with projects, credits, grants and running workloads |
+| `priya` | Consumer (student) | The student on the GPU platform (Vision lab project, credits): requests GPUs and proposes contract agreements. `demo-consumer` belongs to a separate buyer organisation and uses the classic GPU exchange |
 
 **GPU platform (Phase 2).** On first start the launcher also seeds the GPU platform: a Computer Science department with Vision lab and NLP lab, 12 simulated GPUs (8 × A100, 4 × H100), a grant, a shield rule, seven workloads and a digital-twin run; the researcher passwords are shown by `demo-accounts.cmd`. If a CUDA PyTorch environment exists (`pact-compute\.venv-agent`, or set `PACT_DEMO_AGENT_PYTHON` to its `python.exe`), the laptop's own GPU joins the same fleet as node **Lab RTX (real GPU)**, owned by `demo-producer` in pool `campus`, and `demo-producer` publishes an offer for it, so real and simulated GPUs are scheduled side by side.
 
