@@ -1,0 +1,40 @@
+"""The results registry reads every number from a committed result file, with its hash and provenance, so the console,
+the deck and the paper quote the same, traceable values."""
+import hashlib
+import json
+
+from pact.platform import evidence
+
+PROVENANCE = {'measured', 'real-trace', 'calibrated', 'modelled', 'simulated'}
+
+
+def test_every_entry_is_traceable_and_unique():
+    reg = evidence.registry()
+    assert reg['missing'] == [] and len(reg['entries']) >= 25
+    ids = [e['id'] for e in reg['entries']]
+    assert len(ids) == len(set(ids))
+    for e in reg['entries']:
+        source = evidence.ROOT / e['source']
+        assert source.exists() and hashlib.sha256(source.read_bytes()).hexdigest() == e['sha256']
+        assert e['provenance'] in PROVENANCE and e['objective'] in evidence.OBJECTIVES and e['command']
+        if e['ci95']:
+            low, high = e['ci95']
+            assert low <= e['value'] <= high or e['id'].startswith('real-')
+
+
+def test_headline_numbers_match_their_sources():
+    by_id = {e['id']: e for e in evidence.registry()['entries']}
+    twin = json.loads(evidence.SOURCES['twin'].read_text(encoding='utf-8'))['results']
+    off = [twin['dishonest_unverified'][s]['integrity']['fake_share_of_billing'] for s in twin['dishonest_unverified']]
+    assert abs(by_id['twin-fake-billing-unverified']['value'] - sum(off) / len(off)) < 1e-4
+    assert by_id['twin-fake-billing-verified']['value'] < 0.01 < by_id['twin-fake-billing-unverified']['value']
+    assert by_id['rq3-automaton_motif_active-f1']['value'] > by_id['rq3-markup_threshold-f1']['value']
+    assert by_id['verifier-cpu_only-naive-caught']['value'] == 1.0
+    assert by_id['s1-2026-12-17-20n-s1-a-allocation']['provenance'] == 'simulated'  # KWOK nodes, real KAI
+
+
+def test_bootstrap_is_reproducible_and_brackets_the_mean():
+    values = [0.1, 0.4, 0.2, 0.3, 0.5]
+    assert evidence.bootstrap(values) == evidence.bootstrap(values)
+    low, high = evidence.bootstrap(values)
+    assert low <= 0.3 <= high and evidence.bootstrap([1.0]) is None

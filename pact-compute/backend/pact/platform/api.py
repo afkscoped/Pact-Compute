@@ -1641,6 +1641,16 @@ def grid_carbon(_p: P):
     return carbon.gb_feed()
 
 
+# ---------------------------------------------------------------- Results registry
+
+@router.get('/results/registry')
+def results_registry(_p: P):
+    """Every headline result with its source file, SHA-256, command, provenance and interval (pact.platform.evidence).
+    Research results from committed files, the same for every tenant; no database session."""
+    from . import evidence
+    return evidence.registry()
+
+
 # ---------------------------------------------------------------- Integrity scan
 
 @router.get('/integrity')
