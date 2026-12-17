@@ -1,6 +1,6 @@
 # PACT-Compute demo, 18 December 2026: what to do and show
 
-The short version. Every tab, the methodology and start-up details are in [DEMO_GUIDE.md](DEMO_GUIDE.md) and
+The short version. **Every tab explained, the two credit pots and the admin command line: [DEMO_TABS.md](DEMO_TABS.md).** Every tab, the methodology and start-up details are in [DEMO_GUIDE.md](DEMO_GUIDE.md) and
 [DEMO_CHEATSHEET.md](DEMO_CHEATSHEET.md). A simple script for showing the project to the teacher. About 15 to 20 minutes. Checked end to end at about 3:45 IST on
 the shared server (port 8767, commit `369f323` plus this guide).
 
