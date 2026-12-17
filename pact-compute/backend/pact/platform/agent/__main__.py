@@ -134,7 +134,11 @@ def cmd_benchmark(args):
     from .gpu import Probe, benchmark
     results = []
     probe = Probe()
-    for g in probe.inventory()['gpus']:
+    from .guard import monitor_only
+    devices = probe.inventory()['gpus']
+    if monitor_only(devices, os.getenv('PACT_OWNER_TEMP_C')):
+        raise SystemExit('Monitor-only inventory. No benchmark or passport changes.')
+    for g in devices:
         before = probe.sample()
         r = benchmark(g['index'])
         samples = [s for s in before + probe.sample() if s['index'] == g['index']]
@@ -185,7 +189,18 @@ def cmd_run(args):
     workdir.mkdir(parents=True, exist_ok=True)
     executor = Executor(workdir, lambda digest: key.sign(digest.encode()).hex())
     probe = Probe()
-    if not prepare_cuda([g['index'] for g in probe.inventory()['gpus']]):
+    from .guard import Guard, monitor_only
+    devices = probe.inventory()['gpus']
+    limit = os.getenv('PACT_OWNER_TEMP_C')
+    guard = Guard(limit) if limit else None
+    restricted = monitor_only(devices, limit)
+    if not restricted and guard:
+        captured = time.monotonic()
+        guard.observe(probe.sample(), captured)
+        restricted = bool(guard.reason([g['index'] for g in devices], time.monotonic()))
+    if restricted:
+        print('Monitor only. No CUDA warm-up, workloads or challenges. Check device, permission and telemetry.')
+    elif not prepare_cuda([g['index'] for g in devices]):
         raise SystemExit('CUDA is unavailable: run doctor and install a compatible CUDA PyTorch build before accepting work.')
     samples, lock = deque(maxlen=600), threading.Lock()
     from .health import HealthProbe
@@ -193,9 +208,6 @@ def cmd_run(args):
     stop = threading.Event()
 
     from .metrics import record
-    from .guard import Guard
-    limit = os.getenv('PACT_OWNER_TEMP_C')
-    guard = Guard(limit) if limit else None
 
     def watchdog():
         while not stop.wait(0.25):
@@ -265,10 +277,10 @@ def cmd_run(args):
                 batch = list(samples)
                 samples.clear()
             body = {'clock': time.time(), 'rtt_ms': rtt, 'telemetry': batch, 'workloads': executor.reports(),
-                    'reclaimed': bool(cfg.get('reclaimed') or (guard and guard.incident))}
+                    'reclaimed': bool(restricted or cfg.get('reclaimed') or (guard and guard.incident))}
             if first:
                 body['inventory'] = probe.inventory()
-                if guard and os.getenv('PACT_ALLOW_EMBEDDING_GROUPS') == '1':
+                if not restricted and guard and os.getenv('PACT_ALLOW_EMBEDDING_GROUPS') == '1':
                     body['inventory']['guarded_embeddings'] = guard.limit
                 # Unmeasured passports still finish burn-in; the platform then uses catalogue estimates and lower trust.
                 body['passport'] = cfg.get('passport') or [{'index': g['index'], 'measured': False} for g in body['inventory']['gpus']]
@@ -294,11 +306,11 @@ def cmd_run(args):
                     if spec.get('params', {}).get('group_version') and (
                             not guard or os.getenv('PACT_ALLOW_EMBEDDING_GROUPS') != '1'):
                         reason = 'Owner has not enabled guarded embedding groups'
-                    executor.start(spec, refusal='Owner reclaim' if load().get('reclaimed') else reason)
+                    executor.start(spec, refusal='Owner reclaim' if restricted or load().get('reclaimed') else reason)
                 elif command['type'] == 'stop':
                     executor.stop(command['id'], command.get('fence'), command.get('grace_s', 30))
                 elif command['type'] == 'challenge' and command['id'] not in busy_challenges:
-                    if load().get('reclaimed') or (guard and guard.reason([command.get('gpu_index', 0)], time.monotonic())):
+                    if restricted or load().get('reclaimed') or (guard and guard.reason([command.get('gpu_index', 0)], time.monotonic())):
                         continue
                     busy_challenges.add(command['id'])
                     threading.Thread(target=answer, args=(command,), daemon=True).start()

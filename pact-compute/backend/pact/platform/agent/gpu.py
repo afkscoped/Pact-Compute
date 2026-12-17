@@ -116,6 +116,7 @@ class Probe:
                         'power_limit_w': _num(row['power.limit']), 'temp_c': _num(row['temperature.gpu']),
                         'sm_clock_mhz': _num(row['clocks.sm']), 'mem_clock_mhz': _num(row['clocks.mem']), 'pstate': row['pstate'],
                         'energy_mj': round(energy, 1), 'energy_source': 'integrated',
+                        'throttle_available': reasons is not None,
                         'throttle': [name for bit, name in THROTTLE_BITS.items() if reasons and int(reasons) & bit and bit != 0x1]})
         return out
 

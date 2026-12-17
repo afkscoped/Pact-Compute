@@ -38,6 +38,8 @@ A checked item means the named artifact or observation exists. An unchecked item
 
 - [x] Offline implementation - Section 12 cluster workspace. My compute now links to Cluster and slicing with batch activity, quotes, shard links, OpenB scenarios and historical replay. Browser coverage submits two simulated half shares. Physical sharing, coordinated starts and same-demand live comparisons remain open. Rehearse all three modes on each laptop.
 
+- [x] Offline implementation - Agent monitor-only gate. The platform agent skips warm-up, starts and challenge execution on GTX 1650 and defaults 3060 and 4050 to monitoring without an owner limit. Guarded starts require valid temperature and throttle telemetry. Nithesh must independently validate T07, T10 and T25. No hardware signoff. Validate all three modes per presenter.
+
 ## 1. Test register first
 
 ### 1.1 Freeze the reference before changes
