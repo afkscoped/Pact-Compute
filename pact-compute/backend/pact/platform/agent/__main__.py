@@ -282,6 +282,8 @@ def cmd_run(args):
                 body['inventory'] = probe.inventory()
                 if not restricted and guard and os.getenv('PACT_ALLOW_EMBEDDING_GROUPS') == '1':
                     body['inventory']['guarded_embeddings'] = guard.limit
+                if not restricted and guard and os.getenv('PACT_ALLOW_RESEARCH_MIX') == '1':
+                    body['inventory']['guarded_mix'] = guard.limit
                 # Unmeasured passports still finish burn-in; the platform then uses catalogue estimates and lower trust.
                 body['passport'] = cfg.get('passport') or [{'index': g['index'], 'measured': False} for g in body['inventory']['gpus']]
                 body['checks'] = passive_checks(workdir) + health.results()
@@ -306,6 +308,9 @@ def cmd_run(args):
                     if spec.get('params', {}).get('group_version') and (
                             not guard or os.getenv('PACT_ALLOW_EMBEDDING_GROUPS') != '1'):
                         reason = 'Owner has not enabled guarded embedding groups'
+                    if spec.get('params', {}).get('research_mix') and (
+                            not guard or os.getenv('PACT_ALLOW_RESEARCH_MIX') != '1'):
+                        reason = 'Owner has not enabled monitored research probes'
                     executor.start(spec, refusal='Owner reclaim' if restricted or load().get('reclaimed') else reason)
                 elif command['type'] == 'stop':
                     executor.stop(command['id'], command.get('fence'), command.get('grace_s', 30))

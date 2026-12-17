@@ -95,6 +95,10 @@ Migration 0012 stores bounded synthetic embedding files by job and fence. The se
 
 Original physical shards require admission, distinct pinned devices, fresh polls and rechecked eligibility before release. Unreleased batches time out after 30 seconds. Independent verification has its own scheduling path. Actual application start skew and overlapping service remain unmeasured. Retest all three modes per laptop.
 
+### 18 Dec 2026 - T20 offline overlap and mixed-load checks
+
+Run python scripts/check_t20.py on a redacted evidence JSON as described in DEMO_MASTER_GUIDE.md. Duplicate identities, gaps, missing telemetry and short overlap cannot establish physical coverage. The short admin probe is insufficient for the study. No new physical results. Each presenter still validates independent, shared and replay modes.
+
 ## Handoff status (branch `sasha/batch-1`, updated 12 Dec 2026)
 
 Everything below is on `sasha/batch-1`, which is not merged yet. A single pull request to `main` is planned.

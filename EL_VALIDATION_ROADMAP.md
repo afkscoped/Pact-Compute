@@ -54,6 +54,8 @@ A checked item means the named artifact or observation exists. An unchecked item
 
 - [x] Offline implementation - Physical group readiness barrier. Original physical shards require admission, distinct pinned devices, fresh polls and rechecked eligibility before release. Unreleased batches time out after 30 seconds. Independent verification has its own scheduling path. Actual application start skew and overlapping service remain unmeasured. Retest all three modes per laptop.
 
+- [x] Offline implementation - T20 offline overlap and mixed-load checks. Run python scripts/check_t20.py on a redacted evidence JSON as described in DEMO_MASTER_GUIDE.md. Duplicate identities, gaps, missing telemetry and short overlap cannot establish physical coverage. The short admin probe is insufficient for the study. No new physical results. Each presenter still validates independent, shared and replay modes.
+
 ## 1. Test register first
 
 ### 1.1 Freeze the reference before changes

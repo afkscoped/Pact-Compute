@@ -117,3 +117,11 @@ Each person records commit, UTC range, OS, browser, role checks, local start/res
 | Sashank | Pending | Pending | Pending | Pending clearance |
 | Nithesh | Pending | Pending | Pending | Monitoring only |
 | Sohan | Pending | Pending | Pending | Pending guarded run |
+
+## T20 timing review
+
+Keep the separate three-device and five-device runs blocked. The current project has a two-GPU limit. A six-second compute smoke probe cannot establish ten seconds of common service. A new duration, thermal checks, sufficient project capacity, independently cleared owners and provenance-checked evidence are prerequisites. The existing administrative helper requires explicit agent opt-in via PACT_ALLOW_RESEARCH_MIX and a temperature limit. It checks aggregate affordability and requests cancellation of known jobs after partial submission. A lost response can still leave an unknown job. Inspect leases and held balances before any retry. Use only the authorized web interface for shared experiments.
+
+From pact-compute, run `python scripts/check_t20.py PRIVATE_REDACTED_RECORD.json` offline. The top-level jobs array must contain three or five jobs. Each needs a distinct pseudonymous parent, job and lease, a unique role (compute, memory, training, inference or idle), provenance, status, chain_valid, telemetry_complete, cancelled, start_ms, end_ms, uncertainty_ms, progress, charged_mc and windows. Use nonnegative integer times in a common UTC reference frame. Each window contains start_ms, end_ms, a unique receipt pseudonym and status. Keep raw evidence private. See tests/test_mixed_protocol.py for synthetic schema fixtures.
+
+The checker requires contiguous verified ten-second windows, subtracts each clock uncertainty from its usable end and adds it to the start. It reports the conservative common span, sum of reported charges and input hash. An exit code of zero establishes the timing condition on supplied records only. It cannot authenticate input attestations, certify hardware or validate the bill independently.
