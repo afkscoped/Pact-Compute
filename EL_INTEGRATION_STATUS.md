@@ -36,5 +36,5 @@ Updated through 5a8f5a8 on 18 December 2026. Rows marked "Added 18 Dec" describe
 
 1. Keep shadow pricing separate from time-based settlement. Require sandbox reconciliation, migration testing and owner review before switching any contract.
 2. Keep mixed-device training, physical sharing and automatic file movement disabled until authorization and isolation are tested. The physical dispatch gate waits for all admitted workers. Exact output digest agreement permits delivery of bounded generated arrays. A complete receipt manifest does not certify vector accuracy.
-3. Each presenter rehearses independent, shared and replay modes following DEMO_MASTER_GUIDE.md. Include UTC, revision, profile, hardware and failures. Repeat without connectivity for independent and replay modes. Do not publish tokens or enrollment files.
+3. Each presenter rehearses independent, shared and replay modes following DEMO_GUIDE.md. Include UTC, revision, profile, hardware and failures. Repeat without connectivity for independent and replay modes. Do not publish tokens or enrollment files.
 4. Nithesh supplies T07, T10 and T25 evidence for review. Sohan controls live deployment and restart. Use individual web sessions. No GTX 1650 workloads, no RTX 3060 use without owner clearance and no live workload without tested automatic protection.
