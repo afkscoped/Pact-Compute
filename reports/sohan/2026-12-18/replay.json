@@ -1,0 +1,1 @@
+{"profile": "replay", "accounts": 5, "counts": {"rules": 2, "agreements": 1, "workloads": 7, "entries": 62, "series": 4}, "checked_at": 1797539322.7540963, "scope": "Local sign-in, seed, replay, slicing and journal only. No GPU or cluster test."}

@@ -17,6 +17,12 @@ export function MachinesHome({ role }: { role: string }) {
   const busy = gpus.filter(g => g.workloads?.length || (g.metrics?.util ?? 0) > 20).length;
   const ops = ['admin', 'operator'].includes(role);
   return <Page title="My GPUs" subtitle="The machines you lend to the platform: whether they are connected, what is running on them, how far they are trusted and what they have earned.">
+    <Card className="space-y-2 p-4">
+      <h2 className="font-semibold">Bookings and sharing limits</h2>
+      <p><a href="#/bookings" className="underline">Exchange bookings</a> · <a href="#/credits" className="underline">Credit history</a> · <a href="#/platform/agreements" className="underline">Platform agreements</a></p>
+      <p>Exchange reservations and platform allocations are separate. Earnings below come from the machine record. A listed share does not guarantee unused memory.</p>
+      {nodes.flatMap(n=>n.gpus.map(g=><p key={g.id}>{n.name} #{g.index} · {g.sharing} · {g.vram_mib} MiB total · {g.mig_layout?.join(', ') || 'no MIG layout reported'} · {g.workloads?.map(w=>w.name+' ('+w.units+' units, '+w.status+')').join(', ') || 'no allocations reported'}</p>))}
+    </Card>
     {error && <Notice>{error.message}</Notice>}
     <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
       <Stat label="Machines online" value={me ? `${nodes.filter(n => n.state === 'ready').length} / ${nodes.length}` : '—'} tone={nodes.some(n => n.state !== 'ready') ? 'gold' : nodes.length ? 'green' : undefined} icon={<Server size={15} />} />

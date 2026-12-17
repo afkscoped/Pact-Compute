@@ -1,0 +1,110 @@
+{
+  "provenance": "simulated",
+  "sha256": "1ee7ed79c27a3b0861cda8ddba86a004c6aba904caafa329a76ae93ca63834a8",
+  "snapshots": [
+    {
+      "quantum": 1000,
+      "strategy": "binpack",
+      "placed": 300,
+      "requested": 237010,
+      "reserved": 300000,
+      "excess": 62990
+    },
+    {
+      "quantum": 500,
+      "strategy": "binpack",
+      "placed": 360,
+      "requested": 266040,
+      "reserved": 294500,
+      "excess": 28460
+    },
+    {
+      "quantum": 250,
+      "strategy": "binpack",
+      "placed": 375,
+      "requested": 272430,
+      "reserved": 286750,
+      "excess": 14320
+    },
+    {
+      "quantum": 1,
+      "strategy": "binpack",
+      "placed": 382,
+      "requested": 275450,
+      "reserved": 275450,
+      "excess": 0
+    },
+    {
+      "quantum": 1000,
+      "strategy": "spread",
+      "placed": 300,
+      "requested": 237010,
+      "reserved": 300000,
+      "excess": 62990
+    },
+    {
+      "quantum": 500,
+      "strategy": "spread",
+      "placed": 358,
+      "requested": 256920,
+      "reserved": 287000,
+      "excess": 30080
+    },
+    {
+      "quantum": 250,
+      "strategy": "spread",
+      "placed": 369,
+      "requested": 260440,
+      "reserved": 275000,
+      "excess": 14560
+    },
+    {
+      "quantum": 1,
+      "strategy": "spread",
+      "placed": 376,
+      "requested": 263140,
+      "reserved": 263140,
+      "excess": 0
+    }
+  ],
+  "chronological": [
+    {
+      "strategy": "binpack",
+      "submitted": 80,
+      "excluded": 0,
+      "finished": 24,
+      "running": 2,
+      "waiting": 54,
+      "large_ever_blocked": 55,
+      "queues": {
+        "a": {
+          "starts": 14,
+          "p95_s": 6453
+        },
+        "b": {
+          "starts": 12,
+          "p95_s": 4001
+        }
+      }
+    },
+    {
+      "strategy": "spread",
+      "submitted": 80,
+      "excluded": 0,
+      "finished": 24,
+      "running": 2,
+      "waiting": 54,
+      "large_ever_blocked": 55,
+      "queues": {
+        "a": {
+          "starts": 14,
+          "p95_s": 6453
+        },
+        "b": {
+          "starts": 12,
+          "p95_s": 4001
+        }
+      }
+    }
+  ]
+}

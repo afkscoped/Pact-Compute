@@ -59,6 +59,7 @@ export const WORKSPACES: WorkspaceDef[] = [
     items: [
       { path: '/lab', title: 'Lab home', icon: 'flask', group: 'Research' },
       { path: '/lab/evidence', title: 'Four objectives and results', icon: 'chart', group: 'Research' },
+      { path: '/lab/demo', title: 'Demo walkthrough', icon: 'chart', group: 'Research' },
       { path: '/lab/checks', title: 'Checks and studies', icon: 'scan', group: 'Research' },
       { path: '/platform/twin', title: 'Digital twin', icon: 'network', group: 'Research', roles: READ_ALL },
       { path: '/platform/twin3d', title: '3D digital twin', icon: 'boxes', group: 'Research', roles: [...READ_ALL, 'researcher'] },

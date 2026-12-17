@@ -364,6 +364,12 @@ export const PAGE_HELP: Record<string, PageHelp> = {
     read: 'Rows stay in upload order. "Not done" means that no checked result has arrived for that row.',
     data: 'Your own files. A machine owner must first allow private file jobs.',
   },
+  'Demo walkthrough': {
+    what: 'Trace a request through placement, verification and a sample bill.',
+    steps: { default: ['Open a step and use Back to return.', 'Change accepted and refunded rows and check the remaining charge.'] },
+    read: 'Rejected rows release the hold. Refunds reverse previously accepted work.',
+    data: 'The calculator is modelled, the register is archived and the journal belongs to the current workspace.',
+  },
   'Checks and studies': {
     what: 'See how rules, checks and sharing decide, and what the five research questions show so far.',
     steps: { default: ['Open a research question to see its numbers and what is missing.', 'Type a rule and see which words were understood.', 'Compare what each check catches alone.'] },

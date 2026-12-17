@@ -1,5 +1,7 @@
 # HANDOFF.md (live status — keep current)
 
+**18 December 2026 · Local evaluation** — [Start here](EVALUATION.md). Use present.cmd for simulated roles and [the brief](reports/sohan/2026-12-18/brief.html) for offline results. No shared deployment.
+
 ## Mandatory three-laptop demo gate
 
 Every subsequent handoff must carry this gate forward. Sashank, Nithesh and Sohan each run pact-demo.cmd independently. Follow [DEMO_MASTER_GUIDE.md](DEMO_MASTER_GUIDE.md). Record the revision, UTC interval, hardware, failures and redacted evidence separately per presenter. Shared access is web-only with individual accounts. Keep Nithesh's T07, T10 and T25 validation separate.
@@ -335,6 +337,8 @@ Until the server is hosted (task H2), this only works on the same machine or LAN
 **3.6 Data:** the twin reads `PACT-Compute-data-preflight/` at the repo root (committed, hashed). Do not re-save those files: CRLF conversion breaks their SHA-256 manifest.
 
 ### 4. Task board
+
+- [x] 18 December 2026 · Sohan progress log — independent and replay smoke on one laptop, demo walkthrough, sandbox calculator, operations, producer links, CLI search and offline study. See [checks](reports/sohan/2026-12-18/README.md). Physical execution, T07/T10/T25 and multi-host acceptance remain open.
 
 - [x] Specify the Cluster and slicing lab and record the offline OpenB admission comparison in EL_VALIDATION_ROADMAP.md §12.
 - [ ] Implement and verify T21–T27 before offering physical sharing or hybrid execution.

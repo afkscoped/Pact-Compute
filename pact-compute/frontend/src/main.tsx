@@ -41,6 +41,7 @@ const CreditChip = lazy(() => import('./credits').then(m => ({ default: m.Credit
 const ComputeHome = lazy(() => import('./compute').then(m => ({ default: m.ComputeHome })));
 const ClusterLab = lazy(() => import('./cluster-lab'));
 const Images = lazy(() => import('./images'));
+const Demo = lazy(() => import('./demo'));
 const Checks = lazy(() => import('./checks'));
 const RequestWizard = lazy(() => import('./compute').then(m => ({ default: m.RequestWizard })));
 const MachinesHome = lazy(() => import('./machines').then(m => ({ default: m.MachinesHome })));
@@ -374,6 +375,7 @@ function Shell({ user, logout }: { user: User; logout: () => Promise<void> }) {
   if (route_ === '/compute') screen = <ComputeHome role={user.role} />;
   else if (route_ === '/compute/cluster') screen = <ClusterLab />;
   else if (route_ === '/compute/images') screen = <Images />;
+  else if (route_ === '/lab/demo') screen = <Demo role={user.role} />;
   else if (route_ === '/lab/checks') screen = <Checks />;
   else if (route_ === '/compute/request') screen = <RequestWizard />;
   else if (route_ === '/machines') screen = <MachinesHome role={user.role} />;
@@ -445,7 +447,7 @@ function Shell({ user, logout }: { user: User; logout: () => Promise<void> }) {
           <UserMenu user={user} theme={theme} onTheme={flipTheme} signOut={() => void signOut()} signingOut={signingOut} />
         </div>
       </header>
-      <main className="main animate-fade-in" id="main-content" tabIndex={-1} ref={mainRef} key={visibleRoute}>{error && !route_.startsWith('/platform') && !['/compute', '/compute/cluster', '/compute/images', '/lab/checks', '/compute/request', '/machines', '/control', '/control/timeline', '/control/builder', '/lab', '/lab/carbon', '/lab/calibration'].includes(route_) && <Notice>{error}</Notice>}<Suspense fallback={<PageSkeleton />}>{screen ?? (!error && <PageSkeleton />)}</Suspense></main>
+      <main className="main animate-fade-in" id="main-content" tabIndex={-1} ref={mainRef} key={visibleRoute}>{error && !route_.startsWith('/platform') && !['/compute', '/compute/cluster', '/compute/images', '/lab/checks', '/lab/demo', '/compute/request', '/machines', '/control', '/control/timeline', '/control/builder', '/lab', '/lab/carbon', '/lab/calibration'].includes(route_) && <Notice>{error}</Notice>}<Suspense fallback={<PageSkeleton />}>{screen ?? (!error && <PageSkeleton />)}</Suspense></main>
     </div>
     <Toaster theme={theme} position="bottom-right" richColors closeButton toastOptions={{ className: 'font-sans' }} />
   </div></TooltipProvider></HelpProvider>;
@@ -489,7 +491,7 @@ function DemoBanner() {
   const text = mode === 'replay' ? 'Offline replay · Archived observations and simulated nodes only' :
     mode === 'independent' ? 'Independent demo · Simulated fleet · Native file jobs require a ready local runner' :
     mode === 'shared' ? 'Shared server · Check job provenance before reporting results' : '';
-  return text ? <aside className="bg-primary-soft px-4 py-2 text-center text-sm text-text">{text} · <a className="underline" href="#/lab/evidence">Research replay</a></aside> : null;
+  return text ? <aside className="bg-primary-soft px-4 py-2 text-center text-sm text-text">{text} · <a className="underline" href="#/lab/evidence">Research replay</a> · <a className="underline" href="#/lab/demo">Demo walkthrough</a></aside> : null;
 }
 
 createRoot(document.getElementById('root')!).render(<><DemoBanner /><App /></>);

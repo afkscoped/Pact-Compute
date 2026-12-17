@@ -2,15 +2,17 @@
 
 Written 18 December 2026 on branch `sasha/el-integration-1217`. The full requirement is always the line in [EL_VALIDATION_ROADMAP.md](EL_VALIDATION_ROADMAP.md). The text here is shortened. A box in the roadmap is ticked only when the whole line is met, so all 93 are still open.
 
+18 December, Sohan. [Evaluation script](EVALUATION.md) and [offline study](reports/sohan/2026-12-18/brief.html). R3.2 calculator, R4.3 producer links, R9 wall and command search, and R10.2 comparisons are partial. No new KWOK/KAI run or physical clearance. R0-1 remains open pending separate presenter checks.
+
 Status of T01 to T27: [EL_INTEGRATION_STATUS.md](EL_INTEGRATION_STATUS.md).
 
 | Status | Items |
 |---|---|
 | Implemented and validated offline | 14 |
-| Partially implemented | 65 |
+| Partially implemented | 69 |
 | Awaiting physical validation | 6 |
 | Awaiting external authorization | 3 |
-| Missing | 5 |
+| Missing | 1 |
 
 ### Mandatory three-laptop demo gate
 
@@ -54,7 +56,7 @@ Status of T01 to T27: [EL_INTEGRATION_STATUS.md](EL_INTEGRATION_STATUS.md).
 | R3.2-3 | Each evidence record stores organization, project, job, attempt, lease fence, node pseudonym, tariff hash, ordered progress sequence, unit range, ... (line 138) | Implemented and validated offline | Evidence records in `platform/work_ledger.py`, `tests/test_work_ledger.py` | Physical evidence |
 | R3.2-4 | Accepted delta = validated non-overlapping units beyond the last accepted checkpoint (line 139) | Implemented and validated offline | Accepted ranges, duplicates and rejections are tested | Physical evidence |
 | R3.2-5 | Journal the customer debit and all provider and platform credits atomically under one transaction ID. Require signed deltas to sum to zero per ... (line 140) | Implemented and validated offline | Balanced postings with integer remainders are tested in the sandbox | Finance approval before any real wallet |
-| R3.2-6 | Worked proposal (line 141) | Partially implemented | The calculation is covered by the sandbox ledger | Show the 120-image example on a page |
+| R3.2-6 | Worked proposal (line 141) | Partially implemented | Interactive 120-row sandbox and archived rounding comparison | Bind the image example to an actual signed proposal |
 | R3.2-7 | Report old versus new bills on identical evidence, including the 7,239 billable millicents and four cents actually posted in the 21-job register (line 142) | Partially implemented | Field register and shadow comparison | A report of old against new bills with false charges |
 | R3.2-8 | Add new migrations after the actual Alembic head (line 143) | Partially implemented | Migrations 0013 and 0014, tested on PostgreSQL 16 | A trial on one sandbox project, then reconciliation by Sohan |
 
@@ -70,7 +72,7 @@ Status of T01 to T27: [EL_INTEGRATION_STATUS.md](EL_INTEGRATION_STATUS.md).
 | ID | Requirement (roadmap line) | Status | In place | Still needed |
 |---|---|---|---|---|
 | R4.3-1 | Show capability badges by exact device and task (line 185) | Partially implemented | `platform/sharing.py` admission and capability checks | Badges per device and task on the page, with measured peaks |
-| R4.3-2 | On the producer page show bookings, accepted and rejected units, attributable earnings, estimated energy, unresolved holds, drain and grace period (line 186) | Partially implemented | Image page covers retention, stop, result and deletion | Producer bookings and earnings page. Reviewer page |
+| R4.3-2 | On the producer page show bookings, accepted and rejected units, attributable earnings, estimated energy, unresolved holds, drain and grace period (line 186) | Partially implemented | Image page covers retention, stop, result and deletion | Bookings links, sharing and earnings visible. Still need attributable energy, holds, grace and reviewer workflow |
 
 ### 5.1 A trace the evaluator can follow
 
@@ -148,18 +150,18 @@ Status of T01 to T27: [EL_INTEGRATION_STATUS.md](EL_INTEGRATION_STATUS.md).
 | ID | Requirement (roadmap line) | Status | In place | Still needed |
 |---|---|---|---|---|
 | R9-1 | Defaults (line 292) | Partially implemented | Seeded demo accounts and jobs | All listed fixtures in one resettable demo |
-| R9-2 | Full command reference (line 294) | Missing | None | Generate it from the command parser and permission table |
+| R9-2 | Full command reference (line 294) | Partially implemented | Searchable parser usage in Demo walkthrough | Bind role permissions and examples |
 | R9-3 | Role parity (line 295) | Partially implemented | Server-side role tests for every route | Producer and reviewer pages |
-| R9-4 | Operations wall (line 296) | Missing | Fleet page only | The operations wall |
+| R9-4 | Operations wall (line 296) | Partially implemented | Walkthrough wall with heartbeat age, health, memory, power and temperature | Individual check timestamps and multi-host verification |
 | R9-5 | Network (line 297) | Awaiting external authorization | None | Network tests from each laptop, with Sohan |
-| R9-6 | Feature matrix (line 298) | Missing | None | The comparison table with sources |
+| R9-6 | Feature matrix (line 298) | Partially implemented | EVALUATION.md compares quota, checks and sensors | Pin versions and verify each capability on each OS |
 | R9-7 | Release (line 299) | Partially implemented | SQLite, PostgreSQL 16 and browser tests | Backup and restore into a fresh target |
 
 ### 10.2 External comparison design
 
 | ID | Requirement (roadmap line) | Status | In place | Still needed |
 |---|---|---|---|---|
-| R10.2-1 | Maintain a bibliography with source URL, DOI when available, revision, exact comparison table, metric denominator and replication status (line 338) | Partially implemented | Roadmap bibliography | DOI, status and comparison table for each source |
+| R10.2-1 | Maintain a bibliography with source URL, DOI when available, revision, exact comparison table, metric denominator and replication status (line 338) | Partially implemented | Roadmap bibliography | Offline brief compares Gavel, Pollux and Clockwork. Complete DOI and replication register for remaining sources |
 | R10.2-2 | Publish failed and negative outcomes with uncertainty (line 339) | Partially implemented | Limits are listed with each study | The report section on failures and funding |
 
 ### Definition of done
@@ -184,7 +186,7 @@ Status of T01 to T27: [EL_INTEGRATION_STATUS.md](EL_INTEGRATION_STATUS.md).
 
 | ID | Requirement (roadmap line) | Status | In place | Still needed |
 |---|---|---|---|---|
-| R12.3-1 | Producer (line 405) | Missing | None | Producer sharing settings with warnings |
+| R12.3-1 | Producer (line 405) | Partially implemented | Read-only sharing limits and bookings on My GPUs | Editable owner limits with warnings |
 | R12.3-2 | Consumer (line 406) | Partially implemented | Cluster page with preview | Exclusions, predicted delay and deadline |
 | R12.3-3 | Admin (line 407) | Partially implemented | Control room | One parent card with its shares, requested against granted |
 | R12.3-4 | Live telemetry (line 408) | Partially implemented | Live event stream | Versioned events and scoped snapshots |
