@@ -55,6 +55,12 @@ TEMPLATES = {
         'description': 'The original PACT workload at production size: embeds tens of thousands of images and writes a checksummed artefact.',
         'model': {'util': 0.7, 'power': 0.6, 'mem': 0.3, 'class': 'inference'},
     },
+    'image-batch': {
+        'title': 'Private image batch (MobileNetV3)', 'kind': 'batch', 'module': 'pact.platform.workloads.image_batch',
+        'min_vram_mib': 1000, 'minutes': (1, 10), 'metric': 'images', 'private_files': True, 'params': {'batch_size': 8},
+        'description': 'Classifies or embeds images a person uploaded, on machines that person named. Start it from the Private images page.',
+        'model': {'util': 0.6, 'power': 0.5, 'mem': 0.2, 'class': 'inference'},
+    },
     'workspace': {
         'title': 'Interactive workspace (JupyterLab)', 'kind': 'interactive', 'module': 'pact.platform.workloads.workspace',
         'min_vram_mib': 0, 'minutes': (30, 480), 'metric': 'kernel activity',

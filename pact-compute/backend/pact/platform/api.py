@@ -43,7 +43,12 @@ def install(app):
     for kind in ERRORS:
         app.add_exception_handler(kind, error_response)
     app.add_exception_handler(shield.RuleError, lambda _r, e: JSONResponse({'detail': str(e), 'code': 'rule'}, status_code=400))
+    from . import api_files, api_work, inputs, work_ledger
+    app.add_exception_handler(work_ledger.LedgerError, error_response)
+    app.add_exception_handler(inputs.InputError, error_response)
     app.include_router(router)
+    app.include_router(api_work.router)
+    app.include_router(api_files.router)
 
 
 # ---------------------------------------------------------------- authentication
@@ -1534,6 +1539,8 @@ def put_settings(key: str, body: dict, p: P):
     need(p, 'admin', scope='admin')
     if key not in settings.DEFAULTS:
         raise HTTPException(404, 'Unknown settings group.')
+    if key == 'work_billing' and 'approvals' in body:
+        raise HTTPException(400, 'Approvals are recorded one person at a time under Billing, not through settings.')
     with session(write=True) as db:
         return settings.put(db, p, key, body)
 

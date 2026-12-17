@@ -187,7 +187,9 @@ def cmd_run(args):
     key, _ = node_key()
     workdir = HOME / 'work'
     workdir.mkdir(parents=True, exist_ok=True)
-    executor = Executor(workdir, lambda digest: key.sign(digest.encode()).hex())
+    from .files import Files
+    private = os.getenv('PACT_ALLOW_PRIVATE_FILES') == '1' and bool(os.getenv('PACT_OWNER_TEMP_C'))  # the owner opts in, with a thermal limit
+    executor = Executor(workdir, lambda digest: key.sign(digest.encode()).hex(), Files(cfg['server'], cfg['node_token']) if private else None)
     probe = Probe()
     from .guard import Guard, monitor_only
     devices = probe.inventory()['gpus']
@@ -284,6 +286,8 @@ def cmd_run(args):
                     body['inventory']['guarded_embeddings'] = guard.limit
                 if not restricted and guard and os.getenv('PACT_ALLOW_RESEARCH_MIX') == '1':
                     body['inventory']['guarded_mix'] = guard.limit
+                if not restricted and guard and private:
+                    body['inventory']['private_files'] = True
                 # Unmeasured passports still finish burn-in; the platform then uses catalogue estimates and lower trust.
                 body['passport'] = cfg.get('passport') or [{'index': g['index'], 'measured': False} for g in body['inventory']['gpus']]
                 body['checks'] = passive_checks(workdir) + health.results()

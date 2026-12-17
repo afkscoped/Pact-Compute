@@ -9,6 +9,7 @@ from . import metering, settings, verification
 from .models import Dispute, Gpu, Node, Workload
 
 ELIGIBLE = ('gemm-burn', 'embeddings')
+PRIVATE = 'image-batch'  # replayed only on a machine the uploader named, never on a sampled or tie-break machine
 TIMEOUT = 86400
 
 
@@ -122,7 +123,14 @@ def completed(db, w, base=None):
             if not independent_devices(db, jobs):
                 _record(db, original, status='incomplete', reason='Independent physical workers required.')
                 return
-        comparison = verification.compare_results(original.verification.get('result'), w.verification.get('result'))
+        if original.template == PRIVATE:
+            from . import inputs
+            if not independent_devices(db, [original, w]):
+                _record(db, original, status='incomplete', reason='Independent physical workers required.')
+                return
+            comparison = inputs.compare(db, original, w)
+        else:
+            comparison = verification.compare_results(original.verification.get('result'), w.verification.get('result'))
         if original.template == 'embeddings' and original.provenance == 'real' and comparison['status'] in ('identical', 'equivalent'):
             comparison['full_output_match'] = True
         node = w.placement[0]['node_id'] if w.placement else None
@@ -166,18 +174,22 @@ def completed(db, w, base=None):
             if w.spec.get('pool'):  # no pool: the scheduler may place it on any pool, so any node counts
                 where.append(Node.pool == w.spec['pool'])
             candidates = list(db.scalars(select(Node).where(*where)))
-            fits = any(g.vram_mib >= w.spec.get('min_vram_mib', 0) for n in candidates
+            fits = original.template != PRIVATE and any(g.vram_mib >= w.spec.get('min_vram_mib', 0) for n in candidates
                        for g in db.scalars(select(Gpu).where(Gpu.node_id == n.id)))
             if fits:
                 third = _create(db, original, excluded)
                 _record(db, original, status='pending', first_run=w.id, workload_id=third.id, blame_assigned=False,
                         reason='Results disagree; awaiting a third-node tie-break.')
             else:
-                _record(db, original, **comparison, node=node, blame_assigned=False, reason='No third node; neither producer is blamed.')
+                _record(db, original, **comparison, node=node, blame_assigned=False, reason='No consent for a third machine; neither producer is blamed.' if original.template == PRIVATE
+                        else 'No third node; neither producer is blamed.')
         else:
             _record(db, original, **comparison, node=node)
         return
-    if w.status != 'succeeded' or w.template not in ELIGIBLE or w.backend != 'embedded' or 'reexecution' in w.verification:
+    if w.status == 'succeeded' and w.template == PRIVATE and 'reexecution' not in w.verification and not w.spec.get('verify_on'):
+        _record(db, w, status='not_sampled', probability=0.0, reason='The uploader named no second machine, so private images were not sent to one.')
+        return
+    if w.status != 'succeeded' or w.template not in (*ELIGIBLE, PRIVATE) or w.backend != 'embedded' or 'reexecution' in w.verification:
         return
     if verification.compare_results(w.verification.get('result'), w.verification.get('result'))['status'] == 'incomplete':
         _record(db, w, status='incomplete', reason='No signed comparable result.')

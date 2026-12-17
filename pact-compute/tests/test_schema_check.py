@@ -34,11 +34,11 @@ def check(engine):
 
 
 def test_the_code_expects_the_current_head():
-    assert schema.expected_heads() == {'0012'}
+    assert schema.expected_heads() == {'0014'}
 
 
 def test_a_database_behind_ahead_or_unstamped_is_reported():
-    assert check(tracked_db('0012')) == 'current'
+    assert check(tracked_db('0014')) == 'current'
     assert check(tracked_db('0011')) == 'behind'
     assert check(tracked_db('0010')) == 'behind'
     assert check(tracked_db('0008')) == 'behind'

@@ -18,7 +18,7 @@ from sqlalchemy import func, select
 from .. import credits as ledger
 from ..db import LedgerEntry, Member, Wallet
 from . import feed, settings, verification
-from .models import Alert, Budget, Dispute, Gpu, MeterInterval, Node, Project, Workload, WorkloadEvent
+from .models import Alert, BoardWindow, Budget, Dispute, Gpu, MeterInterval, Node, Project, Workload, WorkloadEvent
 
 INTERVAL = 10.0
 
@@ -261,7 +261,8 @@ def meter(db, workload, now=None, samples_for=None, challenge_failed_at=None):
     gpus = [g for g in gpus if g]
     perf = sum(g.perf_factor for g in gpus) / len(gpus) if gpus else 1.0
     agreed = _agreed_rate(db, workload)
-    if workload.kind == 'verification':
+    from .work_ledger import canary_contract
+    if workload.kind == 'verification' or canary_contract(db, workload.id):  # priced per accepted unit instead: one tariff per job
         rate = 0
     elif agreed is not None:  # work on an agreement's grant is charged the price the agreement pinned
         rate = agreed * units
@@ -294,6 +295,12 @@ def meter(db, workload, now=None, samples_for=None, challenge_failed_at=None):
                             charged=bool(charge), energy_j=round(energy, 1), active_fraction=round(min(1.0, (sum(utils) / len(utils) / 100) if utils else 0), 3))
         db.add(row)
         out.append(row)
+        if units < len(gpus) or processes['shared_gpu']:  # other work may be on the same board: keep the reading per board
+            for gid, (series, _) in groups.items():
+                watts = [s['power_w'] for s in series if s.get('power_w') is not None]
+                if watts:
+                    db.add(BoardWindow(workload_id=workload.id, gpu_id=gid, start=start, end=end, org_id=workload.org_id,
+                                       project_id=workload.project_id, member_id=workload.member_id, energy_j=round(sum(watts) / len(watts) * INTERVAL, 1)))
         start = end
     workload.metered_until = start
     if out:
@@ -461,6 +468,29 @@ def projection(db, org_id, project_id, now=None):
             'exhausted_at': now + hours * 3600 if hours is not None else None}
 
 
+def overcount_j(windows):
+    """Joules counted more than once when windows of several jobs overlap on one board."""
+    boards, extra = {}, 0.0
+    for w in windows:
+        boards.setdefault(w.gpu_id, []).append(w)
+    for rows in boards.values():
+        covered = None
+        for w in sorted(rows, key=lambda r: (r.start, r.end)):
+            fresh = w.end - max(w.start, covered) if covered is not None else w.end - w.start
+            extra += w.energy_j * (1 - max(0.0, fresh) / (w.end - w.start))
+            covered = max(covered or w.end, w.end)
+    return extra
+
+
+def board_energy(db, org_id, since=0.0):
+    """Physical energy total. Shared boards are counted once and stay unattributed unless a job had the card to itself."""
+    metered = float(db.scalar(select(func.coalesce(func.sum(MeterInterval.energy_j), 0)).where(MeterInterval.org_id == org_id, MeterInterval.start >= since)))
+    windows = list(db.scalars(select(BoardWindow).where(BoardWindow.org_id == org_id, BoardWindow.start >= since)))
+    sharable, extra = sum(w.energy_j for w in windows), overcount_j(windows)
+    return {'board_j': round(metered - extra, 1), 'attributed_j': round(metered - sharable, 1), 'unattributed_j': round(sharable - extra, 1),
+            'removed_overlap_j': round(extra, 1), 'method': 'Mean board power x time. On a shared card the reading belongs to the board, not to one job.'}
+
+
 def usage_report(db, org_id, since, group='project'):
     """Allocated, used, verified GPU-hours, energy and credits per project or member since `since`."""
     column = {'project': MeterInterval.project_id, 'member': MeterInterval.member_id}[group]
@@ -473,11 +503,16 @@ def usage_report(db, org_id, since, group='project'):
     charged = dict(db.execute(select(column, func.sum(MeterInterval.cost_millicents)).where(
         MeterInterval.org_id == org_id, MeterInterval.start >= since, MeterInterval.charged.is_(True)).group_by(column)).all())
     energy_cfg = settings.get(db, org_id, 'energy')
+    windows = {}
+    for w in db.scalars(select(BoardWindow).where(BoardWindow.org_id == org_id, BoardWindow.start >= since)):
+        windows.setdefault(getattr(w, f'{group}_id'), []).append(w)
     factor = energy_cfg['pue'] * energy_cfg['grid_g_per_kwh'] / 1000  # kg CO2 per GPU kWh
     out = []
     for key, allocated, used, energy, cost in rows:
-        kwh = (energy or 0) / 3.6e6
-        out.append({group: key, 'allocated_gpu_hours': round((allocated or 0) / 3600, 4), 'used_gpu_hours': round((used or 0) / 3600, 4),
+        shared = windows.get(key, [])
+        extra = overcount_j(shared)
+        kwh = ((energy or 0) - extra) / 3.6e6
+        out.append({group: key, 'shared_board_kwh': round((sum(w.energy_j for w in shared) - extra) / 3.6e6, 5), 'allocated_gpu_hours': round((allocated or 0) / 3600, 4), 'used_gpu_hours': round((used or 0) / 3600, 4),
                     'idle_gpu_hours': round(((allocated or 0) - (used or 0)) / 3600, 4),
                     'verified_gpu_hours': round((verified.get(key) or 0) / 3600, 4), 'energy_kwh': round(kwh, 5),
                     'carbon_kg': round(kwh * factor, 5), 'carbon_basis': f'{energy_cfg["grid_g_per_kwh"]:g} g/kWh x PUE {energy_cfg["pue"]:g} '

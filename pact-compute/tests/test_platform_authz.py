@@ -101,6 +101,11 @@ def world():
         challenge = admin.post(f'/api/v2/nodes/{node["id"]}/challenge')
         watch = admin.post('/api/v2/collusion/watch', json={'cast': 'competitive'})
         assert watch.status_code == 200, watch.text
+        contract = admin.post('/api/v2/work/contracts', json={'project_id': proj['id'], 'producer_member_id': admin.get('/api/v2/me').json()['id'],
+                                                              'request_id': 'e' * 32})
+        assert contract.status_code == 200, contract.text
+        images = admin.post('/api/v2/inputs', json={'project_id': proj['id'], 'request_id': 'f' * 32})
+        assert images.status_code == 200, images.text
         with session() as db:
             researcher_id = db.scalar(select(Member.id).where(Member.username == f'v2a-researcher-{S}'))
         ids = {'member_id': researcher_id, 'token_id': token['id'], 'department_id': dept['id'], 'project_id': proj['id'],
@@ -108,8 +113,8 @@ def world():
                'challenge_id': challenge.json().get('id', 'none') if challenge.status_code == 200 else 'none', 'budget_id': budget['id'],
                'rule_id': rule['id'], 'run_id': twin.json()['id'],
                'offer_id': offer['id'], 'agreement_id': agreement.json()['id'], 'key': 'monitoring', 'check_id': 'none', 'dispute_id': 'none',
-               'watch_id': watch.json()['id']}
-        secrets = [ids[k] for k in ('department_id', 'project_id', 'grant_id', 'workload_id', 'node_id', 'budget_id', 'rule_id', 'run_id', 'token_id', 'offer_id', 'agreement_id')]
+               'watch_id': watch.json()['id'], 'contract_id': contract.json()['id'], 'evidence_id': 'none', 'set_id': images.json()['id'], 'row': '0'}
+        secrets = [ids[k] for k in ('department_id', 'project_id', 'grant_id', 'workload_id', 'node_id', 'budget_id', 'rule_id', 'run_id', 'token_id', 'offer_id', 'agreement_id', 'contract_id', 'set_id')]
         secrets += [f'Secret department {S}', f'Secret project {S}', f'secretjob{S}', f'secretpool{S}', f'secrettoken{S}', f'secretproj{S}']
         yield {'a': a, 'b': b, 'ids': ids, 'secrets': secrets, 'boot': boot}
 
@@ -145,7 +150,7 @@ def call(client, method, template, ids, use_ids_in_body=False):
 
 
 FAKE = {k: 'probe-missing-id' for k in ('member_id', 'token_id', 'department_id', 'project_id', 'grant_id', 'workload_id', 'node_id', 'gpu_id',
-                                         'challenge_id', 'budget_id', 'rule_id', 'run_id', 'check_id', 'dispute_id', 'offer_id', 'agreement_id', 'watch_id')} | {'key': 'monitoring'}
+                                         'challenge_id', 'budget_id', 'rule_id', 'run_id', 'check_id', 'dispute_id', 'offer_id', 'agreement_id', 'watch_id', 'contract_id', 'evidence_id', 'set_id')} | {'key': 'monitoring'}
 AUTHED_ROUTES = sorted(k for k, (kind, _) in V2_POLICY.items() if kind == AUTHED)
 GATED = [k for k in AUTHED_ROUTES if V2_POLICY[k][1]]
 

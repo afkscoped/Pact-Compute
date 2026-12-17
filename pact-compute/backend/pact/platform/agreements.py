@@ -28,7 +28,7 @@ from sqlalchemy import select
 from .. import audit as pricing
 from .. import policy
 from . import audit_chain, catalog, orgtree, settings, shield
-from .allocation import AllocationError, create_grant, revoke_grant
+from .allocation import FINAL as ENDED, AllocationError, create_grant, revoke_grant
 from .models import Agreement, Gpu, Grant, MeterInterval, Node, Offer, Project, Workload
 
 # Shield patterns an agreement may carry: they constrain only the workloads that run on the agreement's grant.
@@ -441,7 +441,8 @@ def admit_budget(db, grant_id, hold_cents):
     cap = a.terms.get('budget_cents') if a else None
     if cap is None:
         return
-    committed = sum(w.charged_cents + w.hold_cents for w in db.scalars(select(Workload).where(Workload.grant_id == grant_id)))
+    # A finished job's hold went back to the wallet; only its charge still counts.
+    committed = sum(w.charged_cents + (0 if w.status in ENDED else w.hold_cents) for w in db.scalars(select(Workload).where(Workload.grant_id == grant_id)))
     if committed + hold_cents > cap:
         clause = next((c for c in a.clauses if c['kind'] == 'max_charge_cents'), {})
         raise AllocationError(409, f'Agreement clause "{clause.get("text", "total charge")}": {committed / 100:.2f} credits are already committed and '

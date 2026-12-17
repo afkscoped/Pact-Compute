@@ -1,5 +1,6 @@
 """GET /api/v2/why: rule-based explanations for console pages, computed from live state and scoped by role."""
 import os
+import random
 import tempfile
 import time
 from pathlib import Path
@@ -89,6 +90,8 @@ def test_free_simulated_gpus_report_idle_and_old_readings_are_not_current(world)
     admin = world['admin']
     assert admin.post('/api/v2/nodes/simulated', json={'node_id': f'wi{S}', 'pool': f'idle{S}', 'gpu': 'a100-80-pcie', 'count': 1,
                                                        'sharing': 'whole'}).status_code == 200
+    from pact.platform import simulated
+    simulated.STATE[f'wi{S}:0'] = {'rng': random.Random(7)}  # the measured idle profile spikes in 0.3 % of seconds; fix the draw
     controller.run_once()
     node = next(n for n in admin.get('/api/v2/fleet').json()['nodes'] if n['id'] == f'wi{S}')
     metrics = node['gpus'][0]['metrics']

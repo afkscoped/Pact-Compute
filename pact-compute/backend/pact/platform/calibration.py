@@ -290,6 +290,8 @@ def _workloads(rows, gpus):
         measured[label] = {**prof, 'footprint_mib': round(footprint, 1), 'gpus': cids, 'provenance': 'measured'}
     out = {'idle': measured.get('idle')}
     for name, tpl in TEMPLATES.items():
+        if tpl.get('private_files'):  # runs only on machines a person named, never in the twin
+            continue
         source, shape_from, summary = PROFILE_SOURCE.get(name, ('modelled', None, None))
         if source == 'measured' and name in measured:
             out[name] = {**measured[name], 'fields': {'util': 'measured', 'shape': 'measured', 'footprint': 'measured'}}

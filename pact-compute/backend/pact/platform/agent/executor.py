@@ -22,8 +22,10 @@ RECEIPT_EVERY = 5.0
 
 
 class Task:
-    def __init__(self, spec, workdir, signer):
+    def __init__(self, spec, workdir, signer, files=None):
         self.spec = spec
+        self.files = files if spec.get('template') == 'image-batch' else None
+        self.push = None
         self.id, self.fence = spec['id'], spec['fence']
         self.workdir = Path(workdir) / self.id  # the id was checked by Executor.start (no separators or dots)
         self.workdir.mkdir(parents=True, exist_ok=True)
@@ -87,6 +89,39 @@ class Task:
         if self.spec['module'] not in ALLOWED_MODULES:
             self.state, self.message = 'failed', f'Refused: {self.spec["module"]!r} is not a workload template shipped with this agent.'
             return
+        if self.spec.get('template') == 'image-batch':
+            if not self.files:
+                self.state, self.message = 'failed', 'Owner has not enabled private file jobs.'
+                return
+            threading.Thread(target=self._fetch, daemon=True, name=f'in-{self.id[:8]}').start()  # heartbeats continue meanwhile
+            return
+        self._launch()
+
+    def _fetch(self):
+        from .files import FileError
+        try:
+            seconds = self.files.pull(self.spec, self.workdir, lambda: self.stop_deadline is not None)
+            with self.lock:
+                self.logs.append(f'input files received and checked in {seconds:.2f} s')
+            if self.stop_deadline is None:
+                self._launch()
+                return
+            self.state = 'stopped'
+        except (FileError, OSError, ValueError, KeyError, TypeError) as error:
+            self.message = str(error) if isinstance(error, FileError) else 'The input files could not be prepared.'
+            self.state = 'stopped' if self.stop_deadline is not None else 'failed'
+        self.files.forget(self.workdir)
+
+    def _deliver(self):
+        from .files import FileError
+        try:
+            self.files.push(self.spec, self.workdir)
+            self.state = 'succeeded'
+        except (FileError, OSError) as error:
+            self.state, self.message = 'failed', str(error) if isinstance(error, FileError) else 'The output could not be returned.'
+        self.files.forget(self.workdir)
+
+    def _launch(self):
         flags = subprocess.CREATE_NEW_PROCESS_GROUP | getattr(subprocess, 'CREATE_NO_WINDOW', 0) if WINDOWS else 0
         self.process = subprocess.Popen(self.command(), env=self.environment(), cwd=str(self.workdir), stdout=subprocess.PIPE,
                                         stderr=subprocess.STDOUT, text=True, encoding='utf-8', errors='replace', bufsize=1,
@@ -146,6 +181,9 @@ class Task:
         self.head_file.write_text(json.dumps({'id': self.id, 'fence': self.fence, 'hash': digest}))
 
     def request_stop(self, grace_s):
+        if self.process is None and self.state == 'starting' and self.stop_deadline is None:
+            self.stop_deadline = time.time() + max(5, grace_s)  # the file transfer sees this and gives up
+            return
         if self.process is None or self.process.poll() is not None:
             return
         if self.stop_deadline is None:
@@ -171,6 +209,13 @@ class Task:
             if self.reader.is_alive():
                 return self.state
         if code is not None and self.state == 'running':
+            if self.files and code == 0 and self.stop_deadline is None:
+                if self.push is None:  # 'succeeded' is reported only after the server accepted the output file
+                    self.push = threading.Thread(target=self._deliver, daemon=True, name=f'up-{self.id[:8]}')
+                    self.push.start()
+                return self.state
+            if self.files:
+                self.files.forget(self.workdir)
             if self.stop_deadline is not None:
                 self.state = 'stopped'
             else:
@@ -212,8 +257,9 @@ def _inside(path, root):
 
 
 class Executor:
-    def __init__(self, workdir, signer):
+    def __init__(self, workdir, signer, files=None):
         self.workdir = Path(workdir)
+        self.files = files
         self.signer = signer
         self.tasks = {}
 
@@ -229,7 +275,7 @@ class Executor:
         if current and not current.finished:
             current.request_stop(0)
             return current  # wait for the old process to exit before accepting another fence
-        task = Task(spec, self.workdir, self.signer)
+        task = Task(spec, self.workdir, self.signer, self.files)
         self.tasks[spec['id']] = task
         if refusal:
             task.state, task.message = 'failed', refusal

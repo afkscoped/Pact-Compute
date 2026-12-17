@@ -217,8 +217,10 @@ def _validate_pin(db, org_id, pool, node_id):
 
 
 def submit(db, principal, project_id, template_name, name=None, profile=None, count=1, pool=None, grant_id=None,
-           max_seconds=None, params=None, kind=None, preemptible=None, now=None, node_id=None, verify_on=None, finish_within_s=None):
+           max_seconds=None, params=None, kind=None, preemptible=None, now=None, node_id=None, verify_on=None, finish_within_s=None, private_files=False):
     now = now or time.time()
+    if template_name == 'image-batch' and not private_files:  # inputs.submit is the only way in: it records consent first
+        raise AllocationError(400, 'Choose the images and the machines on the Private images page.', 'private_files')
     project = db.get(Project, project_id)
     if not project or project.org_id != principal.org_id:
         raise AllocationError(404, 'Project not found.')
@@ -507,7 +509,9 @@ def finish(db, w, status, message):
     if w.started_at and w.placement:
         metering.meter(db, w, now, samples_for=_samples_for(db))
     w.status, w.message, w.finished_at = status, message, now
-    metering.release_hold(db, w)
+    from .work_ledger import canary_contract
+    if not canary_contract(db, w.id):  # a per-unit contract keeps its hold until it settles (work_ledger.canary_settle)
+        metering.release_hold(db, w)
     event(db, w, status.capitalize(), message)
     from . import reexecution
     reexecution.completed(db, w)
@@ -615,6 +619,8 @@ def tick(db, org_id, now=None, cluster=None):
     agreements.tick(db, org_id, now)
     from . import reexecution
     reexecution.expire(db, org_id, now)
+    from . import inputs
+    inputs.expire(db, org_id, now)
     from . import simulated
     summary['simulated'] = simulated.tick(db, org_id, now)
     nodes = {n.id: n for n in db.scalars(select(Node).where(Node.org_id == org_id))}
@@ -894,6 +900,11 @@ def apply_report(db, node, report, now):
         if not collect(db, w, report.get('shard_bytes')):
             state = 'failed'
             report = {**report, 'message': 'Missing or invalid signed embedding output.'}
+    if state == 'succeeded' and w.template == 'image-batch':
+        from . import inputs
+        problem = inputs.completed(db, w)
+        if problem:
+            state, report = 'failed', {**report, 'message': problem}
     if report.get('log_tail'):
         from . import logs
         logs.append(w.id, report['log_tail'])
