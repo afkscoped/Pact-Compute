@@ -64,6 +64,7 @@ export default function Images() {
   return <Page title="Private images" subtitle="Classify your own images on machines you choose by name.">
     <div className="space-y-4">
       {(error || closed) && <Notice>{(error ?? closed)!.message}</Notice>}
+      {me && !me.projects.length && <Notice>You are not in a project, so there is nothing to choose here. Sign in as a researcher (for example sashank or asha) or a student with a project (priya), or ask an administrator to add you to a project on People and access.</Notice>}
       <Panel title="Add images" subtitle="PNG, JPEG or WebP. Location data and other hidden data are removed first.">
         <div className="grid gap-3 md:grid-cols-2">
           <label>Project<select value={projectId} onChange={e => setProject(e.target.value)}>{me?.projects.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}</select></label>

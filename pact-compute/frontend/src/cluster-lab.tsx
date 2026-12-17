@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { ArchiveReplay } from './archive-replay';
 import { BatchRequest } from './batch';
 import { SliceStudy, type Slices } from './evidence';
-import { Page, Status } from './shared';
+import { Notice, Page, Status } from './shared';
 import { credits, useV2, type Me, type Workload } from './v2';
 
 export default function ClusterLab() {
@@ -15,6 +15,7 @@ export default function ClusterLab() {
   const jobs = data?.filter(w => w.batch_id && w.project === project?.slug) ?? [];
   return <Page title="Cluster and slicing" subtitle="Preview disjoint rows on separate GPUs. Each worker has its own memory and start time.">
     <div className="space-y-4">
+      {me && !me.projects.length && <Notice>You are not in a project, so there is nothing to choose here. Sign in as a researcher (for example sashank or asha) or a student with a project (priya), or ask an administrator to add you to a project on People and access.</Notice>}
       <label>Billing project<select value={project?.id ?? ''} onChange={e => select(e.target.value)}>
         {me?.projects.map(p => <option key={p.id} value={p.id}>{p.name} ({p.slug})</option>)}
       </select></label>

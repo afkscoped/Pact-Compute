@@ -9,11 +9,15 @@ export type WorkspaceDef = { id: WorkspaceId; title: string; tagline: string; ic
 export const READ_ALL = ['admin', 'operator', 'auditor'];
 const ALL = ['admin', 'operator', 'auditor', 'researcher', 'consumer', 'submitter', 'producer', 'reviewer'];
 const PARTICIPANTS = ['producer', 'consumer'];
+// Least privilege in the menu: research pages for people who study the platform, the classic exchange for its
+// participants and reviewers. The server enforces data access separately (tests/v2_policy.py).
+const RESEARCH = ['admin', 'operator', 'auditor', 'researcher', 'reviewer'];
+const EXCHANGE = ['admin', 'operator', 'producer', 'consumer', 'submitter', 'reviewer'];
 
 export const WORKSPACES: WorkspaceDef[] = [
   {
     id: 'compute', title: 'My compute', tagline: 'Request GPUs, follow your jobs', icon: 'cpu', home: '/compute',
-    roles: ['admin', 'operator', 'researcher', 'consumer', 'submitter', 'producer'],
+    roles: ['admin', 'operator', 'researcher', 'consumer', 'submitter'],
     items: [
       { path: '/compute', title: 'Overview', icon: 'home', group: 'My compute' },
       { path: '/compute/cluster', title: 'Cluster and slicing', icon: 'grid', group: 'My compute' },
@@ -57,34 +61,34 @@ export const WORKSPACES: WorkspaceDef[] = [
     id: 'lab', title: 'Lab', tagline: 'Research, simulation, the classic exchange', icon: 'flask', home: '/lab',
     roles: ALL,
     items: [
-      { path: '/lab', title: 'Lab home', icon: 'flask', group: 'Research' },
-      { path: '/lab/evidence', title: 'Four objectives and results', icon: 'chart', group: 'Research' },
-      { path: '/lab/demo', title: 'Demo walkthrough', icon: 'chart', group: 'Research' },
-      { path: '/lab/checks', title: 'Checks and studies', icon: 'scan', group: 'Research' },
+      { path: '/lab', title: 'Lab home', icon: 'flask', group: 'Research', roles: RESEARCH },
+      { path: '/lab/evidence', title: 'Four objectives and results', icon: 'chart', group: 'Research', roles: RESEARCH },
+      { path: '/lab/demo', title: 'Demo walkthrough', icon: 'chart', group: 'Research', roles: RESEARCH },
+      { path: '/lab/checks', title: 'Checks and studies', icon: 'scan', group: 'Research', roles: RESEARCH },
       { path: '/platform/twin', title: 'Digital twin', icon: 'network', group: 'Research', roles: READ_ALL },
       { path: '/platform/twin3d', title: '3D digital twin', icon: 'boxes', group: 'Research', roles: [...READ_ALL, 'researcher'] },
       { path: '/platform/integrity', title: 'Integrity', icon: 'shield', group: 'Research', roles: ['admin', 'auditor'] },
       { path: '/platform/scheduler', title: 'Scheduler internals', icon: 'network', group: 'Research', roles: [...READ_ALL, 'researcher'] },
       { path: '/platform/reputation', title: 'GPU reputation', icon: 'shield', group: 'Research', roles: [...READ_ALL, 'researcher'] },
-      { path: '/lab/carbon', title: 'Energy and carbon', icon: 'leaf', group: 'Research' },
-      { path: '/lab/calibration', title: 'Why these simulated numbers', icon: 'gauge', group: 'Research' },
-      { path: '/campus', title: 'Campus overview', icon: 'cap', group: 'Automata research' },
-      { path: '/campus/policies', title: 'Policy studio', icon: 'wand', group: 'Automata research' },
-      { path: '/campus/audit', title: 'Audit lab', icon: 'scan', group: 'Automata research' },
-      { path: '/campus/simulate', title: 'Simulation lab', icon: 'play', group: 'Automata research' },
-      { path: '/lab/collusion', title: 'Live collusion watch', icon: 'siren', group: 'Automata research' },
-      { path: '/campus/results', title: 'Study results', icon: 'chart', group: 'Automata research' },
-      { path: '/research', title: 'Research Lab', icon: 'flask', group: 'Experiments', hide: PARTICIPANTS },
-      { path: '/data', title: 'Data sources', icon: 'database', group: 'Experiments', hide: PARTICIPANTS },
+      { path: '/lab/carbon', title: 'Energy and carbon', icon: 'leaf', group: 'Research', roles: RESEARCH },
+      { path: '/lab/calibration', title: 'Why these simulated numbers', icon: 'gauge', group: 'Research', roles: RESEARCH },
+      { path: '/campus', title: 'Campus overview', icon: 'cap', group: 'Automata research', roles: RESEARCH },
+      { path: '/campus/policies', title: 'Policy studio', icon: 'wand', group: 'Automata research', roles: RESEARCH },
+      { path: '/campus/audit', title: 'Audit lab', icon: 'scan', group: 'Automata research', roles: RESEARCH },
+      { path: '/campus/simulate', title: 'Simulation lab', icon: 'play', group: 'Automata research', roles: RESEARCH },
+      { path: '/lab/collusion', title: 'Live collusion watch', icon: 'siren', group: 'Automata research', roles: RESEARCH },
+      { path: '/campus/results', title: 'Study results', icon: 'chart', group: 'Automata research', roles: RESEARCH },
+      { path: '/research', title: 'Research Lab', icon: 'flask', group: 'Experiments', roles: RESEARCH },
+      { path: '/data', title: 'Data sources', icon: 'database', group: 'Experiments', roles: RESEARCH },
       { path: '/explain', title: 'Explainable AI', icon: 'book', group: 'Experiments' },
-      { path: '/overview', title: 'Exchange overview', icon: 'dashboard', group: 'Classic exchange', hide: ['producer'] },
-      { path: '/market', title: 'GPU exchange', icon: 'store', group: 'Classic exchange' },
-      { path: '/bookings', title: 'Bookings', icon: 'calendar-check', group: 'Classic exchange' },
-      { path: '/jobs', title: 'Job queue', icon: 'list', group: 'Classic exchange', hide: ['producer'] },
-      { path: '/agreements', title: 'Agreements', icon: 'file', group: 'Classic exchange', hide: ['producer'] },
-      { path: '/capacity', title: 'Compute capacity', icon: 'cpu', group: 'Classic exchange', hide: ['consumer'] },
-      { path: '/credits', title: 'Credits', icon: 'coins', group: 'Classic exchange' },
-      { path: '/team', title: 'Team', icon: 'users', group: 'Classic exchange', hide: ['admin', 'operator'] },
+      { path: '/overview', title: 'Exchange overview', icon: 'dashboard', group: 'Classic exchange', roles: EXCHANGE, hide: ['producer'] },
+      { path: '/market', title: 'GPU exchange', icon: 'store', group: 'Classic exchange', roles: EXCHANGE },
+      { path: '/bookings', title: 'Bookings', icon: 'calendar-check', group: 'Classic exchange', roles: EXCHANGE },
+      { path: '/jobs', title: 'Job queue', icon: 'list', group: 'Classic exchange', roles: EXCHANGE, hide: ['producer'] },
+      { path: '/agreements', title: 'Agreements', icon: 'file', group: 'Classic exchange', roles: EXCHANGE, hide: ['producer'] },
+      { path: '/capacity', title: 'Compute capacity', icon: 'cpu', group: 'Classic exchange', roles: ['admin', 'operator', 'producer'] },
+      { path: '/credits', title: 'Credits', icon: 'coins', group: 'Classic exchange', roles: EXCHANGE },
+      { path: '/team', title: 'Team', icon: 'users', group: 'Classic exchange', roles: EXCHANGE, hide: ['admin', 'operator'] },
       { path: '/learn', title: 'Learn', icon: 'lightbulb', group: 'Help' },
     ],
   },
@@ -99,6 +103,13 @@ export function homeFor(role: string): string {
   if (role === 'producer') return '/machines';
   if (role === 'reviewer') return '/lab';
   return '/compute';
+}
+
+/** Whether a role may open a route at all: some workspace of the role lists it. Routes no workspace lists (detail pages
+ *  such as a booking) stay open; the server still checks the data. */
+export function mayOpen(route: string, role: string): boolean {
+  const anyone = WORKSPACES.some(w => matchNav(w.items, route));
+  return !anyone || workspacesFor(role).some(w => !!matchNav(navFor(w, role), route));
 }
 
 export function navFor(workspace: WorkspaceDef, role: string): NavDef[] {
