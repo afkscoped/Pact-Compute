@@ -43,7 +43,13 @@ def install(app):
     for kind in ERRORS:
         app.add_exception_handler(kind, error_response)
     app.add_exception_handler(shield.RuleError, lambda _r, e: JSONResponse({'detail': str(e), 'code': 'rule'}, status_code=400))
+    from . import api_files, api_lab, api_work, inputs, work_ledger
+    app.add_exception_handler(work_ledger.LedgerError, error_response)
+    app.add_exception_handler(inputs.InputError, error_response)
     app.include_router(router)
+    app.include_router(api_work.router)
+    app.include_router(api_files.router)
+    app.include_router(api_lab.router)
 
 
 # ---------------------------------------------------------------- authentication
@@ -561,6 +567,34 @@ class WorkloadBody(BaseModel):
     finish_within_hours: float | None = Field(default=None, gt=0, le=72)  # carbon-aware: may wait for a cleaner grid within this
 
 
+class BatchBody(BaseModel):
+    project_id: str
+    pool: str = Field(min_length=1, max_length=40)
+    mode: Literal['simulated', 'real'] = 'simulated'
+    profile: Literal['whole', 'fraction-0.5'] = 'whole'
+    workers: int = Field(default=2, ge=1, le=5)
+    rows: int = Field(default=16, ge=1, le=128)
+    request_id: str = Field(pattern=r'^[a-f0-9]{32}$')
+    digest: str | None = None
+
+
+@router.post('/batch/preview')
+def batch_preview(body: BatchBody, p: P):
+    from .groups import distribute
+    with session() as db:
+        return distribute(db, p, project_or_404(db, p, body.project_id), body)
+
+
+@router.post('/batch/submit')
+def batch_submit(body: BatchBody, p: P):
+    from .groups import distribute
+    write_scope(p, 'workloads:write')
+    with session(write=True) as db:
+        project = project_or_404(db, p, body.project_id)
+        db.scalar(select(Project).where(Project.id == project.id).with_for_update())
+        return distribute(db, p, project, body, commit=True)
+
+
 @router.post('/workloads')
 def submit_workload(body: WorkloadBody, p: P):
     write_scope(p, 'workloads:write')
@@ -579,7 +613,7 @@ def estimate_workload(body: WorkloadBody, p: P):
     with session() as db:
         project = project_or_404(db, p, body.project_id)
         return allocation.estimate(db, p, project.id, body.template, body.profile, body.count, body.pool,
-                                   body.max_hours * 3600 if body.max_hours else None, node_id=body.node_id)
+                                   body.max_hours * 3600 if body.max_hours else None, node_id=body.node_id, params=body.params)
 
 
 @router.get('/workloads')
@@ -636,7 +670,12 @@ def workload_metrics(workload_id: str, p: P, since: float = 0):
         w = workload_or_404(db, p, workload_id)
         series = {}
         for place in w.placement:
-            live = [{'at': t, **m} for t, m in inventory.HUB.series(place['gpu_id'], since or (time.time() - 600))]
+            # The ring buffer belongs to the device. Never borrow another job's time range.
+            live = []
+            if w.started_at is not None:
+                begin = max(w.started_at, since or (time.time() - 600))
+                end = w.finished_at if w.finished_at is not None else time.time()
+                live = [{**m, 'at': t} for t, m in inventory.HUB.series(place['gpu_id'], begin) if t < end]
             series[place['gpu_id']] = live
         stored = [{'at': s.at, 'gpu_id': s.gpu_id, **s.metrics} for s in inventory.workload_samples(db, w.id, since)]
         intervals = [{'start': m.start, 'end': m.end, 'status': m.status, 'charged': m.charged, 'cost_millicents': m.cost_millicents,
@@ -651,49 +690,92 @@ def verify_workload(workload_id: str, p: P):
     challenges on its GPUs, telemetry consistency and fingerprint, interval statuses, and what was charged."""
     with session() as db:
         w = workload_or_404(db, p, workload_id)
-        receipts = [{'seq': r.seq, 'payload': r.payload, 'prev_hash': r.prev_hash, 'hash': r.hash, 'signature': r.signature}
-                    for r in db.scalars(select(Receipt).where(Receipt.workload_id == w.id).order_by(Receipt.seq))]
-        node_keys = {n.id: n.public_key for n in db.scalars(select(Node).where(Node.id.in_([pl['node_id'] for pl in w.placement] or ['-'])))}
-        key = next(iter(node_keys.values()), None) if len(node_keys) == 1 else None
-        chain = verification.verify_receipts(receipts, key, workload_id=w.id) if receipts else {'ok': None, 'detail': 'No progress receipts.'}
-        gpu_ids = [pl['gpu_id'] for pl in w.placement]
-        challenges = [{'id': c.id, 'gpu_id': c.gpu_id, 'status': c.status, 'size': c.size, 'deadline_ms': c.deadline_ms, 'issued_at': c.issued_at,
-                       'detail': c.detail} for c in db.scalars(select(Challenge).where(
-                          (Challenge.workload_id == w.id) | (Challenge.gpu_id.in_(gpu_ids or ['-']) & (Challenge.issued_at >= (w.admitted_at or w.created_at) - 60)
-                                                             & (Challenge.issued_at <= (w.finished_at or time.time())))).order_by(Challenge.issued_at))]
-        by_gpu = {}
-        for s in inventory.workload_samples(db, w.id):
-            by_gpu.setdefault(s.gpu_id, []).append({'at': s.at, **s.metrics})
-        if not by_gpu and w.started_at:  # nothing persisted yet (or simulated telemetry, which is never stored): live buffer
-            end = w.finished_at or time.time()
-            for gid in gpu_ids:
-                live = [{**m, 'at': at} for at, m in inventory.HUB.series(gid, w.started_at) if at <= end]
-                if live:
-                    by_gpu[gid] = live
-        specs = {gid: catalog.gpus().get(g.catalog_id) for gid in gpu_ids if (g := db.get(Gpu, gid))}
-        processes = verification.process_check({gid: by_gpu.get(gid, []) for gid in gpu_ids}, w.id, w.fence, w.started_at, w.finished_at)
-        physics = verification.physics_multi({gid: (rows, specs.get(gid)) for gid, rows in by_gpu.items()}, processes) \
-            or {'status': 'unknown', 'findings': ['No telemetry yet.']}
-        first = next(iter(by_gpu), None)
-        fp = verification.fingerprint(by_gpu[first], w.kind, specs.get(first)) if first else {'status': 'unknown'}
-        fingerprint_shared = processes['gpus'].get(first, {}).get('shared_gpu', False)
-        statuses = dict(db.execute(select(MeterInterval.status, func.count()).where(MeterInterval.workload_id == w.id).group_by(MeterInterval.status)).all())
-        verdict = 'verified'
-        if chain.get('ok') is False or any(c['status'] == 'failed' for c in challenges):
-            verdict = 'failed'
-        elif processes['status'] == 'absent' or statuses.get('suspect') or physics['status'] == 'suspect' or (not fingerprint_shared and fp.get('status') == 'suspect'):
-            verdict = 'suspect'
-        elif w.provenance == 'simulated':
-            verdict = 'simulated'  # twin capacity: modelled telemetry, nothing to prove
-        elif not by_gpu and not receipts:
-            verdict = 'unverified'
-        return {'workload': allocation.workload_view(db, w), 'verdict': verdict, 'provenance': w.provenance, 'node_public_keys': node_keys,
-                'receipts': {'count': len(receipts), **chain, 'last': receipts[-1]['payload'] if receipts else None},
-                'challenges': challenges, 'physics': physics, 'fingerprint': fp, 'process': processes, 'intervals': statuses,
-                'reexecution': w.verification.get('reexecution', {'status': 'not_sampled'}),
-                'charged_cents': w.charged_cents, 'disputed_cents': w.disputed_cents,
-                'gpus': [{'id': g.id, 'model': g.model, 'reputation': round(verification.reputation(g.rep_alpha, g.rep_beta), 3),
-                          'passport': g.passport.get('check')} for g in (db.get(Gpu, i) for i in gpu_ids) if g]}
+        from . import shadow_journal as journal
+        report = _verification_report(db, w)
+        report['work_journal'] = journal.reconcile(journal.entries(db, w))
+        report['work_quote'] = journal.quote(w, report)
+        return report
+
+
+@router.post('/workloads/{workload_id}/shadow')
+def settle_shadow(workload_id: str, p: P, refund_through: int = Query(0, ge=0, le=100000)):
+    from . import shadow_journal as journal
+    need(p, 'admin', scope='admin')
+    with session(write=True) as db:
+        w = workload_or_404(db, p, workload_id)
+        try:
+            quote = None if refund_through else journal.quote(w, _verification_report(db, w))
+            return journal.change(db, w, p.id, quote, refund_through)
+        except ValueError as exc:
+            raise HTTPException(409, str(exc)) from exc
+
+
+def _verification_report(db, w):
+    receipts = [{'seq': r.seq, 'payload': r.payload, 'prev_hash': r.prev_hash, 'hash': r.hash, 'signature': r.signature}
+                for r in db.scalars(select(Receipt).where(Receipt.workload_id == w.id).order_by(Receipt.seq))]
+    node_keys = {n.id: n.public_key for n in db.scalars(select(Node).where(Node.id.in_([pl['node_id'] for pl in w.placement] or ['-'])))}
+    key = next(iter(node_keys.values()), None) if len(node_keys) == 1 else None
+    chain = verification.verify_receipts(receipts, key, workload_id=w.id) if receipts else {'ok': None, 'detail': 'No progress receipts.'}
+    if receipts and not key and chain.get('ok'):
+        chain['ok'] = None
+    gpu_ids = [pl['gpu_id'] for pl in w.placement]
+    challenges = [{'id': c.id, 'gpu_id': c.gpu_id, 'status': c.status, 'size': c.size, 'deadline_ms': c.deadline_ms, 'issued_at': c.issued_at,
+                   'detail': c.detail} for c in db.scalars(select(Challenge).where(
+                      (Challenge.workload_id == w.id) | (Challenge.gpu_id.in_(gpu_ids or ['-']) & (Challenge.issued_at >= (w.admitted_at or w.created_at) - 60)
+                                                         & (Challenge.issued_at <= (w.finished_at or time.time())))).order_by(Challenge.issued_at))]
+    by_gpu = {}
+    for s in inventory.workload_samples(db, w.id):
+        by_gpu.setdefault(s.gpu_id, []).append({'at': s.at, **s.metrics})
+    if not by_gpu and w.started_at:  # nothing persisted yet (or simulated telemetry, which is never stored): live buffer
+        end = w.finished_at or time.time()
+        for gid in gpu_ids:
+            live = [{**m, 'at': at} for at, m in inventory.HUB.series(gid, w.started_at) if at <= end]
+            if live:
+                by_gpu[gid] = live
+    specs = {gid: catalog.gpus().get(g.catalog_id) for gid in gpu_ids if (g := db.get(Gpu, gid))}
+    processes = verification.process_check({gid: by_gpu.get(gid, []) for gid in gpu_ids}, w.id, w.fence, w.started_at, w.finished_at)
+    physics = verification.physics_multi({gid: (rows, specs.get(gid)) for gid, rows in by_gpu.items()}, processes) \
+        or {'status': 'unknown', 'findings': ['No telemetry yet.']}
+    first = next(iter(by_gpu), None)
+    fp = verification.fingerprint(by_gpu[first], w.kind, specs.get(first)) if first else {'status': 'unknown'}
+    fingerprint_shared = processes['gpus'].get(first, {}).get('shared_gpu', False)
+    statuses = dict(db.execute(select(MeterInterval.status, func.count()).where(MeterInterval.workload_id == w.id).group_by(MeterInterval.status)).all())
+    verdict = 'verified'
+    if chain.get('ok') is False or any(c['status'] == 'failed' for c in challenges):
+        verdict = 'failed'
+    elif processes['status'] == 'absent' or statuses.get('suspect') or physics['status'] == 'suspect' or (not fingerprint_shared and fp.get('status') == 'suspect'):
+        verdict = 'suspect'
+    elif w.provenance == 'simulated':
+        verdict = 'simulated'  # twin capacity: modelled telemetry, nothing to prove
+    elif not by_gpu or chain.get('ok') is not True:
+        verdict = 'unverified'
+    from .work_tariff import shadow
+    return {'shadow': shadow(w, chain, statuses), 'workload': allocation.workload_view(db, w), 'verdict': verdict, 'provenance': w.provenance, 'node_public_keys': node_keys,
+            'receipts': {'count': len(receipts), **chain, 'last': receipts[-1]['payload'] if receipts else None},
+            'statement': metering.statement(db, w),
+            'sample_count': sum(len(rows) for rows in by_gpu.values()),
+            'challenges': challenges, 'physics': physics, 'fingerprint': fp, 'process': processes, 'intervals': statuses,
+            'reexecution': w.verification.get('reexecution', {'status': 'not_sampled'}),
+            'charged_cents': w.charged_cents, 'disputed_cents': w.disputed_cents,
+            'gpus': [{'id': g.id, 'model': g.model, 'reputation': round(verification.reputation(g.rep_alpha, g.rep_beta), 3),
+                      'passport': g.passport.get('check')} for g in (db.get(Gpu, i) for i in gpu_ids) if g]}
+
+
+@router.get('/workloads/{workload_id}/batch-output')
+def batch_output(workload_id: str, p: P):
+    import hashlib
+    from .shard_files import assemble
+    with session() as db:
+        w = workload_or_404(db, p, workload_id)
+        if p.via != 'session' or (p.id != w.member_id and p.role != 'admin'):
+            raise HTTPException(404, 'Workload not found.')
+        try:
+            output = assemble(db, w)
+        except ValueError as exc:
+            raise HTTPException(409, str(exc)) from exc
+        return Response(output, media_type='application/octet-stream', headers={
+            'Content-Disposition': 'attachment; filename="embeddings.npy"',
+            'Cache-Control': 'private, no-store', 'X-Content-SHA256': hashlib.sha256(output).hexdigest()})
 
 
 @router.get('/workloads/{workload_id}/receipts')
@@ -1463,6 +1545,8 @@ def put_settings(key: str, body: dict, p: P):
     need(p, 'admin', scope='admin')
     if key not in settings.DEFAULTS:
         raise HTTPException(404, 'Unknown settings group.')
+    if key == 'work_billing' and 'approvals' in body:
+        raise HTTPException(400, 'Approvals are recorded one person at a time under Billing, not through settings.')
     with session(write=True) as db:
         return settings.put(db, p, key, body)
 
@@ -1826,12 +1910,25 @@ def calibration_report(_p: P):
 
 # ---------------------------------------------------------------- Results registry
 
+@router.get('/results/replay')
+def replay_results(_p: P):
+    from . import evidence
+    return evidence.archive_series()
+
+
 @router.get('/results/registry')
 def results_registry(_p: P):
     """Every headline result with its source file, SHA-256, command, provenance and interval (pact.platform.evidence).
     Research results from committed files, the same for every tenant; no database session."""
     from . import evidence
-    return evidence.registry()
+    from .work_tariff import example
+    from .slice_study import study
+    result = {**evidence.registry(), 'tariff_example': example()}
+    try:
+        result['slicing'] = study()
+    except (ValueError, OSError, KeyError, StopIteration):
+        result['missing'] = [*result['missing'], {'source': 'slicing', 'reason': 'OpenB inputs missing or invalid'}]
+    return result
 
 
 # ---------------------------------------------------------------- Integrity scan

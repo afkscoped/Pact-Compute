@@ -165,6 +165,12 @@ def main():
         probed = 0.0
         while True:
             try:
+                if os.getenv('PACT_DEMO_PROFILE') == 'independent' and (STATE / 'thermal-stop').exists():
+                    identity['ready'] = False
+                    send_heartbeat(client, identity)
+                    flush_journal(client)
+                    time.sleep(2)
+                    continue
                 if not identity['ready'] and time.monotonic() - probed > 30:
                     probed = time.monotonic()
                     try:

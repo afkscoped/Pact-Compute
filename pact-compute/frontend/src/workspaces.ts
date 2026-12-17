@@ -16,6 +16,8 @@ export const WORKSPACES: WorkspaceDef[] = [
     roles: ['admin', 'operator', 'researcher', 'consumer', 'submitter', 'producer'],
     items: [
       { path: '/compute', title: 'Overview', icon: 'home', group: 'My compute' },
+      { path: '/compute/cluster', title: 'Cluster and slicing', icon: 'grid', group: 'My compute' },
+      { path: '/compute/images', title: 'Private images', icon: 'file', group: 'My compute' },
       { path: '/compute/request', title: 'Request a GPU', icon: 'plus', group: 'My compute' },
       { path: '/platform/workloads', title: 'Workloads', icon: 'boxes', group: 'My compute' },
       { path: '/platform/allocations', title: 'Grants and quotas', icon: 'calendar', group: 'My compute' },
@@ -57,6 +59,8 @@ export const WORKSPACES: WorkspaceDef[] = [
     items: [
       { path: '/lab', title: 'Lab home', icon: 'flask', group: 'Research' },
       { path: '/lab/evidence', title: 'Four objectives and results', icon: 'chart', group: 'Research' },
+      { path: '/lab/demo', title: 'Demo walkthrough', icon: 'chart', group: 'Research' },
+      { path: '/lab/checks', title: 'Checks and studies', icon: 'scan', group: 'Research' },
       { path: '/platform/twin', title: 'Digital twin', icon: 'network', group: 'Research', roles: READ_ALL },
       { path: '/platform/twin3d', title: '3D digital twin', icon: 'boxes', group: 'Research', roles: [...READ_ALL, 'researcher'] },
       { path: '/platform/integrity', title: 'Integrity', icon: 'shield', group: 'Research', roles: ['admin', 'auditor'] },

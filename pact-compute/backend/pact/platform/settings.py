@@ -32,6 +32,8 @@ DEFAULTS = {
     'monitoring': {'idle_warn_minutes': 15, 'idle_crit_minutes': 45, 'idle_reclaim': False, 'temp_warn': 83, 'temp_crit': 90,
                    'webhook_url': None},
     'verification': {'challenge_every_s': 900, 'challenge_rows': 8, 'reexecution_base_rate': 0.05, 'charge_unverified': False},
+    # Price per accepted unit in the real wallets. Stays off until work_ledger.readiness passes every check.
+    'work_billing': {'enabled': False, 'canary_projects': [], 'approvals': {'finance': None, 'owner': None}},
     # Carbon = metered GPU energy x PUE x grid intensity. The default intensity is an approximate global average and is
     # labelled as such in every report; set your own grid's figure (and source) here.
     'energy': {'grid_g_per_kwh': 475.0, 'grid_source': 'approximate global average; set your grid figure', 'pue': 1.0},

@@ -5,7 +5,7 @@ Timestamps are Unix seconds (float), as in the rest of the project. Credit amoun
 """
 import time
 
-from sqlalchemy import JSON, Boolean, Float, ForeignKey, Index, Integer, String, Text, UniqueConstraint
+from sqlalchemy import JSON, BigInteger, LargeBinary, Boolean, Float, ForeignKey, Index, Integer, String, Text, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column
 
 from ..db import Base, uid
@@ -528,3 +528,163 @@ class Agreement(Base):
     trace: Mapped[list] = mapped_column(JSON, default=list)
     findings: Mapped[dict | None] = mapped_column(JSON)
     created_at: Mapped[float] = mapped_column(Float, default=time.time)
+
+
+class ShadowEntry(Base):
+    """Append-only sandbox entries. Never included in project wallet balances."""
+    __tablename__ = 'p_shadow_entries'
+    id: Mapped[str] = mapped_column(String(32), primary_key=True, default=uid)
+    org_id: Mapped[str] = mapped_column(String(32))
+    project_id: Mapped[str] = mapped_column(String(32))
+    workload_id: Mapped[str] = mapped_column(ForeignKey('p_workloads.id'))
+    actor_id: Mapped[str] = mapped_column(String(32))
+    created_at: Mapped[float] = mapped_column(Float, default=time.time)
+    refunded: Mapped[int] = mapped_column(Integer)
+    payload: Mapped[dict] = mapped_column(JSON)
+    digest: Mapped[str] = mapped_column(String(64))
+    __table_args__ = (UniqueConstraint('workload_id', 'refunded', name='uq_shadow_prefix'),)
+
+
+class EmbeddingShard(Base):
+    __tablename__ = 'p_embedding_shards'
+    workload_id: Mapped[str] = mapped_column(ForeignKey('p_workloads.id'), primary_key=True)
+    fence: Mapped[int] = mapped_column(Integer, primary_key=True)
+    content: Mapped[bytes] = mapped_column(LargeBinary)
+
+
+# ---------------------------------------------------------------- useful-work contracts (migration 0013)
+
+class WorkContract(Base):
+    """A signed per-unit tariff. Sandbox contracts never touch a wallet; see pact.platform.work_ledger."""
+    __tablename__ = 'p_work_contracts'
+    __table_args__ = (UniqueConstraint('org_id', 'request_id', name='uq_work_request'), Index('ix_p_work_contracts_org', 'org_id', 'created_at'))
+    id: Mapped[str] = mapped_column(String(32), primary_key=True, default=uid)
+    org_id: Mapped[str] = mapped_column(String(32))
+    project_id: Mapped[str] = mapped_column(String(32), index=True)
+    namespace: Mapped[str] = mapped_column(String(10))  # sandbox canary
+    workload_id: Mapped[str | None] = mapped_column(String(32), index=True)
+    agreement_id: Mapped[str | None] = mapped_column(String(32))
+    buyer_member_id: Mapped[str] = mapped_column(String(32))
+    producer_member_id: Mapped[str] = mapped_column(String(32), index=True)
+    tariff: Mapped[dict] = mapped_column(JSON)
+    tariff_digest: Mapped[str] = mapped_column(String(64))
+    provenance: Mapped[str] = mapped_column(String(12))  # real simulated replay fixture
+    request_id: Mapped[str | None] = mapped_column(String(64))
+    state: Mapped[str] = mapped_column(String(12))  # proposed active closed disputed cancelled
+    outcome: Mapped[str | None] = mapped_column(String(12))
+    signatures: Mapped[list] = mapped_column(JSON)
+    attempts: Mapped[list] = mapped_column(JSON)
+    trace: Mapped[list] = mapped_column(JSON)
+    hold: Mapped[dict | None] = mapped_column(JSON)
+    settlement: Mapped[dict | None] = mapped_column(JSON)
+    settled_units: Mapped[int] = mapped_column(Integer, default=0)
+    created_at: Mapped[float] = mapped_column(Float, default=time.time)
+    closed_at: Mapped[float | None] = mapped_column(Float)
+
+
+class WorkEvidence(Base):
+    __tablename__ = 'p_work_evidence'
+    __table_args__ = (UniqueConstraint('contract_id', 'fence', 'seq', name='uq_work_evidence'),)
+    id: Mapped[str] = mapped_column(String(32), primary_key=True, default=uid)
+    org_id: Mapped[str] = mapped_column(String(32))
+    project_id: Mapped[str] = mapped_column(String(32))
+    contract_id: Mapped[str] = mapped_column(ForeignKey('p_work_contracts.id'))
+    workload_id: Mapped[str | None] = mapped_column(String(32))
+    fence: Mapped[int] = mapped_column(Integer)
+    seq: Mapped[int] = mapped_column(Integer)
+    node: Mapped[str | None] = mapped_column(String(32))  # pseudonym, stable within one contract
+    tariff_digest: Mapped[str] = mapped_column(String(64))
+    start: Mapped[int] = mapped_column(Integer)
+    end: Mapped[int] = mapped_column(Integer)
+    body: Mapped[dict] = mapped_column(JSON)
+    body_digest: Mapped[str] = mapped_column(String(64))
+    disposition: Mapped[str] = mapped_column(String(10))  # accepted deferred rejected
+    reason: Mapped[str] = mapped_column(String(24))
+    accepted_units: Mapped[int] = mapped_column(Integer, default=0)
+    review: Mapped[dict | None] = mapped_column(JSON)
+    at: Mapped[float] = mapped_column(Float, default=time.time)
+
+
+class WorkUnit(Base):
+    """One economic unit, payable once across every attempt of a contract."""
+    __tablename__ = 'p_work_units'
+    contract_id: Mapped[str] = mapped_column(ForeignKey('p_work_contracts.id'), primary_key=True)
+    unit: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=False)
+    evidence_id: Mapped[str] = mapped_column(ForeignKey('p_work_evidence.id'))
+    state: Mapped[str] = mapped_column(String(10))  # accepted disputed refunded
+
+
+class WorkPosting(Base):
+    """Append-only, hash-chained journal per organisation and namespace. Transactions sum to zero."""
+    __tablename__ = 'p_work_postings'
+    __table_args__ = (UniqueConstraint('org_id', 'namespace', 'seq', name='uq_work_posting_seq'),
+                      Index('ix_p_work_postings_account', 'org_id', 'namespace', 'account'))
+    id: Mapped[str] = mapped_column(String(32), primary_key=True, default=uid)
+    seq: Mapped[int] = mapped_column(Integer)
+    tx: Mapped[str] = mapped_column(String(32))
+    org_id: Mapped[str] = mapped_column(String(32))
+    namespace: Mapped[str] = mapped_column(String(10))
+    contract_id: Mapped[str | None] = mapped_column(String(32), index=True)
+    account: Mapped[str] = mapped_column(String(60))
+    kind: Mapped[str] = mapped_column(String(12))
+    amount_mc: Mapped[int] = mapped_column(BigInteger)
+    held_mc: Mapped[int] = mapped_column(BigInteger)
+    key: Mapped[str] = mapped_column(String(160), unique=True)
+    links: Mapped[dict | None] = mapped_column(JSON)
+    actor_id: Mapped[str | None] = mapped_column(String(32))
+    at: Mapped[float] = mapped_column(Float)
+    prev: Mapped[str | None] = mapped_column(String(64))
+    digest: Mapped[str] = mapped_column(String(64))
+
+
+class BoardWindow(Base):
+    """Board energy of one metered window on a card that other work may share. `energy_j` is the whole board's reading,
+    so overlapping windows describe the same joules; metering.board_energy counts them once."""
+    __tablename__ = 'p_board_windows'
+    __table_args__ = (Index('ix_p_board_windows_org', 'org_id', 'start'),)
+    workload_id: Mapped[str] = mapped_column(String(32), primary_key=True)
+    gpu_id: Mapped[str] = mapped_column(String(64), primary_key=True)
+    start: Mapped[float] = mapped_column(Float, primary_key=True)
+    end: Mapped[float] = mapped_column(Float)
+    org_id: Mapped[str] = mapped_column(String(32))
+    project_id: Mapped[str] = mapped_column(String(32))
+    member_id: Mapped[str] = mapped_column(String(32))
+    energy_j: Mapped[float] = mapped_column(Float)
+
+
+class InputSet(Base):
+    """Images one person uploaded for one job: a digest-bound manifest, consent for named machines, and an expiry."""
+    __tablename__ = 'p_input_sets'
+    __table_args__ = (UniqueConstraint('member_id', 'request_id', name='uq_input_request'), Index('ix_p_input_sets_org_expiry', 'org_id', 'state', 'expires_at'))
+    id: Mapped[str] = mapped_column(String(32), primary_key=True, default=uid)
+    org_id: Mapped[str] = mapped_column(String(32))
+    project_id: Mapped[str] = mapped_column(String(32))
+    member_id: Mapped[str] = mapped_column(String(32))
+    request_id: Mapped[str | None] = mapped_column(String(64))
+    state: Mapped[str] = mapped_column(String(10))  # ready withdrawn expired
+    task: Mapped[str] = mapped_column(String(16))
+    manifest: Mapped[dict] = mapped_column(JSON)
+    digest: Mapped[str] = mapped_column(String(64))
+    consent: Mapped[dict | None] = mapped_column(JSON)
+    batch_id: Mapped[str | None] = mapped_column(String(32))
+    created_at: Mapped[float] = mapped_column(Float)
+    expires_at: Mapped[float] = mapped_column(Float)
+
+
+class InputFile(Base):
+    __tablename__ = 'p_input_files'
+    set_id: Mapped[str] = mapped_column(ForeignKey('p_input_sets.id'), primary_key=True)
+    row: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=False)
+    name: Mapped[str] = mapped_column(String(100))
+    source_sha256: Mapped[str] = mapped_column(String(64))
+    content: Mapped[bytes | None] = mapped_column(LargeBinary)  # None once expired or withdrawn
+
+
+class FileOutput(Base):
+    """The validated output file of one attempt."""
+    __tablename__ = 'p_file_outputs'
+    workload_id: Mapped[str] = mapped_column(ForeignKey('p_workloads.id'), primary_key=True)
+    fence: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=False)
+    sha256: Mapped[str] = mapped_column(String(64))
+    content: Mapped[bytes] = mapped_column(LargeBinary)
+    created_at: Mapped[float] = mapped_column(Float)

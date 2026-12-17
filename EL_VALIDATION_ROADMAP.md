@@ -1,5 +1,14 @@
 # PACT Compute · implementation and evidence plan
 
+## Mandatory three-laptop demo gate
+
+Every subsequent handoff must carry this gate forward. Sashank, Nithesh and Sohan each run pact-demo.cmd independently. Follow [DEMO_MASTER_GUIDE.md](DEMO_MASTER_GUIDE.md). Record the revision, UTC interval, hardware, failures and redacted evidence separately per presenter. Shared access is web-only with individual accounts. Keep Nithesh's T07, T10 and T25 validation separate.
+
+- [x] Added isolated local and replay profiles, a shared server profile, private browser join, diagnostics, profile stop and archive reset. Local API smoke on this development machine verified five sign-ins per profile, seven seeded workloads, one proposal and four archive series after restart.
+- [ ] Each presenter verifies admin, producer, consumer and reviewer paths, GPU slicing and clustering, billing, verification, research replay and disconnected use.
+- [ ] Rehearse host transfer with a single writer and original device identities. Validate eligible local file inference under owner limits. GTX 1650 remains monitor-only.
+
+
 **Added feature proposal** · [Cluster and slicing lab](#12-cluster-and-slicing-lab) covers physical, simulated and hybrid modes, live telemetry, an OpenB placement experiment and T21–T27.
 17 December 2026 · Release scope for the three-laptop lab and the independent scheduler study
 
@@ -8,6 +17,46 @@
 Start with [the measured report](pact-compute/frontend/physical-study.html), [original 23 sections](EL_UPGRADE_PLAN.md), [earlier audit](EL_IMPLEMENTATION_AUDIT.md), [team roles](TEAM_EL_HANDOFF.md) and [3060 procedure](TEAMMATE_B_HANDOFF.md). Project paths below are relative to pact-compute unless marked as repository evidence. This document extends the original specifications. Where evidence conflicts, the narrower measured claim wins.
 
 A checked item means the named artifact or observation exists. An unchecked item needs implementation or repeatable acceptance. For every closure attach commit, operator, UTC range, inputs, environment, commands, redacted outputs, counterexample, tests and rollback. Sohan owns host, experience, billing walkthrough and results. Nithesh leads thermal and sensor work. Sashank leads KAI and deployment. All three review replay, calibration and cross-device claims. These are proposed work assignments following the team handoff.
+
+- [x] Offline implementation - Probe duration and owner guard. The quote and submit paths validate version 1 duration_s (1-60 seconds, default 12). The agent checks the allocation again. Set PACT_OWNER_TEMP_C only from the device owner's limit before starting the updated agent. Without it the optional temperature watchdog is off. With it, missing or stale readings during work, thermal slowdown or reaching the limit latch a stop until manual inspection and restart. Test with pytest tests/test_el_guard.py tests/test_platform_estimate.py. No physical acceptance yet. Keep new runs disabled until worker versions, stop latency and owner clearance are confirmed.
+
+- [x] Offline implementation - Matched-demand diagnostics. Run python scripts/compare_s2.py from pact-compute. See reports/s2/2026-12-17.md for strict outcome counts and pending ages. The twin-validation study separately groups some failures with waits. No extra seed or binding data is inferred. Remote research uses the web console only. Test with pytest tests/test_el_replay.py tests/test_results_registry.py. T17, T18 and T20 remain partial.
+
+- [x] Offline implementation - Integrated calibration and carbon scenarios. Merged the calibration-carbon branch into the local integration branch alongside the 3D timeline. Run pytest tests/test_calibration_carbon.py tests/test_results_registry.py. See reports/calibration/validation.md and reports/carbon/carbon-eval.md. The 20-seed GB scenario is distinct from the five-seed paper study. Device generalization, local emissions and T11 live validation remain open.
+
+- [x] Offline implementation - Bill trace and replay compatibility. The authenticated job verification view now includes the submission quote, ledger entries, release, non-verified charges and dispute states. Embedding workers bind input order, model, precision, seed and batch size to signed results. Unmatched manifests or counts cannot clear a new physical embedding replay. Numeric comparison still samples the summary. Test with pytest tests/test_el_guard.py tests/test_platform_reexecution.py tests/test_platform_estimate.py. T06 physical validation and T01-T04 unit settlement remain open.
+
+- [x] Offline implementation - Transactional synthetic batch admission. In Request a GPU preview row ranges and combined holds. The API rolls back all holds on partial failure and refuses repeated group IDs. Physical workers require local opt-in and a thermal guard. See DEMO_MASTER_GUIDE.md. Run pytest tests/test_platform_estimate.py. T23 remains open for signed aggregate outputs and measured overlap. No physical placement was attempted.
+
+- [x] Offline implementation - Non-posting accepted-row tariff. Work tariff replay uses integer millicents and a versioned quote, deduplicates ranges and linked refund rows, and reports unbalanced inputs as errors. The results page shows the 120-row fixture and verification shows eligibility. Test with pytest tests/test_work_tariff.py. T01-T04 and T26 remain open for persistent signed contracts, fault injection and concurrent posting. Live wallet settlement remains time-based.
+
+- [x] Offline implementation - T21 OpenB placement comparison. Results shows digest-checked admission snapshots and a disjoint chronological simulation with modelled memory. Run tests/test_slice_study.py. Physical slicing and throughput validation remain pending. Retest all three demo modes on each laptop.
+
+- [x] Offline implementation - Batch coverage and cost rollup. Open a shard for ordered ranges, original-job charges and disputed amounts. Complete physical manifests require signed result references. These do not transfer files or prove independent verification. Test with tests/test_platform_estimate.py. Validate all three modes per presenter.
+
+- [x] Offline implementation - Local rehearsal checks. Option 9 checks each running independent or replay demo. Both passed on one laptop. Each presenter must still run all three modes and record individual results. Added SQLite test teardown to release pooled files on Windows.
+
+- [x] Offline implementation - Section 12 cluster workspace. My compute now links to Cluster and slicing with batch activity, quotes, shard links, OpenB scenarios and historical replay. Browser coverage submits two simulated half shares. Physical sharing, coordinated starts and same-demand live comparisons remain open. Rehearse all three modes on each laptop.
+
+- [x] Offline implementation - Agent monitor-only gate. The platform agent skips warm-up, starts and challenge execution on GTX 1650 and defaults 3060 and 4050 to monitoring without an owner limit. Guarded starts require valid temperature and throttle telemetry. Nithesh must independently validate T07, T10 and T25. No hardware signoff. Validate all three modes per presenter.
+
+- [x] Offline implementation - T22 cooperative time-sharing simulator. Cluster and slicing models two backlogged jobs with 1 to 1 and 3 to 1 weights. View per-quantum overruns, switching costs and normalized service. The browser rehearsal uses two simulated nodes for the separate half-share request. Physical enforcement and isolation tests remain open. Rehearse all three modes per presenter.
+
+- [x] Offline implementation - Integration regression checkpoint. See [protocol status](EL_INTEGRATION_STATUS.md) for all 27 open acceptance gates. Backend pytest through 0418730 passed 1063 with 12 skipped and one Starlette deprecation warning. Frontend through d187c4a passed 89 unit tests and build. All 23 console browser tests passed before the final sharing control addition and the extended cluster test passed afterward. Launcher option 9 passed on both isolated profiles here. Each presenter still needs to validate all three modes.
+
+- [x] Offline implementation - Persistent work journal sandbox. Migration 0011 adds append-only close and linked cumulative refund entries. Inspect an embedding job in Workloads. SQLite concurrency, interruption and tamper tests passed. Disposable PostgreSQL 16 upgrade, empty downgrade, upgrade and five integration tests passed. No wallet cutover or signed tariff agreement. Rehearse all three modes per presenter.
+
+- [x] Offline implementation - T06 physical replay acceptance. Equivalent summaries with different file digests now abstain. Automatic embedding acceptance checks the manifest, summary hash, full artifact digest and unique agent keys, nodes and GPU UUIDs across all votes. Forty-four targeted tests passed. Worker claims still need artifact retrieval and hardware validation. Rehearse all three demos per member.
+
+- [x] Offline implementation - Browser billing regression. All 24 console tests passed including a 12-row simulated job and a persistent five-row reversal after reload. The isolated backend run on the journal revision passed 1067 with 12 skipped. Repeat independent, shared and replay rehearsals on every laptop.
+
+- [x] Offline implementation - T23 generated shard transport. Migration 0012 stores bounded synthetic embedding files by job and fence. The server validates digest, layout and numerical summary. The submitter or admin can download the ordered NPY after independent agreement. Four fixture tests include two signed synthetic reports, stale attempts and access denial. User-supplied inputs and live validation remain pending. Rehearse all three modes per member.
+
+- [x] Offline implementation - Physical group readiness barrier. Original physical shards require admission, distinct pinned devices, fresh polls and rechecked eligibility before release. Unreleased batches time out after 30 seconds. Independent verification has its own scheduling path. Actual application start skew and overlapping service remain unmeasured. Retest all three modes per laptop.
+
+- [x] Offline implementation - T20 offline overlap and mixed-load checks. Run python scripts/check_t20.py on a redacted evidence JSON as described in DEMO_MASTER_GUIDE.md. Duplicate identities, gaps, missing telemetry and short overlap cannot establish physical coverage. The short admin probe is insufficient for the study. No new physical results. Each presenter still validates independent, shared and replay modes.
+
+- [x] Offline implementation - Regression and demo isolation. The full backend through 7c89000 passed 1076 tests with 12 skipped and one Starlette warning. The subsequent T20 and guard selection passed 38. PostgreSQL 16 passed five integration tests through migration 0012. The console passed 89 unit tests, build and 24 browser tests. Independent, replay and shared loopback profiles each passed five sign-ins with separate local secrets. Shared publication, actual host transfer and three individual laptop rehearsals remain pending.
 
 ## 1. Test register first
 

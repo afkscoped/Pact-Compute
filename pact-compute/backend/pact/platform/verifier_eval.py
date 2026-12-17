@@ -184,7 +184,7 @@ def trial(rng, case, attacker, cpu_ms, cpu_passport, keys):
         'L6': l6_sampled and not done_work,  # honest re-run disagrees only when the original did not do the work
     }
     thermal = {c['service'].split('_', 1)[1]: c['exit_code'] for c in checks(0, samples)}['thermal']
-    return {'flags': flags, 'g2_thermal_alert': thermal in (1, 2), 'claimed': claimed, 'actual': actual, 'template': template,
+    return {'flags': flags, 'retest': verification.passport_check(claimed, pp)['status'] == 'retest', 'g2_thermal_alert': thermal in (1, 2), 'claimed': claimed, 'actual': actual, 'template': template,
             'challenge_ms': round(challenge, 1), 'deadline_ms': deadline}
 
 

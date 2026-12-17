@@ -134,7 +134,11 @@ def cmd_benchmark(args):
     from .gpu import Probe, benchmark
     results = []
     probe = Probe()
-    for g in probe.inventory()['gpus']:
+    from .guard import monitor_only
+    devices = probe.inventory()['gpus']
+    if monitor_only(devices, os.getenv('PACT_OWNER_TEMP_C')):
+        raise SystemExit('Monitor-only inventory. No benchmark or passport changes.')
+    for g in devices:
         before = probe.sample()
         r = benchmark(g['index'])
         samples = [s for s in before + probe.sample() if s['index'] == g['index']]
@@ -183,9 +187,22 @@ def cmd_run(args):
     key, _ = node_key()
     workdir = HOME / 'work'
     workdir.mkdir(parents=True, exist_ok=True)
-    executor = Executor(workdir, lambda digest: key.sign(digest.encode()).hex())
+    from .files import Files
+    private = os.getenv('PACT_ALLOW_PRIVATE_FILES') == '1' and bool(os.getenv('PACT_OWNER_TEMP_C'))  # the owner opts in, with a thermal limit
+    executor = Executor(workdir, lambda digest: key.sign(digest.encode()).hex(), Files(cfg['server'], cfg['node_token']) if private else None)
     probe = Probe()
-    if not prepare_cuda([g['index'] for g in probe.inventory()['gpus']]):
+    from .guard import Guard, monitor_only
+    devices = probe.inventory()['gpus']
+    limit = os.getenv('PACT_OWNER_TEMP_C')
+    guard = Guard(limit) if limit else None
+    restricted = monitor_only(devices, limit)
+    if not restricted and guard:
+        captured = time.monotonic()
+        guard.observe(probe.sample(), captured)
+        restricted = bool(guard.reason([g['index'] for g in devices], time.monotonic()))
+    if restricted:
+        print('Monitor only. No CUDA warm-up, workloads or challenges. Check device, permission and telemetry.')
+    elif not prepare_cuda([g['index'] for g in devices]):
         raise SystemExit('CUDA is unavailable: run doctor and install a compatible CUDA PyTorch build before accepting work.')
     samples, lock = deque(maxlen=600), threading.Lock()
     from .health import HealthProbe
@@ -194,6 +211,24 @@ def cmd_run(args):
 
     from .metrics import record
 
+    def watchdog():
+        while not stop.wait(0.25):
+            try:
+                reclaimed = load().get('reclaimed', False)
+            except (OSError, ValueError):
+                reclaimed = True
+            for task in list(executor.tasks.values()):
+                if task.finished:
+                    continue
+                reason = 'Owner reclaim' if reclaimed else None
+                if guard:
+                    reason = guard.reason(task.spec.get('gpu_indices'), time.monotonic(), running=True) or reason
+                if reason:
+                    task.message = reason
+                    task.request_stop(0)
+
+    threading.Thread(target=watchdog, daemon=True).start()
+
     def sampler():
         failures = 0
         report_at = 0.0
@@ -201,6 +236,8 @@ def cmd_run(args):
             started = time.monotonic()
             try:
                 rows = executor.annotate_processes(probe.sample())
+                if guard:
+                    guard.observe(rows, started)
                 health.observe(rows)
                 with lock:
                     samples.extend(rows)
@@ -242,9 +279,15 @@ def cmd_run(args):
                 batch = list(samples)
                 samples.clear()
             body = {'clock': time.time(), 'rtt_ms': rtt, 'telemetry': batch, 'workloads': executor.reports(),
-                    'reclaimed': bool(cfg.get('reclaimed'))}
+                    'reclaimed': bool(restricted or cfg.get('reclaimed') or (guard and guard.incident))}
             if first:
                 body['inventory'] = probe.inventory()
+                if not restricted and guard and os.getenv('PACT_ALLOW_EMBEDDING_GROUPS') == '1':
+                    body['inventory']['guarded_embeddings'] = guard.limit
+                if not restricted and guard and os.getenv('PACT_ALLOW_RESEARCH_MIX') == '1':
+                    body['inventory']['guarded_mix'] = guard.limit
+                if not restricted and guard and private:
+                    body['inventory']['private_files'] = True
                 # Unmeasured passports still finish burn-in; the platform then uses catalogue estimates and lower trust.
                 body['passport'] = cfg.get('passport') or [{'index': g['index'], 'measured': False} for g in body['inventory']['gpus']]
                 body['checks'] = passive_checks(workdir) + health.results()
@@ -265,10 +308,19 @@ def cmd_run(args):
                 if command['type'] == 'start':
                     spec = command['workload']
                     print(f'start {spec["name"]} ({spec["template"]}) on GPU {spec["gpu_indices"]} attempt fence {spec["fence"]}')
-                    executor.start(spec)
+                    reason = guard.reason(spec['gpu_indices'], time.monotonic()) if guard else None
+                    if spec.get('params', {}).get('group_version') and (
+                            not guard or os.getenv('PACT_ALLOW_EMBEDDING_GROUPS') != '1'):
+                        reason = 'Owner has not enabled guarded embedding groups'
+                    if spec.get('params', {}).get('research_mix') and (
+                            not guard or os.getenv('PACT_ALLOW_RESEARCH_MIX') != '1'):
+                        reason = 'Owner has not enabled monitored research probes'
+                    executor.start(spec, refusal='Owner reclaim' if restricted or load().get('reclaimed') else reason)
                 elif command['type'] == 'stop':
                     executor.stop(command['id'], command.get('fence'), command.get('grace_s', 30))
                 elif command['type'] == 'challenge' and command['id'] not in busy_challenges:
+                    if restricted or load().get('reclaimed') or (guard and guard.reason([command.get('gpu_index', 0)], time.monotonic())):
+                        continue
                     busy_challenges.add(command['id'])
                     threading.Thread(target=answer, args=(command,), daemon=True).start()
             time.sleep(max(0.5, args.interval - (time.perf_counter() - started)))

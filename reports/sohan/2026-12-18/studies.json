@@ -1,0 +1,670 @@
+{
+  "questions": [
+    {
+      "id": "RQ1",
+      "question": "Can layered checks detect dishonesty cheaply?",
+      "status": "partial",
+      "provenance": "modelled evidence, real checks, archived processor timings",
+      "answer": "814 of 1200 modelled cheating cases were flagged and 0 of 200 honest ones. A node that copies every reading is caught only by a repeat on another machine, or not at all.",
+      "metrics": [
+        {
+          "name": "Detected",
+          "count": 814,
+          "of": 1200,
+          "rate": 0.678,
+          "ci95": [
+            0.651,
+            0.704
+          ]
+        },
+        {
+          "name": "False flags, honest GPU",
+          "count": 0,
+          "of": 200,
+          "rate": 0.0,
+          "ci95": [
+            0.0,
+            0.019
+          ]
+        },
+        {
+          "name": "Asked to measure again, hot GPU",
+          "count": 114,
+          "of": 200
+        }
+      ],
+      "pending": "False-alarm rates on labelled sessions from all three laptops (T07)."
+    },
+    {
+      "id": "RQ2",
+      "question": "What do rules cost?",
+      "status": "answered in simulation",
+      "provenance": "simulated queue with 4 GPUs, the real rule checks",
+      "answer": "Enforcement allowed 0 rule-breaking starts; without it there were 414 in 1600 requests. The daytime limit alone changed the mean wait of allowed work by +0.20 h. The total wait fell by 3.4 h, only because refused jobs left the queue.",
+      "metrics": [
+        {
+          "name": "Unsafe starts, shadow",
+          "count": 414,
+          "of": 1600,
+          "ci95": [
+            0.238,
+            0.281
+          ]
+        },
+        {
+          "name": "Unsafe starts, static",
+          "count": 144,
+          "of": 1600,
+          "ci95": [
+            0.077,
+            0.105
+          ]
+        },
+        {
+          "name": "Unsafe starts, enforced",
+          "count": 0,
+          "of": 1600,
+          "ci95": [
+            0.0,
+            0.002
+          ]
+        },
+        {
+          "name": "Wait change from the daytime limit (h)",
+          "value": 0.1976,
+          "ci95": [
+            0.0485,
+            0.3802
+          ]
+        }
+      ],
+      "pending": "Waits on the live queue with real users."
+    },
+    {
+      "id": "RQ3",
+      "question": "Can automata detect coordinated pricing?",
+      "status": "answered in simulation",
+      "provenance": "simulated markets",
+      "answer": "With probing: 5 of 6 coordinated agents found and 0 false flags in 7. The simpler price-drop test did as well here (5 found, 0 false). From logs alone: 0 found.",
+      "metrics": [
+        {
+          "name": "markup F1",
+          "value": 0.625
+        },
+        {
+          "name": "impulse F1",
+          "value": 0.9091
+        },
+        {
+          "name": "active F1",
+          "value": 0.9091
+        },
+        {
+          "name": "passive F1",
+          "value": 0.0
+        }
+      ],
+      "pending": "Real producers. Probing them would need their consent."
+    },
+    {
+      "id": "RQ4",
+      "question": "Can dispatch improve energy outcomes?",
+      "status": "partial",
+      "provenance": "simulated jobs on recorded Great Britain grid data (October 2025)",
+      "answer": "Waiting for cleaner half hours cut modelled grams by 6.4% and added 2.2 h of delay. It does not reduce joules.",
+      "metrics": [
+        {
+          "name": "Grams saved, forecast (%)",
+          "value": 6.36,
+          "ci95": [
+            4.9804,
+            7.6913
+          ]
+        },
+        {
+          "name": "Grams saved, oracle (%)",
+          "value": 7.67,
+          "ci95": [
+            6.1649,
+            9.0605
+          ]
+        }
+      ],
+      "pending": "Power caps need owner approval and a rollback test on real hardware. No local grid measurement exists."
+    },
+    {
+      "id": "RQ5",
+      "question": "Does the twin predict reality?",
+      "status": "partial",
+      "provenance": "archived KAI on simulated GPUs; measured power on two laptop GPUs",
+      "answer": "On 607 identical jobs the twin started 413 and real KAI 401. Held-out power was off by 16% on later runs of a known GPU.",
+      "metrics": [
+        {
+          "name": "Jobs finished, KAI",
+          "count": 230,
+          "of": 607
+        },
+        {
+          "name": "Jobs finished, twin",
+          "count": 240,
+          "of": 607
+        }
+      ],
+      "pending": "KAI scheduling real GPUs, and power on a GPU model that was never fitted."
+    }
+  ],
+  "single": {
+    "L1": {
+      "layers": [
+        "L1"
+      ],
+      "detected": {
+        "count": 309,
+        "of": 1200,
+        "rate": 0.258,
+        "ci95": [
+          0.234,
+          0.283
+        ]
+      },
+      "false_flags": {
+        "count": 0,
+        "of": 200,
+        "rate": 0.0,
+        "ci95": [
+          0.0,
+          0.019
+        ]
+      },
+      "hot_gpu_flags": {
+        "count": 0,
+        "of": 200,
+        "rate": 0.0,
+        "ci95": [
+          0.0,
+          0.019
+        ]
+      },
+      "abstained_hot_gpu": {
+        "count": 114,
+        "of": 200
+      },
+      "only_by_chance": 0
+    },
+    "L2": {
+      "layers": [
+        "L2"
+      ],
+      "detected": {
+        "count": 400,
+        "of": 1200,
+        "rate": 0.333,
+        "ci95": [
+          0.307,
+          0.361
+        ]
+      },
+      "false_flags": {
+        "count": 0,
+        "of": 200,
+        "rate": 0.0,
+        "ci95": [
+          0.0,
+          0.019
+        ]
+      },
+      "hot_gpu_flags": {
+        "count": 0,
+        "of": 200,
+        "rate": 0.0,
+        "ci95": [
+          0.0,
+          0.019
+        ]
+      },
+      "abstained_hot_gpu": {
+        "count": 0,
+        "of": 200
+      },
+      "only_by_chance": 0
+    },
+    "L3": {
+      "layers": [
+        "L3"
+      ],
+      "detected": {
+        "count": 448,
+        "of": 1200,
+        "rate": 0.373,
+        "ci95": [
+          0.346,
+          0.401
+        ]
+      },
+      "false_flags": {
+        "count": 0,
+        "of": 200,
+        "rate": 0.0,
+        "ci95": [
+          0.0,
+          0.019
+        ]
+      },
+      "hot_gpu_flags": {
+        "count": 0,
+        "of": 200,
+        "rate": 0.0,
+        "ci95": [
+          0.0,
+          0.019
+        ]
+      },
+      "abstained_hot_gpu": {
+        "count": 0,
+        "of": 200
+      },
+      "only_by_chance": 0
+    },
+    "L4": {
+      "layers": [
+        "L4"
+      ],
+      "detected": {
+        "count": 0,
+        "of": 1200,
+        "rate": 0.0,
+        "ci95": [
+          0.0,
+          0.003
+        ]
+      },
+      "false_flags": {
+        "count": 0,
+        "of": 200,
+        "rate": 0.0,
+        "ci95": [
+          0.0,
+          0.019
+        ]
+      },
+      "hot_gpu_flags": {
+        "count": 0,
+        "of": 200,
+        "rate": 0.0,
+        "ci95": [
+          0.0,
+          0.019
+        ]
+      },
+      "abstained_hot_gpu": {
+        "count": 0,
+        "of": 200
+      },
+      "only_by_chance": 0
+    },
+    "L5": {
+      "layers": [
+        "L5"
+      ],
+      "detected": {
+        "count": 200,
+        "of": 1200,
+        "rate": 0.167,
+        "ci95": [
+          0.147,
+          0.189
+        ]
+      },
+      "false_flags": {
+        "count": 0,
+        "of": 200,
+        "rate": 0.0,
+        "ci95": [
+          0.0,
+          0.019
+        ]
+      },
+      "hot_gpu_flags": {
+        "count": 0,
+        "of": 200,
+        "rate": 0.0,
+        "ci95": [
+          0.0,
+          0.019
+        ]
+      },
+      "abstained_hot_gpu": {
+        "count": 0,
+        "of": 200
+      },
+      "only_by_chance": 0
+    },
+    "L6": {
+      "layers": [
+        "L6"
+      ],
+      "detected": {
+        "count": 413,
+        "of": 1200,
+        "rate": 0.344,
+        "ci95": [
+          0.318,
+          0.372
+        ]
+      },
+      "false_flags": {
+        "count": 0,
+        "of": 200,
+        "rate": 0.0,
+        "ci95": [
+          0.0,
+          0.019
+        ]
+      },
+      "hot_gpu_flags": {
+        "count": 0,
+        "of": 200,
+        "rate": 0.0,
+        "ci95": [
+          0.0,
+          0.019
+        ]
+      },
+      "abstained_hot_gpu": {
+        "count": 0,
+        "of": 200
+      },
+      "only_by_chance": 413
+    }
+  },
+  "without": {
+    "L1": {
+      "layers": [
+        "L2",
+        "L3",
+        "L4",
+        "L5",
+        "L6"
+      ],
+      "detected": {
+        "count": 753,
+        "of": 1200,
+        "rate": 0.627,
+        "ci95": [
+          0.6,
+          0.654
+        ]
+      },
+      "false_flags": {
+        "count": 0,
+        "of": 200,
+        "rate": 0.0,
+        "ci95": [
+          0.0,
+          0.019
+        ]
+      },
+      "hot_gpu_flags": {
+        "count": 0,
+        "of": 200,
+        "rate": 0.0,
+        "ci95": [
+          0.0,
+          0.019
+        ]
+      },
+      "abstained_hot_gpu": {
+        "count": 0,
+        "of": 200
+      },
+      "only_by_chance": 105
+    },
+    "L2": {
+      "layers": [
+        "L1",
+        "L3",
+        "L4",
+        "L5",
+        "L6"
+      ],
+      "detected": {
+        "count": 713,
+        "of": 1200,
+        "rate": 0.594,
+        "ci95": [
+          0.566,
+          0.622
+        ]
+      },
+      "false_flags": {
+        "count": 0,
+        "of": 200,
+        "rate": 0.0,
+        "ci95": [
+          0.0,
+          0.019
+        ]
+      },
+      "hot_gpu_flags": {
+        "count": 0,
+        "of": 200,
+        "rate": 0.0,
+        "ci95": [
+          0.0,
+          0.019
+        ]
+      },
+      "abstained_hot_gpu": {
+        "count": 114,
+        "of": 200
+      },
+      "only_by_chance": 204
+    },
+    "L3": {
+      "layers": [
+        "L1",
+        "L2",
+        "L4",
+        "L5",
+        "L6"
+      ],
+      "detected": {
+        "count": 814,
+        "of": 1200,
+        "rate": 0.678,
+        "ci95": [
+          0.651,
+          0.704
+        ]
+      },
+      "false_flags": {
+        "count": 0,
+        "of": 200,
+        "rate": 0.0,
+        "ci95": [
+          0.0,
+          0.019
+        ]
+      },
+      "hot_gpu_flags": {
+        "count": 0,
+        "of": 200,
+        "rate": 0.0,
+        "ci95": [
+          0.0,
+          0.019
+        ]
+      },
+      "abstained_hot_gpu": {
+        "count": 114,
+        "of": 200
+      },
+      "only_by_chance": 105
+    },
+    "L4": {
+      "layers": [
+        "L1",
+        "L2",
+        "L3",
+        "L5",
+        "L6"
+      ],
+      "detected": {
+        "count": 814,
+        "of": 1200,
+        "rate": 0.678,
+        "ci95": [
+          0.651,
+          0.704
+        ]
+      },
+      "false_flags": {
+        "count": 0,
+        "of": 200,
+        "rate": 0.0,
+        "ci95": [
+          0.0,
+          0.019
+        ]
+      },
+      "hot_gpu_flags": {
+        "count": 0,
+        "of": 200,
+        "rate": 0.0,
+        "ci95": [
+          0.0,
+          0.019
+        ]
+      },
+      "abstained_hot_gpu": {
+        "count": 114,
+        "of": 200
+      },
+      "only_by_chance": 105
+    },
+    "L5": {
+      "layers": [
+        "L1",
+        "L2",
+        "L3",
+        "L4",
+        "L6"
+      ],
+      "detected": {
+        "count": 814,
+        "of": 1200,
+        "rate": 0.678,
+        "ci95": [
+          0.651,
+          0.704
+        ]
+      },
+      "false_flags": {
+        "count": 0,
+        "of": 200,
+        "rate": 0.0,
+        "ci95": [
+          0.0,
+          0.019
+        ]
+      },
+      "hot_gpu_flags": {
+        "count": 0,
+        "of": 200,
+        "rate": 0.0,
+        "ci95": [
+          0.0,
+          0.019
+        ]
+      },
+      "abstained_hot_gpu": {
+        "count": 114,
+        "of": 200
+      },
+      "only_by_chance": 105
+    },
+    "L6": {
+      "layers": [
+        "L1",
+        "L2",
+        "L3",
+        "L4",
+        "L5"
+      ],
+      "detected": {
+        "count": 709,
+        "of": 1200,
+        "rate": 0.591,
+        "ci95": [
+          0.563,
+          0.618
+        ]
+      },
+      "false_flags": {
+        "count": 0,
+        "of": 200,
+        "rate": 0.0,
+        "ci95": [
+          0.0,
+          0.019
+        ]
+      },
+      "hot_gpu_flags": {
+        "count": 0,
+        "of": 200,
+        "rate": 0.0,
+        "ci95": [
+          0.0,
+          0.019
+        ]
+      },
+      "abstained_hot_gpu": {
+        "count": 114,
+        "of": 200
+      },
+      "only_by_chance": 0
+    }
+  },
+  "all": {
+    "layers": [
+      "L1",
+      "L2",
+      "L3",
+      "L4",
+      "L5",
+      "L6"
+    ],
+    "detected": {
+      "count": 814,
+      "of": 1200,
+      "rate": 0.678,
+      "ci95": [
+        0.651,
+        0.704
+      ]
+    },
+    "false_flags": {
+      "count": 0,
+      "of": 200,
+      "rate": 0.0,
+      "ci95": [
+        0.0,
+        0.019
+      ]
+    },
+    "hot_gpu_flags": {
+      "count": 0,
+      "of": 200,
+      "rate": 0.0,
+      "ci95": [
+        0.0,
+        0.019
+      ]
+    },
+    "abstained_hot_gpu": {
+      "count": 114,
+      "of": 200
+    },
+    "only_by_chance": 105
+  }
+}

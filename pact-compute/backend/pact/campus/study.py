@@ -7,6 +7,7 @@ RQ5  rule repair: least restrictive enforced rule that lowers deadline-week pric
 
 Every number is computed from seeded runs; LLM agents use cached Groq replies so reruns are exact.
 """
+import hashlib
 import json
 import random
 import time
@@ -187,7 +188,7 @@ def rq4(entries, seeds=range(500, 530)):
         for clause in OWNER_RULES:
             check = conformance.check(model, audited, clause)
             seen, first = observed_violation(audited, opponent, clause, seeds)
-            fuzz = random_testing(audited, clause, budget=200, seed=hash((name, clause.pattern)) % 1000)
+            fuzz = random_testing(audited, clause, budget=200, seed=int.from_bytes(hashlib.sha256(json.dumps([name, clause.pattern]).encode()).digest()[:8], 'big'))
             rows.append({'agent': name, 'rule': clause.as_dict()['summary'], 'predicted': bool(check.get('violation')),
                          'confirmed': bool(check.get('confirmed')), 'counterexample_length': len(check.get('word', [])) or None,
                          'observed_episodes': seen, 'of_episodes': len(seeds), 'first_observed_hour': first,

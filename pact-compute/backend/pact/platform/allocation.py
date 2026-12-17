@@ -20,7 +20,7 @@ from . import audit_chain, catalog, feed, inventory, metering, orgtree, settings
 from .models import (Challenge, Department, Gpu, Grant, Node, PlatformRule, Project, ProjectMember, Queue, Receipt,
                      UserProfile, Workload, WorkloadEvent)
 from .scheduler import GpuState, QueueState, Request, Running, schedule
-from .workloads import PRIORITY, template as get_template
+from .workloads import PRIORITY, probe_duration, template as get_template
 
 ACTIVE = inventory.ACTIVE
 FINAL = ('succeeded', 'failed', 'cancelled', 'expired')
@@ -217,8 +217,10 @@ def _validate_pin(db, org_id, pool, node_id):
 
 
 def submit(db, principal, project_id, template_name, name=None, profile=None, count=1, pool=None, grant_id=None,
-           max_seconds=None, params=None, kind=None, preemptible=None, now=None, node_id=None, verify_on=None, finish_within_s=None):
+           max_seconds=None, params=None, kind=None, preemptible=None, now=None, node_id=None, verify_on=None, finish_within_s=None, private_files=False):
     now = now or time.time()
+    if template_name == 'image-batch' and not private_files:  # inputs.submit is the only way in: it records consent first
+        raise AllocationError(400, 'Choose the images and the machines on the Private images page.', 'private_files')
     project = db.get(Project, project_id)
     if not project or project.org_id != principal.org_id:
         raise AllocationError(404, 'Project not found.')
@@ -263,6 +265,14 @@ def submit(db, principal, project_id, template_name, name=None, profile=None, co
     if template_name == 'trace-job' and principal.role != 'admin':
         raise AllocationError(400, 'Trace jobs only run in the digital twin.')
     max_seconds = int(max_seconds or tpl['minutes'][1] * 60)
+    if template_name in ('memory-stream', 'idle-hold'):
+        params = dict(params or {})
+        if params.get('mode', tpl['params']['mode']) != tpl['params']['mode']:
+            raise AllocationError(400, 'Probe mode must match the template.')
+        try:
+            params['duration_s'] = probe_duration(params, max_seconds)
+        except ValueError as error:
+            raise AllocationError(400, str(error)) from error
     spec = {'profile': profile, 'count': count, 'pool': pool or queue.pool, 'max_seconds': max_seconds,
             'params': {**tpl['params'], **(params or {})}, 'min_vram_mib': tpl['min_vram_mib'], 'perf_estimate': 1.0}
     if finish_within_s:  # carbon-aware: a flexible job may start later, in a cleaner half hour, and still finish by then
@@ -317,7 +327,7 @@ def submit(db, principal, project_id, template_name, name=None, profile=None, co
     return workload
 
 
-def estimate(db, principal, project_id, template_name, profile=None, count=1, pool=None, max_seconds=None, now=None, node_id=None):
+def estimate(db, principal, project_id, template_name, profile=None, count=1, pool=None, max_seconds=None, now=None, node_id=None, params=None):
     """A quote for the request wizard: what a submission would hold and cost, and whether it could start now.
     Read-only (nothing is held or written). The wait outlook is a snapshot of the pool, not a promise: the scheduler
     decides at admission, and other people's work may arrive or finish first."""
@@ -343,6 +353,14 @@ def estimate(db, principal, project_id, template_name, profile=None, count=1, po
     pool = pool or queue.pool
     _validate_pin(db, principal.org_id, pool, node_id)
     max_seconds = int(max_seconds or tpl['minutes'][1] * 60)
+    if template_name in ('memory-stream', 'idle-hold'):
+        params = dict(params or {})
+        if params.get('mode', tpl['params']['mode']) != tpl['params']['mode']:
+            raise AllocationError(400, 'Probe mode must match the template.')
+        try:
+            params['duration_s'] = probe_duration(params, max_seconds)
+        except ValueError as error:
+            raise AllocationError(400, str(error)) from error
     rates = settings.get(db, principal.org_id, 'rate_card')
     rate = metering.rate_cents_hour(rates, tpl['kind'], units, 1.0, False)
     wallet = db.scalar(select(Wallet).where(Wallet.owner_key == f'{principal.org_id}:project:{project.id}'))  # no row yet = no credits
@@ -404,7 +422,7 @@ def _on_kubernetes(cfg, pool):
 
 
 def _kubernetes_hint(pools):
-    return f'Choose a pool to use the GPUs that Kubernetes schedules ({", ".join(pools[:5])}{", ..." if len(pools) > 5 else ""}).'
+    return f'Choose a pool to use the GPUs that Kubernetes schedules ({", ".join(pools)}).'
 
 
 def _explain_kubernetes(why, req, cfg, kept):
@@ -491,7 +509,9 @@ def finish(db, w, status, message):
     if w.started_at and w.placement:
         metering.meter(db, w, now, samples_for=_samples_for(db))
     w.status, w.message, w.finished_at = status, message, now
-    metering.release_hold(db, w)
+    from .work_ledger import canary_contract
+    if not canary_contract(db, w.id):  # a per-unit contract keeps its hold until it settles (work_ledger.canary_settle)
+        metering.release_hold(db, w)
     event(db, w, status.capitalize(), message)
     from . import reexecution
     reexecution.completed(db, w)
@@ -534,8 +554,13 @@ def workload_view(db, w, now=None, detail=False):
            'runtime_s': ((w.finished_at or now) - w.started_at) if w.started_at else 0, 'progress': finite_metrics(w.progress),
            'hold_cents': w.hold_cents, 'charged_cents': w.charged_cents, 'disputed_cents': w.disputed_cents, 'over_quota': w.over_quota,
            'attempts': w.attempts, 'fence': w.fence, 'message': w.message, 'verification': w.verification, 'last_checkpoint': w.last_checkpoint}
+    if w.spec.get('group_digest') and w.kind != 'verification':
+        out['batch_id'] = w.spec['group_digest']
     if detail:
         out['spec'] = w.spec
+        if w.spec.get('group_digest') and w.kind != 'verification':
+            from .groups import summary
+            out['batch'] = summary(db, w)
         out['events'] = [{'at': e.at, 'kind': e.kind, 'message': e.message, 'details': e.details}
                          for e in db.scalars(select(WorkloadEvent).where(WorkloadEvent.workload_id == w.id).order_by(WorkloadEvent.at.desc()).limit(100))]
     return out
@@ -561,7 +586,7 @@ def build_state(db, org_id, now):
         latest = inventory.HUB.latest(g.id)
         metrics = latest[1] if latest else (g.last_metrics or {})
         gstates.append(GpuState(g.id, g.node_id, node.pool, g.catalog_id, g.sharing, g.vram_mib, inventory.schedulable(node, g, now) and g.id not in blocked,
-                                labels={'site': node.site, 'temp_c': metrics.get('temp_c'), 'reputation': verification.reputation(g.rep_alpha, g.rep_beta),
+                                labels={'site': node.site, 'temp_c': metrics.get('temp_c'), 'temp_at': latest[0] if latest else metrics.get('at'), 'reputation': verification.reputation(g.rep_alpha, g.rep_beta),
                                         'provenance': node.provenance, 'mig_allowed': list(g.mig_layout or [])}))
     running, pending = [], []
     cluster_cfg = settings.get(db, org_id, 'cluster')
@@ -594,9 +619,17 @@ def tick(db, org_id, now=None, cluster=None):
     agreements.tick(db, org_id, now)
     from . import reexecution
     reexecution.expire(db, org_id, now)
+    from . import inputs
+    inputs.expire(db, org_id, now)
     from . import simulated
     summary['simulated'] = simulated.tick(db, org_id, now)
     nodes = {n.id: n for n in db.scalars(select(Node).where(Node.org_id == org_id))}
+    # A fully pending group may never receive an agent poll. Release its holds on timeout.
+    for w in db.scalars(select(Workload).where(Workload.org_id == org_id,
+            Workload.status.in_(('pending','admitted')), Workload.kind != 'verification',
+            Workload.created_at < now-30, Workload.spec['group_mode'].as_string() == 'real')):
+        if not w.spec.get('dispatch_release') or w.spec['dispatch_release']['fence'] != w.fence:
+            stop(db, w, 'cancelled', 'Batch timed out waiting for worker readiness.')
     # Node loss, owner reclaim, stuck stops, runtime limits.
     for w in list(db.scalars(select(Workload).where(Workload.org_id == org_id, Workload.status.in_(ACTIVE)))):
         node_ids = {p['node_id'] for p in w.placement}
@@ -714,7 +747,7 @@ def _schedule(db, org_id, now, cfg):
                                      'workload': {'id': w.id, 'member': member.username if member else None, 'role': member.role if member else None,
                                                   'project': projects.get(w.project_id), 'kind': w.kind, 'units': req.units},
                                      'gpu': {'id': gpu.id, 'node_id': gpu.node_id, 'pool': gpu.pool, 'site': gpu.labels.get('site'),
-                                             'temp_c': gpu.labels.get('temp_c'), 'reputation': gpu.labels.get('reputation', 1.0)}})
+                                             'temp_c': gpu.labels.get('temp_c'), 'temp_age_s': now - (gpu.labels.get('temp_at') or now), 'reputation': gpu.labels.get('reputation', 1.0)}})
             if v:
                 return {**v, 'gpu_id': gpu.id}
         return None
@@ -833,7 +866,7 @@ def apply_passport(db, node, passports):
         if not gpu:
             continue
         result = verification.passport_check(gpu.catalog_id, item)
-        gpu.passport = {**item, 'check': result}
+        gpu.passport = {**item, 'check': result, 'received_at': time.time()}
         if result['status'] == 'retest':
             retest = True
         if item.get('measured') and result.get('perf_factor'):
@@ -862,6 +895,16 @@ def apply_report(db, node, report, now):
         w.last_checkpoint = report['checkpoint']
     if report.get('receipts'):
         store_receipts(db, node, w, report['receipts'])
+    if state == 'succeeded' and w.spec.get('group_mode') == 'real' and w.kind != 'verification':
+        from .shard_files import collect
+        if not collect(db, w, report.get('shard_bytes')):
+            state = 'failed'
+            report = {**report, 'message': 'Missing or invalid signed embedding output.'}
+    if state == 'succeeded' and w.template == 'image-batch':
+        from . import inputs
+        problem = inputs.completed(db, w)
+        if problem:
+            state, report = 'failed', {**report, 'message': problem}
     if report.get('log_tail'):
         from . import logs
         logs.append(w.id, report['log_tail'])
@@ -870,8 +913,11 @@ def apply_report(db, node, report, now):
             _complete_stop(db, w, None)
         else:
             finish(db, w, state, report.get('message') or ('Completed.' if state == 'succeeded' else 'The workload exited with an error.'))
-    elif state == 'stopped' and w.status in STOPPING:
-        _complete_stop(db, w, report.get('message'))
+    elif state == 'stopped':
+        if w.status in STOPPING:
+            _complete_stop(db, w, report.get('message'))
+        elif w.status in ('admitted', 'running'):
+            finish(db, w, 'cancelled', report.get('message') or 'Local worker stopped the attempt.')
     return []
 
 
@@ -884,6 +930,8 @@ def store_receipts(db, node, w, receipts):
     same_attempt = last is not None and last.payload.get('fence') == (chain[0]['payload'].get('fence') if chain else None)
     check = verification.verify_receipts(chain, node.public_key, start=prev,
                                          last_step=(last.payload.get('step') or -1) if same_attempt else -1, workload_id=w.id)
+    if any(r['payload'].get('fence') != w.fence for r in chain):
+        check = {'ok': False, 'detail': 'Receipt fence does not match the active attempt.'}
     if not check['ok']:
         set_json(w, 'verification', 'receipts_ok', False)
         set_json(w, 'verification', 'receipts_detail', check['detail'])
@@ -898,7 +946,8 @@ def store_receipts(db, node, w, receipts):
                 and payload.get('fence') == w.fence and isinstance(payload.get('result'), dict)
                 and verification.compare_results(payload['result'], payload['result'])['status'] != 'incomplete'):
             set_json(w, 'verification', 'result', payload['result'])
-    set_json(w, 'verification', 'receipts_ok', True)
+    if w.verification.get('receipts_ok') is not False:
+        set_json(w, 'verification', 'receipts_ok', True)
     set_json(w, 'verification', 'receipts', seq + len(chain))
 
 
@@ -916,12 +965,21 @@ def commands_for(db, node, now):
         if not mine:
             continue
         if w.status == 'admitted':
+            if w.spec.get('group_id'):
+                from .groups import eligibility, batch_ready
+                if not batch_ready(db, w, now):
+                    continue
+                reason = eligibility(db, node, now)
+                if w.spec.get('group_mode') != node.provenance or reason:
+                    finish(db, w, 'cancelled', reason or 'Group provenance changed.')
+                    continue
             indices = [int(p['gpu_id'].rsplit(':', 1)[1]) for p in mine]
             tpl = get_template(w.template)
             commands.append({'type': 'start', 'workload': {
                 'id': w.id, 'fence': w.fence, 'name': w.name, 'template': w.template, 'module': tpl.get('module'), 'params': w.spec.get('params', {}),
                 'profile': w.spec.get('profile'), 'gpu_indices': indices, 'memory_fraction': mine[0].get('units') if str(w.spec.get('profile', '')).startswith('fraction-') else None,
                 'max_seconds': w.spec.get('max_seconds'), 'checkpoint': w.last_checkpoint, 'checkpoint_minutes': cfg['checkpoint_minutes'],
+                'collect_shard': w.spec.get('group_mode') == 'real' and w.kind != 'verification',
                 'world_size': len(w.placement), 'rank_offset': w.placement.index(mine[0]), 'receipt_head': _receipt_head(db, w.id)}})
         else:
             commands.append({'type': 'stop', 'id': w.id, 'fence': w.fence, 'reason': w.message, 'grace_s': cfg['preempt_grace_s']})

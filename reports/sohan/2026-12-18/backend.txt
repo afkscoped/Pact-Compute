@@ -1,0 +1,11 @@
+SKIPPED [1] tests\postgres\test_postgres_integration.py:32: Run scripts/postgres_validation.py for a disposable local PostgreSQL server
+SKIPPED [1] tests\postgres\test_postgres_integration.py:41: Run scripts/postgres_validation.py for a disposable local PostgreSQL server
+SKIPPED [1] tests\postgres\test_postgres_integration.py:50: Run scripts/postgres_validation.py for a disposable local PostgreSQL server
+SKIPPED [1] tests\postgres\test_postgres_integration.py:82: Run scripts/postgres_validation.py for a disposable local PostgreSQL server
+SKIPPED [1] tests\postgres\test_postgres_integration.py:94: Run scripts/postgres_validation.py for a disposable local PostgreSQL server
+SKIPPED [1] tests\test_authorization_matrix.py:335: covered by test_switching_into_a_foreign_workspace_is_refused
+SKIPPED [1] tests\test_gtx_resnet.py:12: requires CUDA PyTorch
+SKIPPED [3] tests\test_platform_authz.py:179: self-service routes act only on the caller
+SKIPPED [1] tests\test_platform_logic.py:114: could not import 'torch': No module named 'torch'
+SKIPPED [1] tests\test_policy_trace.py:95: phrase not in the grammar
+1301 passed, 12 skipped, 1 warning in 348.49s (0:05:48)

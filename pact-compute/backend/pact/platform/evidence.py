@@ -5,6 +5,7 @@ Each entry names its source file and SHA-256, the command that regenerates it, t
 real trace, calibrated, modelled, simulated) and, where several seeds exist, a 95 % bootstrap interval. A missing or
 changed source file shows up as a missing entry or a different hash instead of a stale number.
 """
+import csv
 import hashlib
 import json
 import random
@@ -15,6 +16,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[4]  # repository root (pact-compute/backend/pact/platform -> repo)
 SOURCES = {
+    's2': ROOT / 'reports' / 's2' / 'comparison.json',
     's1': ROOT / 'reports' / 's1',
     'verifier': ROOT / 'reports' / 'verifier-eval' / 'verifier-eval-2026-12-15.json',
     'openb_gpu': ROOT / 'reports' / 'real-gpu' / 'gtx1650-openb-paced' / 'summary.json',
@@ -51,6 +53,25 @@ def entry(id, objective, claim, value, unit, provenance, path, command, ci95=Non
             'source': path.relative_to(ROOT).as_posix(), 'sha256': sha(path), 'command': command, 'note': note}
 
 
+def archive_series():
+    path = ROOT / 'reports/calibration/real-telemetry.csv'
+    series = {}
+    with path.open(encoding='utf-8-sig', newline='') as stream:
+        for row in csv.DictReader(stream):
+            key = row['catalog_id']
+            series.setdefault(key, []).append([float(row['t_s']), *[float(row[k]) if row[k] else None
+                                               for k in ('power_w', 'temp_c', 'util')]])
+    output = [dict(title='Recorded NVML - ' + name, fields=['Board W', 'Temperature C', 'Utilization %'],
+                   rows=rows, source=path.relative_to(ROOT).as_posix(), sha256=sha(path)) for name, rows in series.items()]
+    for path in sorted(SOURCES['s1'].glob('*-20n-s1-*.json')):
+        data = json.loads(path.read_text())
+        output.append(dict(title='Archived KAI on simulated GPUs - ' + path.stem[-1].upper(),
+                           fields=['Allocated GPUs', 'Waiting jobs', 'Fragmentation fraction'],
+                           rows=[[r[k] for k in ('t', 'allocated_gpus', 'waiting_jobs', 'fragmentation')] for r in data['series']],
+                           source=path.relative_to(ROOT).as_posix(), sha256=sha(path)))
+    return output
+
+
 def s1_entries():
     out = []
     for path in sorted(SOURCES['s1'].glob('*-s1*.json')):
@@ -63,6 +84,29 @@ def s1_entries():
         out += [entry(f's1-{path.stem}-allocation', 'scale', f'GPU allocation under real KAI, {tag}', s['gpu_allocation'], 'share', prov, path, cmd, n=s['jobs_submitted'], note=note),
                 entry(f's1-{path.stem}-jain', 'fair', f'Jain fairness across projects under real KAI, {tag}', s['jain_fairness'], 'index (1 = equal)', prov, path, cmd, note=note),
                 entry(f's1-{path.stem}-wait-p95', 'scale', f'Waiting time p95 under real KAI, {tag}', w['p95'], 'seconds (trace time)', prov, path, cmd, n=w['n'], note=note)]
+    return out
+
+
+def s2_entries():
+    path = SOURCES['s2']
+    runs = json.loads(path.read_text())['runs']
+    out = []
+    for tag in ('a', 'b'):
+        run = runs[tag]
+        archive = json.loads((SOURCES['s1'] / f'2026-12-17-20n-s1-{tag}.json').read_text())
+        if hashlib.sha256(json.dumps(archive, sort_keys=True).encode()).hexdigest() != run['archive_digest']:
+            raise ValueError('Recompute S2 after archive change')
+        for key in ('kai', 'twin'):
+            m = run[key]
+            label = 'Archived KAI ' + tag.upper() if key == 'kai' else 'Embedded twin'
+            if key == 'twin' and tag == 'b':
+                continue
+            note = (f"{m['started']} started, {m['censored']} still waiting without a start. "
+                    f"First-start p50 / p95: {m['p50']} / {m['p95']} trace seconds among starts. "
+                    "One shared seed. No attempt bindings or device utilization.")
+            out.append(entry('s2-' + key + tag, 'scale', label + ' completed jobs by cutoff',
+                             m['outcomes']['completed'], 'jobs', 'simulated', path,
+                             'python scripts/compare_s2.py', n=m['submitted'], note=note))
     return out
 
 
@@ -252,7 +296,7 @@ def carbon_entries():
 @lru_cache(maxsize=1)
 def _build(stamp):
     entries, missing = [], []
-    for name, fn in (('s1', s1_entries), ('verifier', verifier_entries), ('real_gpu', real_gpu_entries),
+    for name, fn in (('s1', s1_entries), ('s2', s2_entries), ('verifier', verifier_entries), ('real_gpu', real_gpu_entries),
                      ('openb_gpu', openb_gpu_entries), ('twin', twin_entries), ('twin_validation', twin_validation_entries),
                      ('campus', campus_entries), ('calibration', calibration_entries), ('carbon', carbon_entries)):
         try:
@@ -264,7 +308,7 @@ def _build(stamp):
 
 def registry():
     """The registry, rebuilt when any source file changes."""
-    stamp = tuple((str(p), p.stat().st_mtime) for p in SOURCES.values() if p.exists())
+    stamp = tuple((str(p), p.stat().st_mtime) for p in [*SOURCES.values(), *sorted(SOURCES['s1'].glob('*-s1*.json'))] if p.exists())
     return _build(stamp)
 
 

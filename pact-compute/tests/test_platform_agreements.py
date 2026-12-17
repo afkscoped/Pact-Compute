@@ -176,6 +176,9 @@ def test_agreement_lifecycle_enforcement_pinned_price_and_audit(world):
         assert rows and all(r.status == 'verified' and r.rate_cents_hour == 200 for r in rows)
         allocation.agent_sync(db, node, {'workloads': [{'id': wid, 'fence': fence, 'state': 'succeeded'}]}, t0 + 65)
     with session(write=True) as db:
+        agreements.admit_budget(db, gid, 200)  # the finished job's hold was released, so only its charge still counts
+        with pytest.raises(allocation.AllocationError):
+            agreements.admit_budget(db, gid, 301)
         a = db.get(Agreement, aid)
         report = agreements.audit(db, a)
         status = {f['kind']: f['status'] for f in report['findings']}

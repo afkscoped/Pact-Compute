@@ -1,5 +1,18 @@
 # HANDOFF.md (live status — keep current)
 
+**18 December 2026 · Local evaluation** — [Start here](EVALUATION.md). Use present.cmd for simulated roles and [the brief](reports/sohan/2026-12-18/brief.html) for offline results. No shared deployment.
+
+## Mandatory three-laptop demo gate
+
+Every subsequent handoff must carry this gate forward. Sashank, Nithesh and Sohan each run pact-demo.cmd independently. Follow [DEMO_MASTER_GUIDE.md](DEMO_MASTER_GUIDE.md). Record the revision, UTC interval, hardware, failures and redacted evidence separately per presenter. Shared access is web-only with individual accounts. Keep Nithesh's T07, T10 and T25 validation separate.
+
+- [x] Added isolated local and replay profiles, a shared server profile, private browser join, diagnostics, profile stop and archive reset. Local API smoke on this development machine verified five sign-ins per profile, seven seeded workloads, one proposal and four archive series after restart.
+- [ ] Each presenter verifies admin, producer, consumer and reviewer paths, GPU slicing and clustering, billing, verification, research replay and disconnected use.
+- [ ] Rehearse host transfer with a single writer and original device identities. Validate eligible local file inference under owner limits. GTX 1650 remains monitor-only.
+
+
+**18 Dec, current state:** `sasha/el-integration-1217` is merged into `main` at Sohan's request. Merging does not deploy: the shared server still needs the steps in [SOHAN_HOST_HANDOFF.md](SOHAN_HOST_HANDOFF.md). Nithesh follows the light [NITHESH_HANDOFF.md](NITHESH_HANDOFF.md).
+
 **17 Dec EL update** — Read [the implementation audit](EL_IMPLEMENTATION_AUDIT.md) before the earlier instructions below. The GPU implementation at f2b4ba7 adds targeted placement, replay tooling, agent measurements and a paced single-card OpenB proxy. Physical replay agreement, simultaneous five-device load and L4 recalibration remain unproven. The local demo guide and copy-demo-password.cmd use the current local demo files. The account picker appears only at http://127.0.0.1:8767. Keep credentials local.
 
 Use the [release checks at the top of the upgrade plan](EL_UPGRADE_PLAN.md) for current priorities, hardware limits and evidence requirements. Earlier schedules and slide numbers are historical.
@@ -8,11 +21,91 @@ Use the [release checks at the top of the upgrade plan](EL_UPGRADE_PLAN.md) for 
 
 ## ⚠️ Before deploying (read first)
 
-**Since 17 Dec 2026 the head is migration 0010 (additive: `p_offers`, `p_agreements`); `alembic upgrade head` applies 0009 and 0010.** **This batch needs migration 0009. The Neon database is at 0008 and needs `alembic upgrade head` before deploying, or console sign-in fails.** Console sign-in and every `/api/v1` request now read the v2 tables `p_user_profiles` and `p_session_meta` (migration 0009).
+**18 Dec integration branch requires migration 0014.** Migrations 0013 (work contracts) and 0014 (private image files) were added after the text below and passed upgrade, `alembic check`, downgrade to 0012 and upgrade again on a disposable PostgreSQL 16. Confirm the actual server revision with `alembic current` on the host. Migration 0009 adds the platform tables used for sign-in, 0010 adds offers and agreements, 0011 adds the separate work journal and 0012 adds bounded synthetic shard storage. A disposable PostgreSQL 16 instance passed upgrade, empty rollback to 0010 and re-upgrade. The central server has not been migrated by this work. Deploy matching guarded worker code before enabling physical group opt-in. Preserve all three independent demo modes on every presenter laptop.
 
 1. Back up the database first (`BACKUP_RESTORE.md`). It is the team's database: upgrade only, never downgrade, drop or reset.
 2. From `pact-compute/`, with `PACT_DATABASE_URL` pointing at it: `alembic upgrade head`.
 3. Check: `GET /api/health` reports `"migrations"`. `current` means ready. `behind` means run step 2. `ahead` means the database is newer than this code, so deploy the newer code. `unknown` means it was never migrated or the version cannot be read. The API also logs a warning at startup when the database is not current. SQLite reports `not_applicable`, because it creates its tables at startup.
+
+### 17 Dec 2026 - Probe duration and owner guard
+
+The quote and submit paths validate version 1 duration_s (1-60 seconds, default 12). The agent checks the allocation again. Set PACT_OWNER_TEMP_C only from the device owner's limit before starting the updated agent. Without it the optional temperature watchdog is off. With it, missing or stale readings during work, thermal slowdown or reaching the limit latch a stop until manual inspection and restart. Test with pytest tests/test_el_guard.py tests/test_platform_estimate.py. No physical acceptance yet. Keep new runs disabled until worker versions, stop latency and owner clearance are confirmed.
+
+### 17 Dec 2026 - Matched-demand diagnostics
+
+Run python scripts/compare_s2.py from pact-compute. See reports/s2/2026-12-17.md for strict outcome counts and pending ages. The twin-validation study separately groups some failures with waits. No extra seed or binding data is inferred. Remote research uses the web console only. Test with pytest tests/test_el_replay.py tests/test_results_registry.py. T17, T18 and T20 remain partial.
+
+### 17 Dec 2026 - Integrated calibration and carbon scenarios
+
+Merged the calibration-carbon branch into the local integration branch alongside the 3D timeline. Run pytest tests/test_calibration_carbon.py tests/test_results_registry.py. See reports/calibration/validation.md and reports/carbon/carbon-eval.md. The 20-seed GB scenario is distinct from the five-seed paper study. Device generalization, local emissions and T11 live validation remain open.
+
+### 17 Dec 2026 - Bill trace and replay compatibility
+
+The authenticated job verification view now includes the submission quote, ledger entries, release, non-verified charges and dispute states. Embedding workers bind input order, model, precision, seed and batch size to signed results. Unmatched manifests or counts cannot clear a new physical embedding replay. Numeric comparison still samples the summary. Test with pytest tests/test_el_guard.py tests/test_platform_reexecution.py tests/test_platform_estimate.py. T06 physical validation and T01-T04 unit settlement remain open.
+
+### 17 Dec 2026 - Transactional synthetic batch admission
+
+In Request a GPU preview row ranges and combined holds. The API rolls back all holds on partial failure and refuses repeated group IDs. Physical workers require local opt-in and a thermal guard. See DEMO_MASTER_GUIDE.md. Run pytest tests/test_platform_estimate.py. T23 remains open for signed aggregate outputs and measured overlap. No physical placement was attempted.
+
+### 17 Dec 2026 - Non-posting accepted-row tariff
+
+Work tariff replay uses integer millicents and a versioned quote, deduplicates ranges and linked refund rows, and reports unbalanced inputs as errors. The results page shows the 120-row fixture and verification shows eligibility. Test with pytest tests/test_work_tariff.py. T01-T04 and T26 remain open for persistent signed contracts, fault injection and concurrent posting. Live wallet settlement remains time-based.
+
+### 17 Dec 2026 - T21 OpenB placement comparison
+
+Results shows digest-checked admission snapshots and a disjoint chronological simulation with modelled memory. Run tests/test_slice_study.py. Physical slicing and throughput validation remain pending. Retest all three demo modes on each laptop.
+
+### 17 Dec 2026 - Batch coverage and cost rollup
+
+Open a shard for ordered ranges, original-job charges and disputed amounts. Complete physical manifests require signed result references. These do not transfer files or prove independent verification. Test with tests/test_platform_estimate.py. Validate all three modes per presenter.
+
+### 17 Dec 2026 - Local rehearsal checks
+
+Option 9 checks each running independent or replay demo. Both passed on one laptop. Each presenter must still run all three modes and record individual results. Added SQLite test teardown to release pooled files on Windows.
+
+### 17 Dec 2026 - Section 12 cluster workspace
+
+My compute now links to Cluster and slicing with batch activity, quotes, shard links, OpenB scenarios and historical replay. Browser coverage submits two simulated half shares. Physical sharing, coordinated starts and same-demand live comparisons remain open. Rehearse all three modes on each laptop.
+
+### 17 Dec 2026 - Agent monitor-only gate
+
+The platform agent skips warm-up, starts and challenge execution on GTX 1650 and defaults 3060 and 4050 to monitoring without an owner limit. Guarded starts require valid temperature and throttle telemetry. Nithesh must independently validate T07, T10 and T25. No hardware signoff. Validate all three modes per presenter.
+
+### 17 Dec 2026 - T22 cooperative time-sharing simulator
+
+Cluster and slicing models two backlogged jobs with 1 to 1 and 3 to 1 weights. View per-quantum overruns, switching costs and normalized service. The browser rehearsal uses two simulated nodes for the separate half-share request. Physical enforcement and isolation tests remain open. Rehearse all three modes per presenter.
+
+### 17 Dec 2026 - Integration regression checkpoint
+
+See [protocol status](EL_INTEGRATION_STATUS.md) for all 27 open acceptance gates. Backend pytest through 0418730 passed 1063 with 12 skipped and one Starlette deprecation warning. Frontend through d187c4a passed 89 unit tests and build. All 23 console browser tests passed before the final sharing control addition and the extended cluster test passed afterward. Launcher option 9 passed on both isolated profiles here. Each presenter still needs to validate all three modes.
+
+### 18 Dec 2026 - Persistent work journal sandbox
+
+Migration 0011 adds append-only close and linked cumulative refund entries. Inspect an embedding job in Workloads. SQLite concurrency, interruption and tamper tests passed. Disposable PostgreSQL 16 upgrade, empty downgrade, upgrade and five integration tests passed. No wallet cutover or signed tariff agreement. Rehearse all three modes per presenter.
+
+### 18 Dec 2026 - T06 physical replay acceptance
+
+Equivalent summaries with different file digests now abstain. Automatic embedding acceptance checks the manifest, summary hash, full artifact digest and unique agent keys, nodes and GPU UUIDs across all votes. Forty-four targeted tests passed. Worker claims still need artifact retrieval and hardware validation. Rehearse all three demos per member.
+
+### 18 Dec 2026 - Browser billing regression
+
+All 24 console tests passed including a 12-row simulated job and a persistent five-row reversal after reload. The isolated backend run on the journal revision passed 1067 with 12 skipped. Repeat independent, shared and replay rehearsals on every laptop.
+
+### 18 Dec 2026 - T23 generated shard transport
+
+Migration 0012 stores bounded synthetic embedding files by job and fence. The server validates digest, layout and numerical summary. The submitter or admin can download the ordered NPY after independent agreement. Four fixture tests include two signed synthetic reports, stale attempts and access denial. User-supplied inputs and live validation remain pending. Rehearse all three modes per member.
+
+### 18 Dec 2026 - Physical group readiness barrier
+
+Original physical shards require admission, distinct pinned devices, fresh polls and rechecked eligibility before release. Unreleased batches time out after 30 seconds. Independent verification has its own scheduling path. Actual application start skew and overlapping service remain unmeasured. Retest all three modes per laptop.
+
+### 18 Dec 2026 - T20 offline overlap and mixed-load checks
+
+Run python scripts/check_t20.py on a redacted evidence JSON as described in DEMO_MASTER_GUIDE.md. Duplicate identities, gaps, missing telemetry and short overlap cannot establish physical coverage. The short admin probe is insufficient for the study. No new physical results. Each presenter still validates independent, shared and replay modes.
+
+### 18 Dec 2026 - Regression and demo isolation
+
+The full backend through 7c89000 passed 1076 tests with 12 skipped and one Starlette warning. The subsequent T20 and guard selection passed 38. PostgreSQL 16 passed five integration tests through migration 0012. The console passed 89 unit tests, build and 24 browser tests. Independent, replay and shared loopback profiles each passed five sign-ins with separate local secrets. Shared publication, actual host transfer and three individual laptop rehearsals remain pending.
 
 ## Handoff status (branch `sasha/batch-1`, updated 12 Dec 2026)
 
@@ -245,6 +338,10 @@ Until the server is hosted (task H2), this only works on the same machine or LAN
 
 ### 4. Task board
 
+- [x] 18 December 2026 · Sohan progress log — added CPU inference with sixteen occlusion comparisons, model setup and local five-role browser preflight. See [inference evidence](reports/sohan/2026-12-18/cpu-demo.html). No deployment, device jobs or account privilege changes.
+
+- [x] 18 December 2026 · Sohan progress log — independent and replay smoke on one laptop, demo walkthrough, sandbox calculator, operations, producer links, CLI search and offline study. See [checks](reports/sohan/2026-12-18/README.md). Physical execution, T07/T10/T25 and multi-host acceptance remain open.
+
 - [x] Specify the Cluster and slicing lab and record the offline OpenB admission comparison in EL_VALIDATION_ROADMAP.md §12.
 - [ ] Implement and verify T21–T27 before offering physical sharing or hybrid execution.
 
@@ -409,6 +506,7 @@ Legend:
 * `/api/v2/stream` limits each person to 3 open streams **per API process**; with several API replicas the limit is per replica.
 
 ### 6. Progress log
+- 2026-12-18 (Sashank's agent, branch `sasha/el-integration-1217`): signed work contracts with a sandbox ledger, private image files, rule traces and an independent runtime monitor, six separate verification cards, studies for the five research questions, sharing tests T22 and T24 to T27 in simulation, a redacted CSV export, and the pages `#/lab/checks` and `#/compute/images`. Training now resumes exactly after a kill (T16, processor only, `reports/checkpoint-recovery/`). No physical GPU run. Settlement on the real wallet is unchanged.
 - 2026-12-17 (side session, branch `sasha/live-collusion-watch`): **live collusion watch** at `#/lab/collusion` (Lab > Automata research). `campus/live.py` runs the seeded campus market one hour at a time (`LiveMarket`, with two producers it reproduces `market.run_episode` exactly; tested) for three producers, with an online detector: each producer's L* automaton (AALpy) and motif score, the current state stepped with every price, a live probe every 24 h on two forks of the market (rival undercuts once vs untouched), and the passive price-signalling test (`audit.analyze_offers`) on the stream. A pair that both punish raises an alert; it appends one hash-chained audit entry `integrity.collusion_alert` and the Integrity scan shows it as a `collusion_watch` finding (new detector). Routes: `POST /api/v2/collusion/watch`, `.../{id}/step`, `.../{id}/control` (any signed-in user, owner-only sessions in memory, 404 for others) and `GET /api/v2/collusion/offers` (READ_ALL, the real producers' offer prices with the pricing audit). Baselines side by side with the RQ3-calibrated thresholds (markup 0.2, impulse 0.6, motif 0.5). Rule shield = RQ5 template "price at most 1.2 credits in deadline weeks". **Measured (seed 1, default cast A, B scripted reward-punishment + C competitive):** alert at hour 43; A and B confirmed (motif 1.0, every applicable probe 0.6 x6 vs 1.6 x6 untouched), C never probed (never holds a high price) and never flagged; switching B to competitive clears the alert; C as scarcity pricer: markup threshold 189 false-alarm producer-hours by hour 260, impulse 0, motif 0; C as follower: markup 96, impulse 0, motif 0. Shield on over 3 weeks: deadline prices 1.6 -> 0.60, welfare 3481 -> 4346, alert still raised (it limits harm, not the strategy). **DECISION (agreed with the owner's session): the default cast is scripted reward-punishment bots, not Q-learners**, because the Q-learners do not learn punishment in this market: L* motif scores 0.17/0.25 for the seed-113 tables used in the labs, max 0.38 over 10 more seeds at 300 episodes, 0.0-0.33 over 5 seeds at 1000 episodes (rule 0.5); they do raise prices (deadline price index 0.66-1.26), matching RQ3. They are the one-click "Q-learning pair + competitive" preset that shows the threshold's false alarm. Do not claim that our Q-learners learn collusion. Tests: `tests/test_collusion_watch.py` (11), `frontend/test/collusion.test.ts` (4); `conformance.enforcer` now exposes its cooldown memory (`last_change`) so a fork can copy it.
 
 - 2026-12-17 night (owner's agent, branch `sasha/calibration-carbon`): **EL plan §1 and §8.** (A) `platform/calibration.py` fits the simulated GPUs to real telemetry: an anonymised fixture `reports/calibration/real-telemetry.csv` (1,535 10 s NVML aggregates exported read-only from the faculty-demo `p_telemetry`: RTX 4050 idle + light desktop load, GTX 1650 idle + one gemm-burn) gives a zero-inflated AR(1) utilisation per workload, power and clock lines, a first-order thermal model (GTX 1650: tau 111 s; RTX 4050 unidentifiable) and roofline scaling to A100/H100/V100 from the passports. `calibration.json` (deterministic, `scripts/fit_calibration.py`); `simulated.py` and the twin use it; samples carry `source: calibrated:<fit id>`. Leave-one-GPU-out (`reports/calibration/validation.md`): power MAPE 196 % GTX->RTX (MAE 4.3 W) and 51 % RTX->GTX (MAE 2.4 W) vs 411 % / 189 % for the old hand-set model; idle-util KS 0.018 / 0.014; temperature MAPE 21.8 % (2.0 % with the site's own ambient; old model 4.7 %). GTX gemm-burn power on the held-out 13 Dec runs: MAPE 15.7 % (old model 223 %). L4 burn and idle centroids refitted on real windows: 0 false flags before and after on 195 real windows and 3 held-out runs; **the RTX ResNet 2/21 case cannot be re-scored: its telemetry was never kept.** No ResNet/BERT traces exist, so those profiles are tagged summary/modelled. (B) `platform/carbon_aware.py`: energy (metered) x PUE 1.58 (Uptime 2023, modelled) x NESO intensity (India 716 g/kWh offered, marked unverified until checked against CEA) = gCO2 per interval and per job with a run-immediately counterfactual; v2 scheduler defers batch/training jobs submitted with `finish_within_hours` to the cleanest slot before their deadline (interactive/inference never wait; decision + event recorded). Routes `/api/v2/carbon/footprint`, `/carbon/receipts/{id}`, `POST /carbon/plan`, `/calibration` (in `v2_policy.py`); pages `#/lab/carbon` (rebuilt) and `#/lab/calibration`; registry entries. `scripts/carbon_eval.py` (openb + NESO, 8 nodes, 36 h, load 0.5, 20 paired seeds): job CO2 saved 4.65 % (95 % CI 3.57-5.78), p95 delay 2.75 h -> 6.80 h, deadline misses 5.8 % -> 12.3 % (herding into the cleanest slot: a capacity-aware plan is the open next step). Tests: `test_calibration_carbon.py` (10) + registry test; touched files and authz/twin suites pass; frontend build clean, 71 tests pass.
@@ -746,3 +844,10 @@ Items: 1 membership/onboarding, 2 reliability, 3 artifact storage. Items 4-5 and
 - `deploy/entrypoint.sh`: a failed import now prints `ERROR: dataset import failed (exit N); research snapshots are UNAVAILABLE ...` to stderr (success prints `dataset import ok`). The API still starts. Check the Render log for that line after the next deploy.
 
 - Draft pull request opened: https://github.com/afkscoped/Pact-Compute/pull/1 (head `sashank-talapaneni:sasha-work`, base `main`). Its description carries the migration warning (0003-0007 run automatically at every deploy), the numbers, the not-verified list, review steps and the CLI import bug fix. Do not merge until the warning is handled.
+
+### 18 December 2026 · Sohan checkpoint
+- [x] Added local presenter checks, a simulated three-user regression, billing evidence windows and per-attempt chart bounds. See [host steps](SOHAN_HOST_HANDOFF.md). Full regression still running at checkpoint.
+- [x] CI was red on this branch for one reason: `psutil` was missing from `requirements-win-py312.lock.txt`. Pinned to 7.0.0, as in `scripts/demo.ps1`.
+- [x] People and access has a **Project membership** form, so an admin can add existing researchers to a project (`frontend/e2e/membership.spec.ts`). The class-list import no longer claims a `projects` column, which the server ignored.
+- [x] `scripts/rehearse_upgrade.py` backs up a SQLite demo database and rehearses the upgrade on the copy (`tests/test_rehearse_upgrade.py`). On empty databases, `bb510cf` to this version adds 10 tables and changes none. The live database has not been tested or changed.
+- [x] Nithesh's handoff is cut down to agent update, login, T10, T25 and the literature table. **The agent at `bb510cf` still answers challenges after `reclaim on`**, so he must stop it and start the updated one. Host steps moved to `SOHAN_HOST_HANDOFF.md`.

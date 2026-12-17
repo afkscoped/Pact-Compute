@@ -29,10 +29,41 @@ K1, K2, K3 = 0x9E3779B1, 0x85EBCA77, 0xC2B2AE3D
 ROWS_CHECKED = 8
 
 
+def embedding_evidence(result, params):
+    """Validate a signed result against the requested shape and input domain."""
+    import re
+    import json
+    import hashlib
+    if not isinstance(result, dict) or not isinstance(result.get('manifest'), dict):
+        return False
+    m = result['manifest']
+    rows = params.get('images')
+    if (type(rows) is not int or rows <= 0 or type(result.get('rows')) is not int
+            or result['rows'] != rows or type(result.get('seed')) is not int or result['seed'] != params.get('seed')
+            or m.get('version') != 1 or m.get('template') != 'embeddings' or m.get('precision') != 'fp16'
+            or m.get('preprocessing') != 'synthetic-f32-chw-224-v1'
+            or m.get('row_start') != params.get('row_start', 0) or m.get('batch') != params.get('batch_size')
+            or not all(isinstance(h, str) and re.fullmatch('[a-f0-9]{64}', h)
+                       for h in (m.get('model'), m.get('inputs'), result.get('output_sha256')))):
+        return False
+    values = result.get('summary')
+    if (not isinstance(values, list) or len(values) != min(rows,64) + min(rows-1,8)
+            or compare_results(result, result)['status'] == 'incomplete'):
+        return False
+    encoded = json.dumps([round(float(x), 6) for x in values], separators=(',', ':'), allow_nan=False)
+    return hashlib.sha256(encoded.encode()).hexdigest() == result.get('digest')
+
+
 def compare_results(a, b, rel_tol=1e-3, abs_tol=1e-12):
     """Compare signed summaries; a matching claimed digest never overrides different numbers."""
     try:
         av, bv = a['summary'], b['summary']
+        for field in ('rows', 'seed', 'size', 'dtype', 'manifest'):
+            if field in a or field in b:
+                if a.get(field) is None or a.get(field) != b.get(field):
+                    return {'status': 'incomplete', 'reason': f'Incompatible replay {field}.'}
+        if 'rows' in a and (type(a['rows']) is not int or a['rows'] <= 0):
+            return {'status': 'incomplete', 'reason': 'Invalid row count.'}
         if not av or len(av) != len(bv) or len(av) > 1024:
             return {'status': 'incomplete'}
         if any(isinstance(x, bool) or not isinstance(x, (int, float)) or not math.isfinite(x) for x in [*av, *bv]):
@@ -40,6 +71,9 @@ def compare_results(a, b, rel_tol=1e-3, abs_tol=1e-12):
         diffs = [abs(x - y) for x, y in zip(av, bv)]
         relative = max(d / max(abs(x), abs(y), abs_tol) for d, x, y in zip(diffs, av, bv))
         equal = all(math.isclose(x, y, rel_tol=rel_tol, abs_tol=abs_tol) for x, y in zip(av, bv))
+        if equal and ('output_sha256' in a or 'output_sha256' in b):
+            if not a.get('output_sha256') or a['output_sha256'] != b.get('output_sha256'):
+                return {'status': 'incomplete', 'reason': 'Summaries agree but full artifact digests differ or are missing. Review numerical output.'}
         identical = av == bv and bool(a.get('digest')) and a.get('digest') == b.get('digest')
         return {'status': 'identical' if identical else 'equivalent' if equal else 'mismatch',
                 'rel_diff': relative, 'abs_diff': max(diffs), 'rel_tol': rel_tol, 'abs_tol': abs_tol}
@@ -368,17 +402,21 @@ def verify_receipts(receipts, public_key_pem=None, start='0' * 64, last_step=-1,
         if workload_id is not None and r['payload'].get('workload') != workload_id:
             return {'ok': False, 'at': i, 'detail': 'A receipt was signed for another workload (replayed evidence).'}
         if r['payload'].get('fence') != fence:  # a new attempt resumes from its checkpoint: steps restart there
-            fence, last_step = r['payload'].get('fence'), -1
+            incoming = r['payload'].get('fence')
+            if type(incoming) is not int or type(fence) is not int or incoming <= fence:
+                return {'ok': False, 'at': i, 'detail': 'Attempt fence went backwards or is missing.'}
+            fence, last_step = incoming, -1
         step = r['payload'].get('step', last_step)
         if step is None:
             step = last_step
-        if step < last_step:
+        if type(step) not in (int, float) or not math.isfinite(step) or step < last_step:
             return {'ok': False, 'at': i, 'detail': 'Training step went backwards.'}
         loss = r['payload'].get('loss')
-        if loss is not None and not math.isfinite(loss):
+        if loss is not None and (type(loss) not in (int, float) or not math.isfinite(loss)):
             return {'ok': False, 'at': i, 'detail': 'Loss is not a finite number.'}
         last_step, prev = step, r['hash']
-    return {'ok': True, 'count': len(receipts), 'head': prev, 'detail': f'{len(receipts)} receipts form an intact, signed chain.'}
+    detail = 'Signatures checked against node key.' if key is not None else 'Hash chain only. Node key unavailable.'
+    return {'ok': True, 'count': len(receipts), 'head': prev, 'detail': detail}
 
 
 # ---------------------------------------------------------------- reputation and sampling

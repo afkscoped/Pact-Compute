@@ -1,4 +1,4 @@
-param([switch]$Stop, [switch]$NoGpu, [switch]$Refresh, [switch]$NoBrowser)
+param([switch]$PrepareOnly, [switch]$Stop, [switch]$NoGpu, [switch]$Refresh, [switch]$NoBrowser)
 $ErrorActionPreference = 'Stop'
 $root = Split-Path $PSScriptRoot -Parent
 Set-Location -LiteralPath $root
@@ -12,7 +12,7 @@ if ($Stop) {
 $arguments = @('scripts/demo.py')
 if ($NoGpu) { $arguments += '--no-gpu' }
 if ($NoBrowser) { $arguments += '--no-browser' }
-if (-not $Refresh -and (Test-Path -LiteralPath $appPython)) {
+if (-not $PrepareOnly -and -not $Refresh -and (Test-Path -LiteralPath $appPython)) {
     & $appPython @arguments --open-existing
     if ($LASTEXITCODE -ne 3) { exit $LASTEXITCODE }
 }
@@ -59,6 +59,13 @@ if ($Refresh -or -not (Test-Path $stamp) -or (Get-Content $stamp -Raw).Trim() -n
     if ($LASTEXITCODE) { throw 'Dependencies are inconsistent.' }
     Set-Content -LiteralPath $stamp -Value $fingerprint
 }
+# Prepare the classifier once. Inference never downloads weights.
+$oldPath = $env:PYTHONPATH
+try {
+    $env:PYTHONPATH = 'backend'
+    & $python -m pact.platform.cpu_demo --prepare
+    if ($LASTEXITCODE) { Write-Warning 'CPU classifier not prepared. The simulation and replay remain available.' }
+} finally { $env:PYTHONPATH = $oldPath }
 if (-not (Get-Command npm.cmd -ErrorAction SilentlyContinue)) { throw 'Install Node.js 24 with npm and reopen the terminal.' }
 Push-Location frontend
 try {
@@ -73,6 +80,7 @@ try {
     & npm.cmd run build
     if ($LASTEXITCODE) { throw 'Frontend build failed.' }
 } finally { Pop-Location }
+if ($PrepareOnly) { exit 0 }
 $env:PACT_DEMO_GPU_PYTHON = $python
 & $appPython @arguments
 exit $LASTEXITCODE

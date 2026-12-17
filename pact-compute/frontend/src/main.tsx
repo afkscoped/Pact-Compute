@@ -39,6 +39,10 @@ const Credits = lazy(() => import('./credits').then(m => ({ default: m.Credits }
 const PlatformRoute = lazy(() => import('./platform').then(m => ({ default: m.PlatformRoute })));
 const CreditChip = lazy(() => import('./credits').then(m => ({ default: m.CreditChip })));
 const ComputeHome = lazy(() => import('./compute').then(m => ({ default: m.ComputeHome })));
+const ClusterLab = lazy(() => import('./cluster-lab'));
+const Images = lazy(() => import('./images'));
+const Demo = lazy(() => import('./demo'));
+const Checks = lazy(() => import('./checks'));
 const RequestWizard = lazy(() => import('./compute').then(m => ({ default: m.RequestWizard })));
 const MachinesHome = lazy(() => import('./machines').then(m => ({ default: m.MachinesHome })));
 const control = () => import('./control');
@@ -91,7 +95,7 @@ const demoAccounts = [
 ] as const;
 
 function Login({ signIn }: { signIn: (user: User) => void }) {
-  const localDemo = location.origin === 'http://127.0.0.1:8767';
+  const localDemo = ['http://127.0.0.1:8767', 'http://127.0.0.1:8771', 'http://127.0.0.1:8773'].includes(location.origin);
   const [creating, setCreating] = useState(false);
   const [joining, setJoining] = useState(false);
   const [code, setCode] = useState('');
@@ -369,6 +373,10 @@ function Shell({ user, logout }: { user: User; logout: () => Promise<void> }) {
   let screen = null;
   // The workspace pages read /api/v2 themselves; the classic pages below share the v1 workspace data.
   if (route_ === '/compute') screen = <ComputeHome role={user.role} />;
+  else if (route_ === '/compute/cluster') screen = <ClusterLab />;
+  else if (route_ === '/compute/images') screen = <Images />;
+  else if (route_ === '/lab/demo') screen = <Demo role={user.role} />;
+  else if (route_ === '/lab/checks') screen = <Checks />;
   else if (route_ === '/compute/request') screen = <RequestWizard />;
   else if (route_ === '/machines') screen = <MachinesHome role={user.role} />;
   else if (route_ === '/control') screen = <ControlRoom role={user.role} />;
@@ -439,7 +447,7 @@ function Shell({ user, logout }: { user: User; logout: () => Promise<void> }) {
           <UserMenu user={user} theme={theme} onTheme={flipTheme} signOut={() => void signOut()} signingOut={signingOut} />
         </div>
       </header>
-      <main className="main animate-fade-in" id="main-content" tabIndex={-1} ref={mainRef} key={visibleRoute}>{error && !route_.startsWith('/platform') && !['/compute', '/compute/request', '/machines', '/control', '/control/timeline', '/control/builder', '/lab', '/lab/carbon', '/lab/calibration'].includes(route_) && <Notice>{error}</Notice>}<Suspense fallback={<PageSkeleton />}>{screen ?? (!error && <PageSkeleton />)}</Suspense></main>
+      <main className="main animate-fade-in" id="main-content" tabIndex={-1} ref={mainRef} key={visibleRoute}>{error && !route_.startsWith('/platform') && !['/compute', '/compute/cluster', '/compute/images', '/lab/checks', '/lab/demo', '/compute/request', '/machines', '/control', '/control/timeline', '/control/builder', '/lab', '/lab/carbon', '/lab/calibration'].includes(route_) && <Notice>{error}</Notice>}<Suspense fallback={<PageSkeleton />}>{screen ?? (!error && <PageSkeleton />)}</Suspense></main>
     </div>
     <Toaster theme={theme} position="bottom-right" richColors closeButton toastOptions={{ className: 'font-sans' }} />
   </div></TooltipProvider></HelpProvider>;
@@ -475,4 +483,15 @@ function App() {
   return user ? <Shell user={user} logout={logout} /> : <Login signIn={setUser} />;
 }
 
-createRoot(document.getElementById('root')!).render(<App />);
+function DemoBanner() {
+  const [mode, setMode] = useState('');
+  useEffect(() => {
+    fetch('/api/health').then(r => r.json()).then(v => setMode(v.demo_profile)).catch(() => {});
+  }, []);
+  const text = mode === 'replay' ? 'Offline replay · Simulated fleet · Live CPU classifier available after setup' :
+    mode === 'independent' ? 'Independent demo · Simulated fleet · Native file jobs require a ready local runner' :
+    mode === 'shared' ? 'Shared server · Check job provenance before reporting results' : '';
+  return text ? <aside className="bg-primary-soft px-4 py-2 text-center text-sm text-text">{text} · <a className="underline" href="#/lab/evidence">Research replay</a> · <a className="underline" href="#/lab/demo">Demo walkthrough</a></aside> : null;
+}
+
+createRoot(document.getElementById('root')!).render(<><DemoBanner /><App /></>);

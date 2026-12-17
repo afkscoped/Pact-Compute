@@ -2,6 +2,7 @@
 // misuse detected) plus energy, scale and real GPUs, the live demo that shows it, the numbers that back it (read from
 // the results registry, each with its source file, hash, provenance and interval), the tests that prove it, and its
 // honest limits. Live cards use the registry. The dated field report is an independent snapshot. See /api/v2/results/registry.
+import { ArchiveReplay } from './archive-replay';
 import { CheckCircle2, ExternalLink, FileCheck2 } from 'lucide-react';
 import { Page, Panel, message } from './shared';
 import { Card } from './ui';
@@ -13,7 +14,33 @@ type Entry = {
   id: string; objective: string; objective_title: string; claim: string; value: number; unit: string; ci95: [number, number] | null;
   n: number | null; provenance: Provenance; source: string; sha256: string; command: string; note: string | null;
 };
-type Registry = { entries: Entry[]; missing: { source: string; reason: string }[]; objectives: Record<string, string> };
+export type Slices = {
+  sha256: string;
+  snapshots: {strategy: string; quantum: number; placed: number; requested: number; reserved: number; excess: number}[];
+  chronological: {strategy: string; submitted: number; excluded: number; finished: number; running: number; waiting: number;
+    large_ever_blocked: number; queues: Record<string, { starts: number; p95_s: number | null }> }[];
+};
+export function SliceStudy({study}: {study: Slices}) {
+  return <details className="rounded-lg border border-border p-4">
+    <summary>GPU slicing · simulated OpenB admission</summary>
+    <p>Three virtual A100s reset after every eight requests. Smaller increments can reduce rounding waste. These snapshots measure admission only.</p>
+    <div className="overflow-x-auto"><table><caption>First 800 eligible requests · units in milli-GPU</caption>
+      <thead><tr><th>Strategy</th><th>Increment</th><th>Placed</th><th>Requested</th><th>Reserved</th><th>Excess</th></tr></thead>
+      <tbody>{study.snapshots.map(s => <tr key={s.strategy+s.quantum}><td>{s.strategy}</td><td>{s.quantum}</td>
+        <td><meter min={0} max={800} value={s.placed} aria-label="Jobs placed" /> {s.placed}</td>
+        <td>{s.requested}</td><td>{s.reserved}</td><td>{s.excess}</td></tr>)}</tbody></table></div>
+    <h4>Next 80 rows · chronological replay</h4>
+    <p>Alternating synthetic queues, first-fit arrival order with backfill. Duration uses deletion minus creation. Nonpositive spans are excluded.
+      Each card reserves 4096 MiB. Assumed working memory is 4096 MiB plus 64 MiB per requested milli-GPU. Cutoff is the last arrival.</p>
+    {study.chronological.map(s => <div key={s.strategy} className="my-2"><strong>{s.strategy}</strong> · {s.submitted} submitted, {s.excluded} excluded,
+      {' '}{s.finished} finished, {s.running} running, {s.waiting} waiting. {s.large_ever_blocked} requests of at least 75% blocked at least once.
+      {Object.entries(s.queues).map(([q,v]) => <p key={q}>Queue {q} · {v.starts} starts · p95 wait {v.p95_s == null ? 'unavailable' : v.p95_s + ' s'}</p>)}</div>)}
+    <code className="break-all">python -m pact.platform.slice_study · SHA-256 {study.sha256}</code>
+  </details>;
+}
+
+type Registry = { slicing?: Slices; tariff_example?: { accepted: number; refunded: number; held_mc: number; released_mc: number; net_mc: number;
+  journal: {kind: string; project: number; producer: number; platform: number}[] }; entries: Entry[]; missing: { source: string; reason: string }[]; objectives: Record<string, string> };
 
 type Objective = {
   key: string; question: string; how: string; demo: { to: string; label: string }[]; tests: string[]; limit: string; cites: string[];
@@ -46,7 +73,7 @@ const OBJECTIVES: Objective[] = [
 ];
 const EXTRA = [
   { key: 'carbon', title: 'Energy and carbon', to: '/lab/carbon', label: 'Energy and carbon' },
-  { key: 'scale', title: 'Scale on the real KAI scheduler (Teammate B)', to: '/platform/twin', label: 'Digital twin' },
+  { key: 'scale', title: 'KAI and the embedded twin on simulated GPUs', to: '/platform/twin', label: 'Digital twin' },
   { key: 'real', title: 'Real GPU runs (Teammate A\'s GTX 1650)', to: '/platform/fleet', label: 'Whole fleet' },
   { key: 'calibration', title: 'Simulated GPUs calibrated to real ones', to: '/lab/calibration', label: 'Why these simulated numbers' },
 ];
@@ -98,6 +125,16 @@ export function EvidencePage() {
   const { data, error } = useV2<Registry>('/results/registry');
   const entries = data?.entries ?? [];
   return <Page title="Four objectives and results" subtitle="Each objective: the question it answers, how PACT does it, a live demo, the numbers that back it and their limits.">
+    <ArchiveReplay />
+    {data?.slicing && <SliceStudy study={data.slicing} />}
+    {data?.tariff_example && <details className="rounded-lg border border-border p-4">
+      <summary>Work billing example · simulated, no wallet postings</summary>
+      <p>120 requested rows at 0.10 credits each. Ten rejected and twenty missing. The provider receives 80% and the platform keeps the remainder.</p>
+      <p>Reserved {data.tariff_example.held_mc/100000} credits · accepted {data.tariff_example.accepted} · released {data.tariff_example.released_mc/100000} credits.</p>
+      <table><caption>Signed changes in credits</caption><thead><tr><th>Event</th><th>Buyer</th><th>Owner</th><th>Platform</th></tr></thead>
+        <tbody>{data.tariff_example.journal.map(r => <tr key={r.kind}><td>{r.kind}</td><td>{r.project/100000}</td><td>{r.producer/100000}</td><td>{r.platform/100000}</td></tr>)}</tbody></table>
+      <p>Refunded {data.tariff_example.refunded} rows. A repeated refund adds zero. Net cost {data.tariff_example.net_mc/100000} credits.</p>
+    </details>}
     <Card className="p-4">
       <a className="font-semibold text-primary underline" href="/assets/physical-study.html" target="_blank" rel="noopener noreferrer">Open the GPU field report and billing tables (new tab)</a>
       <p className="text-sm text-muted">17 December 2026 snapshot · Physical jobs, scheduler replays and simulated studies are shown separately. Compare execution, signed evidence and credits.</p>
@@ -134,6 +171,11 @@ export function EvidencePage() {
       const mine = entries.filter(e => e.objective === x.key);
       return <Panel key={x.key} title={x.title} help="Supporting evidence"
         action={<a className="button secondary" href={'#' + x.to}>{x.label}<ExternalLink size={14} /></a>}>
+        {x.key === 'scale' && <details className="mb-3 text-sm"><summary>How to read the matched replay</summary>
+          <p>The two KAI runs and the twin use the same OpenB demand and topology. The twin releases evicted capacity immediately.
+          KAI includes controller and cleanup delays. Wait percentiles exclude jobs without a start. Compare completion counts alongside waits.</p>
+          <p>Allocation tracks reserved capacity. These jobs ran on simulated GPUs. Per-device placement agreement needs new binding logs.</p>
+        </details>}
         <ul className="grid gap-2 lg:grid-cols-2">{mine.map(e => <EntryRow key={e.id} e={e} />)}</ul>
       </Panel>;
     })}

@@ -8,7 +8,7 @@ Money flow (numbers only, no real money), all through the existing double-entry 
     open dispute for an operator;
   * when the workload ends the remaining hold is released ('release').
 Costs are computed in millicents (1/1000 cent) per interval and posted to the ledger in whole cents as they
-accumulate, so nothing is lost to rounding.
+accumulate. A final remainder under one cent is not posted.
 """
 import math
 import time
@@ -18,7 +18,7 @@ from sqlalchemy import func, select
 from .. import credits as ledger
 from ..db import LedgerEntry, Member, Wallet
 from . import feed, settings, verification
-from .models import Alert, Budget, Dispute, Gpu, MeterInterval, Node, Project, Workload, WorkloadEvent
+from .models import Alert, BoardWindow, Budget, Dispute, Gpu, MeterInterval, Node, Project, Receipt, Workload, WorkloadEvent
 
 INTERVAL = 10.0
 
@@ -112,8 +112,77 @@ def place_hold(db, workload):
                                f'{(account.balance - account.held) / 100:.2f} are available. Ask a project lead or administrator to add credits.')
     ledger.post(db, account, 'hold', 0, f'phold:{workload.id}', held_delta=amount, ref_type='workload', ref_id=workload.id,
                 note=f'Maximum cost held for {workload.name}', actor_id=workload.member_id)
+    rates = settings.get(db, workload.org_id, 'rate_card')
+    agreed = _agreed_rate(db, workload)
+    workload.spec = {**workload.spec, 'quote_v1': {
+        'tariff': 'verified-time-v1', 'units': _requested_units(workload),
+        'source': 'agreement' if agreed is not None else 'rate card',
+        'agreed_cents_hour': agreed, 'producer_share': rates['producer_share'],
+        'quoted_rate': workload_rate(db, workload, rates), 'ceiling_cents': amount,
+        'available_before': account.balance - account.held + amount}}
     workload.hold_cents = amount
     return amount
+
+
+def window_trace(windows, receipts):
+    """Explain cumulative time pricing. Server arrival is distinct from execution time.
+
+    Windows must be ordered and disjoint. Never turn receipt counts into billable work.
+    """
+    rows, cumulative, cursor = [], 0, 0
+    for window in windows:
+        arrivals = []
+        while cursor < len(receipts) and receipts[cursor].at < window.end:
+            receipt = receipts[cursor]
+            cursor += 1
+            if receipt.at >= window.start:
+                arrivals.append(receipt)
+        steps = [(r.payload.get('fence'), r.payload.get('step')) for r in arrivals
+                 if type(r.payload.get('step')) in (int, float) and math.isfinite(r.payload['step'])]
+        change = None
+        if (len(steps) >= 2 and type(steps[0][0]) is int
+                and all(f == steps[0][0] for f, _ in steps)
+                and all(a[1] <= b[1] for a, b in zip(steps, steps[1:]))):
+            change = steps[-1][1] - steps[0][1]
+        cost = window.cost_millicents if window.charged else 0
+        before = cumulative // 1000
+        cumulative += cost
+        rows.append(dict(start=window.start, end=window.end, status=window.status,
+                         sequences=[r.seq for r in arrivals], step_change=change,
+                         billable_mc=cost, new_cents=cumulative // 1000 - before, carry_mc=cumulative % 1000))
+    return rows
+
+
+def statement(db, workload):
+    entries = list(db.scalars(select(LedgerEntry).where(
+        LedgerEntry.org_id == workload.org_id, LedgerEntry.ref_type == 'workload',
+        LedgerEntry.ref_id == workload.id).order_by(LedgerEntry.created_at, LedgerEntry.id)))
+    journal = []
+    for e in entries:
+        party = ('platform' if e.key.startswith('pfee:') else
+                 'reversal' if ':refund:' in e.key and e.kind == 'payout' else
+                 'producer' if e.kind == 'payout' else 'project')
+        # The existing ledger uses the previous cumulative cent count to group a debit and its splits.
+        parts = e.key.split(':')
+        group = None
+        if len(parts) >= 3 and parts[0] in ('pcharge', 'ppayout', 'pfee') and parts[2].isdecimal():
+            group = int(parts[2])
+        journal.append(dict(entry_id=e.id, posting_group=group, at=e.created_at, party=party, kind=e.kind,
+                            cents=e.amount, held=e.held_delta))
+    reviews = [dict(status=d.status, cents=d.cents) for d in db.scalars(select(Dispute).where(
+        Dispute.org_id == workload.org_id, Dispute.workload_id == workload.id))]
+    windows = list(db.scalars(select(MeterInterval).where(MeterInterval.workload_id == workload.id)
+                              .order_by(MeterInterval.start)))
+    receipts = list(db.scalars(select(Receipt).where(Receipt.workload_id == workload.id)
+                                .order_by(Receipt.at, Receipt.seq))) if windows else []
+    trace = window_trace(windows, receipts)
+    charged = sum(r.cost_millicents for r in windows if r.charged)
+    return dict(quote=workload.spec.get('quote_v1'), journal=journal, reviews=reviews,
+                window_trace=trace[-2000:], outside_windows=len(receipts)-sum(len(r['sequences']) for r in trace),
+                posted_cents=workload.charged_cents, held_cents=sum(e.held_delta for e in entries),
+                net_cents=sum(e.amount for e in entries), billable_mc=charged,
+                remainder_mc=charged % 1000, window_count=len(windows),
+                override_mc=sum(r.cost_millicents for r in windows if r.charged and r.status != 'verified'))
 
 
 def release_hold(db, workload):
@@ -232,7 +301,8 @@ def meter(db, workload, now=None, samples_for=None, challenge_failed_at=None):
     gpus = [g for g in gpus if g]
     perf = sum(g.perf_factor for g in gpus) / len(gpus) if gpus else 1.0
     agreed = _agreed_rate(db, workload)
-    if workload.kind == 'verification':
+    from .work_ledger import canary_contract
+    if workload.kind == 'verification' or canary_contract(db, workload.id):  # priced per accepted unit instead: one tariff per job
         rate = 0
     elif agreed is not None:  # work on an agreement's grant is charged the price the agreement pinned
         rate = agreed * units
@@ -265,6 +335,12 @@ def meter(db, workload, now=None, samples_for=None, challenge_failed_at=None):
                             charged=bool(charge), energy_j=round(energy, 1), active_fraction=round(min(1.0, (sum(utils) / len(utils) / 100) if utils else 0), 3))
         db.add(row)
         out.append(row)
+        if units < len(gpus) or processes['shared_gpu']:  # other work may be on the same board: keep the reading per board
+            for gid, (series, _) in groups.items():
+                watts = [s['power_w'] for s in series if s.get('power_w') is not None]
+                if watts:
+                    db.add(BoardWindow(workload_id=workload.id, gpu_id=gid, start=start, end=end, org_id=workload.org_id,
+                                       project_id=workload.project_id, member_id=workload.member_id, energy_j=round(sum(watts) / len(watts) * INTERVAL, 1)))
         start = end
     workload.metered_until = start
     if out:
@@ -432,6 +508,29 @@ def projection(db, org_id, project_id, now=None):
             'exhausted_at': now + hours * 3600 if hours is not None else None}
 
 
+def overcount_j(windows):
+    """Joules counted more than once when windows of several jobs overlap on one board."""
+    boards, extra = {}, 0.0
+    for w in windows:
+        boards.setdefault(w.gpu_id, []).append(w)
+    for rows in boards.values():
+        covered = None
+        for w in sorted(rows, key=lambda r: (r.start, r.end)):
+            fresh = w.end - max(w.start, covered) if covered is not None else w.end - w.start
+            extra += w.energy_j * (1 - max(0.0, fresh) / (w.end - w.start))
+            covered = max(covered or w.end, w.end)
+    return extra
+
+
+def board_energy(db, org_id, since=0.0):
+    """Physical energy total. Shared boards are counted once and stay unattributed unless a job had the card to itself."""
+    metered = float(db.scalar(select(func.coalesce(func.sum(MeterInterval.energy_j), 0)).where(MeterInterval.org_id == org_id, MeterInterval.start >= since)))
+    windows = list(db.scalars(select(BoardWindow).where(BoardWindow.org_id == org_id, BoardWindow.start >= since)))
+    sharable, extra = sum(w.energy_j for w in windows), overcount_j(windows)
+    return {'board_j': round(metered - extra, 1), 'attributed_j': round(metered - sharable, 1), 'unattributed_j': round(sharable - extra, 1),
+            'removed_overlap_j': round(extra, 1), 'method': 'Mean board power x time. On a shared card the reading belongs to the board, not to one job.'}
+
+
 def usage_report(db, org_id, since, group='project'):
     """Allocated, used, verified GPU-hours, energy and credits per project or member since `since`."""
     column = {'project': MeterInterval.project_id, 'member': MeterInterval.member_id}[group]
@@ -444,11 +543,16 @@ def usage_report(db, org_id, since, group='project'):
     charged = dict(db.execute(select(column, func.sum(MeterInterval.cost_millicents)).where(
         MeterInterval.org_id == org_id, MeterInterval.start >= since, MeterInterval.charged.is_(True)).group_by(column)).all())
     energy_cfg = settings.get(db, org_id, 'energy')
+    windows = {}
+    for w in db.scalars(select(BoardWindow).where(BoardWindow.org_id == org_id, BoardWindow.start >= since)):
+        windows.setdefault(getattr(w, f'{group}_id'), []).append(w)
     factor = energy_cfg['pue'] * energy_cfg['grid_g_per_kwh'] / 1000  # kg CO2 per GPU kWh
     out = []
     for key, allocated, used, energy, cost in rows:
-        kwh = (energy or 0) / 3.6e6
-        out.append({group: key, 'allocated_gpu_hours': round((allocated or 0) / 3600, 4), 'used_gpu_hours': round((used or 0) / 3600, 4),
+        shared = windows.get(key, [])
+        extra = overcount_j(shared)
+        kwh = ((energy or 0) - extra) / 3.6e6
+        out.append({group: key, 'shared_board_kwh': round((sum(w.energy_j for w in shared) - extra) / 3.6e6, 5), 'allocated_gpu_hours': round((allocated or 0) / 3600, 4), 'used_gpu_hours': round((used or 0) / 3600, 4),
                     'idle_gpu_hours': round(((allocated or 0) - (used or 0)) / 3600, 4),
                     'verified_gpu_hours': round((verified.get(key) or 0) / 3600, 4), 'energy_kwh': round(kwh, 5),
                     'carbon_kg': round(kwh * factor, 5), 'carbon_basis': f'{energy_cfg["grid_g_per_kwh"]:g} g/kWh x PUE {energy_cfg["pue"]:g} '

@@ -174,3 +174,66 @@ test('an account keeps its own home after a reload and cannot open another role\
   await expect(page.getByText('Only administrators and operators can build pools.')).toBeVisible();
   await expect(page.getByRole('checkbox')).toHaveCount(0);
 });
+
+test('researcher previews two half shares and reopens the simulated batch', async ({ page }) => {
+  const person = await admin.person('researcher');
+  const project = await admin.project([person]);
+  await admin.post('/nodes/simulated', { node_id: project.node + 'b', pool: project.pool, count: 1, sharing: 'fraction' });
+  await enter(page, person);
+  await nav(page).getByRole('link', { name: 'Cluster and slicing' }).click();
+  await page.getByText('Simulated time sharing on one GPU').click();
+  await page.getByLabel('Target quantum').selectOption('250');
+  await page.getByLabel('Service weights').selectOption('3');
+  await expect(page.getByText(/Jain fairness/)).toBeVisible();
+  await page.getByText('Distribute a synthetic embedding batch').click();
+  await page.getByLabel('Pool', {exact:true}).fill(project.pool);
+  await page.getByLabel('GPU per worker').selectOption('fraction-0.5');
+  await page.getByRole('button', {name:'Preview distribution'}).click();
+  await expect(page.getByText(/rows 8–15/)).toBeVisible();
+  expect(await admin.get('/workloads?project=' + project.id)).toEqual([]);
+  await page.getByRole('button', {name:'Submit simulated batch'}).click();
+  await page.getByRole('link', {name:/^Batch .* rows 0-7/}).click();
+  await expect(page.getByText('Simulation produces no embedding files.')).toBeVisible();
+  await expect(page.getByRole('link', {name:'Rows 8–15'})).toBeVisible();
+});
+
+test('administrator closes simulated work and sees a persisted sandbox refund', async ({ page }) => {
+  const project = await admin.project();
+  const job = await admin.post<{id:string}>('/workloads', {project_id:project.id, pool:project.pool,
+    template:'embeddings', params:{images:12,sim_seconds:2}});
+  await signIn(page, {username:'admin',password:adminPassword()}, 'operations');
+  await page.goto('/#/platform/workloads/'+job.id);
+  await page.getByText(/Work journal sandbox/).click({timeout:45000});
+  await page.getByRole('button',{name:'Record sandbox close'}).click();
+  await expect(page.getByText(/12 accepted .* 0 refunded/)).toBeVisible();
+  await page.getByLabel(/Refund the first N rows/).fill('5');
+  await page.getByRole('button',{name:'Record sandbox reversal'}).click();
+  await expect(page.getByText(/12 accepted .* 5 refunded/)).toBeVisible();
+  await page.reload();
+  await page.getByText(/Work journal sandbox/).click();
+  await expect(page.getByText(/released 0, net 70000/)).toBeVisible();
+});
+
+test('billing inspector shows delayed or missing evidence without inventing steps', async ({page}) => {
+  const project = await admin.project();
+  const job = await admin.post<{id:string}>('/workloads', {project_id:project.id, pool:project.pool,
+    template:'embeddings', params:{images:12,sim_seconds:2}});
+  await signIn(page, {username:'admin',password:adminPassword()}, 'operations');
+  await page.route('**/api/v2/workloads/'+job.id+'/verify', async route=>{
+    const response = await route.fetch();
+    const json = await response.json();
+    json.statement.window_count = 2;
+    json.statement.outside_windows = 1;
+    json.statement.window_trace = [
+      {start:10,end:20,status:'verified',sequences:[1,2],step_change:3,billable_mc:600,new_cents:0,carry_mc:600},
+      {start:20,end:30,status:'unverified',sequences:[],step_change:null,billable_mc:0,new_cents:0,carry_mc:600},
+    ];
+    await route.fulfill({response,json});
+  });
+  await page.goto('/#/platform/workloads/'+job.id);
+  await page.getByText('Trace this bill',{exact:true}).click();
+  await expect(page.getByText(/Receipt sequences received here: none.*unknown/)).toBeVisible();
+  await page.getByLabel('Inspect a billing window').selectOption('10');
+  await expect(page.getByText(/Receipt sequences received here: 1, 2.*attempt: 3/)).toBeVisible();
+  await expect(page.getByText(/leaves 600 millicents/)).toBeVisible();
+});

@@ -1,0 +1,40 @@
+independent lab/checks Checks and studies
+independent compute/images Private images
+independent platform/workloads gemm-burn-38889
+independent compute/cluster Cluster and slicing
+independent lab/collusion Live collusion watch
+independent lab/evidence Four objectives and results
+replay started
+independent lab/demo Demo walkthrough
+All rejected 0 cr
+Full refund 0 cr
+All accepted 12 cr
+Partial delivery 8.5 cr
+wall Operations wall · 2 / 2 online
+independent external requests blocked 0 errors 0
+replay lab/checks Checks and studies
+replay compute/images Private images
+replay platform/workloads gemm-burn-38888
+replay compute/cluster Cluster and slicing
+replay lab/collusion Live collusion watch
+replay lab/evidence Four objectives and results
+replay started
+replay lab/demo Demo walkthrough
+All rejected 0 cr
+Full refund 0 cr
+All accepted 12 cr
+Partial delivery 8.5 cr
+wall Operations wall · 2 / 2 online
+replay external requests blocked 0 errors 0
+independent priya compute My compute
+independent demo-producer machines My GPUs
+producer view Bookings
+independent demo-consumer bookings Bookings
+independent demo-reviewer lab/checks Checks and studies
+independent external requests blocked 0 errors 0
+replay priya compute My compute
+replay demo-producer machines My GPUs
+producer view Bookings
+replay demo-consumer bookings Bookings
+replay demo-reviewer lab/checks Checks and studies
+replay external requests blocked 0 errors 0

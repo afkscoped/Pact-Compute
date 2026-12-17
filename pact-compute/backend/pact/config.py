@@ -5,7 +5,8 @@ from dotenv import load_dotenv
 
 
 ROOT = Path(__file__).resolve().parents[2]
-load_dotenv(ROOT / '.env')
+if os.getenv('PACT_DEMO_PROFILE') not in ('independent', 'replay', 'shared'):
+    load_dotenv(ROOT / '.env')
 
 STATE = Path(os.getenv('PACT_STATE_DIR', str(ROOT / '.local'))).resolve()
 STATE.mkdir(parents=True, exist_ok=True)

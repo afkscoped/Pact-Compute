@@ -1,5 +1,6 @@
 // GPU platform console (/api/v2): fleet, workloads, allocations, people, usage, health, integrity and the digital twin.
 // Every page reads the same API the `pact` CLI uses, so what an administrator sees here can be checked from a terminal.
+import { LayerCards } from './checks';
 import { lazy, Suspense, useEffect, useState, type FormEvent, type ReactNode } from 'react';
 import { CartesianGrid, Legend, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { toast } from 'sonner';
@@ -252,7 +253,7 @@ function SubmitWorkload({ onDone }: { onDone: () => void }) {
       <Field label="Project"><select required value={form.project_id} onChange={e => setForm({ ...form, project_id: e.target.value })}>
         {(me?.projects ?? []).map(p => <option key={p.id} value={p.id}>{p.name} ({p.slug})</option>)}</select></Field>
       <Field label="Workload"><select value={form.template} onChange={e => setForm({ ...form, template: e.target.value })}>
-        {(templates ?? []).filter(t => t.id !== 'trace-job').map(t => <option key={t.id} value={t.id}>{t.title}</option>)}</select></Field>
+        {(templates ?? []).filter(t => t.id !== 'trace-job' && t.id !== 'image-batch').map(t => <option key={t.id} value={t.id}>{t.title}</option>)}</select></Field>
       <Field label="GPU share"><select value={form.profile} onChange={e => setForm({ ...form, profile: e.target.value })}>{PROFILES.map(p => <option key={p}>{p}</option>)}</select></Field>
       <Field label="GPUs (gang)"><input type="number" min={1} max={64} value={form.count} onChange={e => setForm({ ...form, count: Number(e.target.value) })} /></Field>
       <Field label="Pool" hint="Leave empty for the project's default pool."><input value={form.pool} onChange={e => setForm({ ...form, pool: e.target.value })} /></Field>
@@ -263,21 +264,71 @@ function SubmitWorkload({ onDone }: { onDone: () => void }) {
   </Panel>;
 }
 
-type Verify = { verdict: string; provenance: string; receipts: { count: number; ok: boolean | null; detail?: string }; challenges: { id: string; status: string; size: number; deadline_ms: number; issued_at: number; detail: string }[];
+type Statement = {
+  quote?: { tariff: string; units: number; source: string; quoted_rate: number; producer_share: number; available_before: number; ceiling_cents: number };
+  journal: { entry_id:string; posting_group:number|null; at: number; party: string; kind: string; cents: number; held: number }[];
+  window_trace?: {start:number;end:number;status:string;sequences:number[];step_change:number|null;billable_mc:number;new_cents:number;carry_mc:number}[];
+  outside_windows?:number;
+  reviews: { status: string; cents: number }[];
+  posted_cents: number; held_cents: number; net_cents: number; billable_mc: number; remainder_mc: number; window_count: number; override_mc: number;
+};
+
+function StatementView({ bill }: { bill: Statement }) {
+  const q = bill.quote;
+  const [selected, setSelected] = useState<number>();
+  const trace = bill.window_trace ?? [];
+  const row = trace.find(r=>r.start===selected) ?? trace[trace.length-1];
+  return <details className="mt-3 text-sm"><summary>Trace this bill</summary>
+    <h4>Agreement and tariff</h4>
+    <p>{q ? `${q.tariff} · ${q.source} · ${q.units} GPU units · ${q.quoted_rate} cents/hour quoted · ${q.producer_share * 100}% producer share at submission` : 'No saved quote for this job.'}</p>
+    <h4>Reservation</h4>
+    <p>{q && `${q.available_before} cents available before, ${q.ceiling_cents} reserved. `}{bill.held_cents} cents still held.</p>
+    <h4>Evidence windows</h4>
+    <p>{bill.window_count} windows · {bill.billable_mc} billable millicents · {bill.remainder_mc} below the next cent. Window decisions precede the final review.</p>
+    {bill.override_mc > 0 && <strong>Charged outside verified windows: {bill.override_mc} millicents. Exclude from strict verified-only comparisons.</strong>}
+    {row && <div className="my-3 space-y-2 rounded-lg bg-panel-2 p-3">
+      <label>Inspect a billing window<select value={row.start} onChange={e=>setSelected(Number(e.target.value))}>
+        {trace.map(r=><option key={r.start} value={r.start}>{new Date(r.start*1000).toISOString()} / {r.status}</option>)}
+      </select></label>
+      {trace.length < bill.window_count && <p>Showing the latest {trace.length} windows with earlier cost carried forward.</p>}
+      <p>Receipt sequences received here: {row.sequences.join(', ') || 'none'}. Reported step change within one attempt: {row.step_change ?? 'unknown'}.</p>
+      <p>{row.billable_mc} billable millicents in {(row.end-row.start).toFixed(1)} seconds. With previous fractions this adds {row.new_cents} whole cents and leaves {row.carry_mc} millicents.</p>
+      <p>These are server arrivals. Batching can delay a receipt. {bill.outside_windows} arrived outside the metered windows. Steps are diagnostic only. Time pricing uses the interval verdict and any overrides.</p>
+    </div>}
+    <h4>Journal</h4>
+    <p>Each group links a project debit to its payouts by the prior cumulative cent count. A posting can cover several windows. Reviews can change the final totals.</p>
+    <table><caption>{bill.posted_cents} cents posted · net across parties {bill.net_cents} cents</caption>
+      <thead><tr><th>Party</th><th>Entry</th><th>Cents</th><th>Hold change</th></tr></thead>
+      <tbody>{bill.journal.map((e,i) => <tr key={i}><td>{e.party}</td><td>{e.kind}<small>{new Date(e.at*1000).toLocaleTimeString()} · {e.entry_id?.slice(0,8)}{e.posting_group != null && ' · group '+e.posting_group}</small></td><td>{e.cents}</td><td>{e.held}</td></tr>)}</tbody>
+    </table>
+    <h4>Review</h4><p>{bill.reviews.map(r => r.status + ' ' + r.cents + ' cents').join(', ') || 'No dispute recorded.'}</p>
+  </details>;
+}
+
+type WorkJournal = { source: string; reconciled: boolean; accepted: number; refunded: number; held_mc: number; released_mc: number; net_mc: number;
+  transactions: { id: string; delta: { project: number; producer: number; platform: number } }[] };
+type Verify = { work_journal?: WorkJournal; work_quote?: {source:string; accepted:number}; shadow?: {status: string; reason: string; net_mc?: number}; statement?: Statement; sample_count: number; verdict: string; provenance: string; receipts: { count: number; ok: boolean | null; detail?: string }; challenges: { id: string; status: string; size: number; deadline_ms: number; issued_at: number; detail: string }[];
   physics: { status: string; findings?: string[] }; fingerprint: { status: string; label?: string; expected?: string }; intervals: Record<string, number>;
   process?: { status: string; detail: string; shared_gpu: boolean };
   reexecution?: { status: string; node?: string; rel_diff?: number; reason?: string };
-  gpus: { id: string; model: string; reputation: number; passport: string | null }[]; charged_cents: number; disputed_cents: number };
-type Metrics = { live: Record<string, ({ at: number } & GpuMetrics)[]>; intervals: MeterLine[] };
+  gpus: { id: string; model: string; reputation: number; passport: { status?: string } | null }[]; charged_cents: number; disputed_cents: number };
+type Metrics = { history?:({at:number;gpu_id:string} & GpuMetrics)[]; live: Record<string, ({ at: number } & GpuMetrics)[]>; intervals: MeterLine[] };
 
 export function WorkloadDetail({ id, role }: { id: string; role: string }) {
   const { data: w, error, refresh } = useV2<Workload>(`/workloads/${id}`, 4000, ['workload', 'meter']);
-  const { data: verify } = useV2<Verify>(`/workloads/${id}/verify`, 10000, ['meter']);
+  const { data: verify, refresh: refreshJournal } = useV2<Verify>(`/workloads/${id}/verify`, 10000, ['meter']);
   const { data: metrics } = useV2<Metrics>(`/workloads/${id}/metrics`, 5000, ['telemetry', 'meter']);
   const { data: logs } = useV2<{ lines: string[] }>(`/workloads/${id}/logs?lines=300`, 5000, ['workload', 'telemetry']);
+  const [device,setDevice] = useState('');
   if (error) return <Problem error={error} />;
   if (!w) return <p className="muted">Loading workload…</p>;
-  const first = metrics ? Object.values(metrics.live)[0] ?? [] : [];
+  const devices = w.placement.map(p=>p.gpu_id);
+  const gpu = devices.includes(device) ? device : devices[0];
+  const recent = metrics?.live[gpu] ?? [];
+  const historical = !!w.finished_at || !recent.length;
+  const stored = metrics?.history?.filter(s=>s.gpu_id===gpu && w.started_at!=null && s.at>=w.started_at &&
+      (w.finished_at==null || s.at<w.finished_at)) ?? [];
+  const first = historical && stored.length ? stored : recent;
   const series = first.map(s => ({ t: Math.round(s.at - (first[0]?.at ?? 0)), util: s.util, power: s.power_w, temp: s.temp_c }));
   const verdictTone = verify?.verdict === 'verified' ? 'green' : verify?.verdict === 'failed' || verify?.verdict === 'suspect' ? 'red' : verify?.verdict === 'simulated' ? 'blue' : 'gold';
   return <Page title={w.name} help="Workload detail" subtitle={`${w.template} · ${w.kind} · project ${w.project} · submitted by ${w.member}`}
@@ -286,6 +337,15 @@ export function WorkloadDetail({ id, role }: { id: string; role: string }) {
       {['failed', 'cancelled', 'preempted'].includes(w.status) && <Button onClick={() => void act('Resubmitted from the last checkpoint', () => send('POST', `/workloads/${id}/resume`), refresh)}>Resume</Button>}
     </div>}>
     <div className="content-grid">
+      {w.batch && <Panel help="Batch coverage" title={'Batch · ' + w.batch.mode}>
+        <p role="status">{!w.batch.coverage_valid ? 'Coverage unknown or inconsistent' : w.batch.complete ? 'All shards complete' : 'Incomplete batch'} · {w.batch.rows ?? 'unknown'} rows</p>
+        <p>Charged {credits(w.batch.charged)} cr · disputed {credits(w.batch.disputed)} cr across original jobs</p>
+        {w.batch.parts.map(p => <p key={p.job}><a className="underline" href={'#/platform/workloads/' + p.job}>Rows {p.start}–{p.end-1}</a> · {p.status}
+          {p.sha256 && <code className="block break-all">{p.sha256}</code>}</p>)}
+        {w.batch.mode === 'simulated' ? <p>Simulation produces no embedding files.</p> : <p>Each physical shard needs independent verification before the submitter or an administrator can download the assembled array.</p>}
+        {w.batch.manifest_sha256 && <a className="underline" href={'/api/v2/workloads/'+w.id+'/batch-output'}>Download verified embeddings (.npy)</a>}
+        {w.batch.manifest_sha256 && <p>Manifest SHA-256 <code className="break-all">{w.batch.manifest_sha256}</code></p>}
+      </Panel>}
       <Panel title="Placement and progress">
         <dl className="form-facts">
           <div><dt>Status</dt><dd><Status value={w.status} /> {w.message}</dd></div>
@@ -300,15 +360,21 @@ export function WorkloadDetail({ id, role }: { id: string; role: string }) {
       <Panel title="Verification" subtitle="Was the GPU work real? Signed receipts, timed GEMM challenges, power physics and a workload fingerprint.">
         {!verify ? <p className="muted">Checking…</p> : <dl className="form-facts">
           <div><dt>Verdict</dt><dd><Badge tone={verdictTone}>{verify.verdict}</Badge></dd></div>
-          <div><dt>Receipts</dt><dd>{verify.receipts.count} signed, chain {verify.receipts.ok == null ? 'not started' : verify.receipts.ok ? 'intact' : 'BROKEN: ' + (verify.receipts.detail ?? '')}</dd></div>
-          <div><dt>Challenges</dt><dd>{verify.challenges.length ? verify.challenges.map(c => `${c.status} (n=${c.size})`).join(', ') : 'none yet'}</dd></div>
-          <div><dt>Physics</dt><dd>{verify.physics.status}{verify.physics.findings?.length ? ': ' + verify.physics.findings.join('; ') : ''}</dd></div>
+          <div><dt>L1 · Passport</dt><dd>{verify.gpus.map(g => g.model + ' ' + (g.passport?.status ?? 'unobserved')).join(', ') || 'Unobserved'}</dd></div>
+          <div><dt>L5 · Receipts</dt><dd>{verify.receipts.count} records, chain {verify.receipts.ok == null ? verify.receipts.detail ?? 'not started' : verify.receipts.ok ? 'intact' : 'BROKEN: ' + (verify.receipts.detail ?? '')}</dd></div>
+          <div><dt>L2 · Challenges</dt><dd>{verify.challenges.length ? verify.challenges.map(c => `${c.status} (n=${c.size})`).join(', ') : 'none yet'}</dd></div>
+          <div><dt>L3 · Physics</dt><dd>{verify.sample_count} samples · {verify.physics.status}{verify.physics.findings?.length ? ': ' + verify.physics.findings.join('; ') : ''}</dd></div>
           <div><dt>GPU process</dt><dd>{verify.process ? `${verify.process.status}: ${verify.process.detail}` : 'Unknown: no process evidence.'}</dd></div>
           <div><dt>L6 re-execution</dt><dd>{verify.reexecution?.status ?? 'not_sampled'}{verify.reexecution?.node ? ` on ${verify.reexecution.node}` : ''}{verify.reexecution?.rel_diff != null ? `; max relative difference ${verify.reexecution.rel_diff}` : ''}{verify.reexecution?.reason ? `: ${verify.reexecution.reason}` : ''}</dd></div>
-          <div><dt>Fingerprint</dt><dd>{verify.fingerprint.status}{verify.fingerprint.label ? ` (looks like ${verify.fingerprint.label}, expected ${verify.fingerprint.expected})` : ''}</dd></div>
+          <div><dt>L4 · Fingerprint</dt><dd>{verify.fingerprint.status}{verify.fingerprint.label ? ` (looks like ${verify.fingerprint.label}, expected ${verify.fingerprint.expected})` : ''}</dd></div>
           <div><dt>10 s intervals</dt><dd>{Object.entries(verify.intervals).map(([k, v]) => `${v} ${k}`).join(' · ') || '—'}</dd></div>
           <div><dt>GPU trust</dt><dd>{verify.gpus.map(g => `${g.model} ${num(g.reputation * 100, 0)}%`).join(', ') || '—'}</dd></div>
         </dl>}
+        {verify?.shadow && <p className="mt-2 text-sm"><strong>Experimental work price · {verify.shadow.status}</strong> {verify.shadow.reason}
+          {verify.shadow.net_mc != null && <> {verify.shadow.net_mc} millicents at 0.10 credits per accepted row.</>} No wallet posting.</p>}
+        {verify && (verify.work_quote || verify.work_journal) &&
+          <WorkJournalView key={id} job={id} verify={verify} admin={role === 'admin'} refresh={refreshJournal}/>}
+        {verify?.statement && <StatementView bill={verify.statement} />}
         {verify?.provenance === 'simulated' && <p className="muted mt-2">This workload ran on simulated capacity: its telemetry is modelled, so these checks exercise the pipeline but prove nothing about real hardware.</p>}
         {role === 'admin' && <details className="mt-2"><summary>Admin CLI · inspect this job</summary>
           <pre className="overflow-auto">{`pact job ${w.id}\npact logs ${w.id}\npact verify ${w.id} --json`}</pre>
@@ -316,8 +382,11 @@ export function WorkloadDetail({ id, role }: { id: string; role: string }) {
         </details>}
       </Panel>
     </div>
-    <Panel title="Live metrics" subtitle="The first GPU's last ten minutes at 1 Hz.">
-      {!series.length ? <p className="muted">No live samples (the workload is not running, or its node has not reported yet).</p> :
+    <LayerCards id={id} />
+    <Panel title="Live metrics" subtitle="Device readings within this attempt. Other processes on the GPU can contribute.">
+      <p className="mb-2 text-sm">{w.provenance === 'simulated' ? 'Simulated capacity' : w.provenance === 'real' ? 'Physical allocation' : 'Source pending'} · {historical && stored.length ? 'Stored 10-second aggregates' : w.finished_at ? 'Recent samples retained from this run' : 'Recent device samples'} · {first.length} samples · seconds from first sample</p>
+      {devices.length>1 && <label>Chart GPU<select value={gpu} onChange={e=>setDevice(e.target.value)}>{devices.map(id=><option key={id}>{id}</option>)}</select></label>}
+      {!series.length ? <p className="muted">No samples available within this attempt. A missing reading does not mean zero utilization.</p> :
         <div className="h-64"><ResponsiveContainer><LineChart data={series}>
           <CartesianGrid stroke="var(--border)" /><XAxis dataKey="t" stroke="var(--muted)" unit=" s" /><YAxis yAxisId="l" stroke="var(--muted)" domain={[0, 100]} /><YAxis yAxisId="r" orientation="right" stroke="var(--muted)" />
           <Tooltip contentStyle={tooltip} /><Legend />
@@ -442,6 +511,7 @@ export function PeoplePage({ role }: { role: string }) {
           </div>}</td>}
         </tr>)}</tbody></table></TableScroll>}
     </Panel>
+    {admin && <ProjectMembers />}
     {admin && <AddPerson onDone={(who, password) => { setSecret({ who, password }); void refresh(); }} />}
   </Page>;
 }
@@ -519,6 +589,40 @@ export function PersonDetail({ id }: { id: string }) {
   </Page>;
 }
 
+/** Adds existing researchers to a project as members. People already in it are not offered a change, so a lead is never demoted here. */
+function ProjectMembers() {
+  const { data: tree, error, refresh } = useV2<Dept[]>('/org', 10000);
+  const { data: people } = useV2<Person[]>('/users?status=active', 10000);
+  const [projectId, setProjectId] = useState('');
+  const [username, setUsername] = useState('');
+  const [busy, setBusy] = useState(false);
+  const projects = (tree ?? []).flatMap(d => d.projects.map(p => ({ ...p, dept: d.slug })));
+  const project = projects.find(p => p.id === projectId);
+  const researchers = (people ?? []).filter(p => p.role === 'researcher');
+  const already = project?.members.some(m => m.username === username) ?? false;
+  async function submit(event: FormEvent) {
+    event.preventDefault();
+    if (!project) return;
+    setBusy(true);
+    try { await act(`${username} is now a member of ${project.name}`, () => send('POST', `/projects/${project.id}/members`, { username, role: 'member' }), refresh); }
+    finally { setBusy(false); }
+  }
+  return <Panel title="Project membership" subtitle="A researcher can submit work and see a project's jobs only after being added to that project. Their platform role does not change.">
+    <Problem error={error} />
+    <form className="stack" onSubmit={submit}>
+      <div className="grid gap-2 sm:grid-cols-2">
+        <Field label="Target project"><select required aria-label="Target project" value={projectId} onChange={e => setProjectId(e.target.value)}><option value="">Choose a project</option>
+          {projects.map(p => <option key={p.id} value={p.id}>{p.name} ({p.dept}/{p.slug})</option>)}</select></Field>
+        <Field label="Active researcher"><select required aria-label="Active researcher" value={username} onChange={e => setUsername(e.target.value)}><option value="">Choose a researcher</option>
+          {researchers.map(p => <option key={p.id} value={p.username}>{p.username}</option>)}</select></Field>
+      </div>
+      {project && <p className="text-[13px]">Members: {project.members.length ? project.members.map((m, i) => <span key={m.username}>{i > 0 && ', '}<span>{`${m.username} (${m.role})`}</span></span>) : 'none yet'}</p>}
+      {already && <p className="muted text-[13px]">{username} is already in this project.</p>}
+      <div className="button-row"><Button variant="primary" type="submit" disabled={busy || !project || !username || already}>Add project member</Button></div>
+    </form>
+  </Panel>;
+}
+
 function AddPerson({ onDone }: { onDone: (who: string, password: string) => void }) {
   const [form, setForm] = useState({ username: '', full_name: '', email: '', role: 'researcher' });
   const [csv, setCsv] = useState('');
@@ -541,7 +645,7 @@ function AddPerson({ onDone }: { onDone: (who: string, password: string) => void
         <div className="button-row"><Button variant="primary" type="submit">Create</Button></div>
       </form>
     </Panel>
-    <Panel title="Import a class list" subtitle="CSV with a header row: username, role, full_name, email, department, projects.">
+    <Panel title="Import a class list" subtitle="CSV with a header row: username, role, full_name, email. Add each person to a project afterwards, under Project membership.">
       <form className="stack" onSubmit={bulk}>
         <textarea rows={7} value={csv} onChange={e => setCsv(e.target.value)} placeholder={'username,role,full_name,email\nasha,researcher,Asha R,asha@example.edu'} />
         <div className="button-row"><Button type="submit" disabled={csv.length < 10}>Import</Button></div>
@@ -779,4 +883,29 @@ function platformPage(page: string, id: string | undefined, role: string) {
   if (page === 'scheduler') return <SchedulerPage />;
   if (page === 'reputation') return <ReputationPage />;
   return <FleetPage role={role} />;
+}
+
+function WorkJournalView({job, verify, admin, refresh}: {job:string; verify:Verify; admin:boolean; refresh:()=>void}) {
+  const [count, change] = useState(1);
+  const j = verify.work_journal;
+  const close = (n:number) => void act('Shadow journal updated', () =>
+    send('POST', '/workloads/'+job+'/shadow?refund_through='+n), refresh);
+  return <details className="mt-3">
+    <summary>Work journal sandbox / {j?.source ?? verify.work_quote?.source}</summary>
+    <p>Persistent exercise only. No funds move. Simulated runs assume every requested row succeeds. Physical estimates require signed evidence and replay agreement.</p>
+    {!j && <p>{verify.work_quote?.accepted} rows at 0.10 credits each. The producer gets 80%.</p>}
+    {!j && admin && <Button onClick={()=>close(0)}>Record sandbox close</Button>}
+    {j && <>
+      <p role="status">{j.reconciled ? 'Balanced' : 'Divergence detected. Stop and investigate.'} / {j.accepted} accepted / {j.refunded} refunded</p>
+      <p>Millicents held {j.held_mc}, released {j.released_mc}, net {j.net_mc}</p>
+      <TableScroll label="Work journal"><table><caption>Sandbox entries in millicents</caption>
+        <thead><tr><th>Transaction</th><th>Project</th><th>Producer</th><th>Platform</th></tr></thead>
+        <tbody>{j.transactions.map(t=><tr key={t.id}><td>{t.id}</td><td>{t.delta.project}</td><td>{t.delta.producer}</td><td>{t.delta.platform}</td></tr>)}</tbody>
+      </table></TableScroll>
+      {admin && j.reconciled && j.refunded < j.accepted && <>
+        <label>Refund the first N rows, including earlier refunds<input type="number" min={j.refunded+1} max={j.accepted} value={count} onChange={e=>change(+e.target.value)}/></label>
+        <Button disabled={!Number.isInteger(count)||count<=j.refunded||count>j.accepted} onClick={()=>close(count)}>Record sandbox reversal</Button>
+      </>}
+    </>}
+  </details>;
 }

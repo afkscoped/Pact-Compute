@@ -1,0 +1,229 @@
+{
+ "schema": "private-files/1",
+ "at": "2026-12-18T00:56:53+0530",
+ "provenance": "cpu-reference",
+ "proves": "Files, digests, consent, leases, signatures, ordering and real model output work together in one process tree on one computer.",
+ "does_not_prove": "GPU execution, GPU speed or power, transfer over a network, or any other laptop.",
+ "command": "python scripts/validate_private_files.py --worker-python .venv-agent/Scripts/python.exe",
+ "commit": "344afe4e310d0294b846e62d363cbd74a68cab87",
+ "uncommitted_changes": true,
+ "system": {
+  "python": "3.12.16",
+  "os": "Windows-11-10.0.26300-SP0"
+ },
+ "model": "MobileNetV3-Large IMAGENET1K_V2",
+ "weights_sha256": "5c1a416349c4cf298f2a6a5e2600ed0ee55e604713578f5e74e6bc8bcaef7997",
+ "inputs": {
+  "source": "four drawings made by pact.platform.inputs.samples",
+  "digest": "5f70dd9147cf454ba3a6291b5dc9f2f17c8c8c86b03fde16fbae779cc9fc843e",
+  "count": 4
+ },
+ "tolerance": 0.0001,
+ "largest_probability_gap": 1e-06,
+ "wall_seconds": 19.45,
+ "checks": {
+  "finished": true,
+  "every_row_returned_in_order": true,
+  "same_top5_as_direct_run": true,
+  "probability_gap_below_1e-4": true,
+  "weights_match": true,
+  "repeat_agrees": true,
+  "identical_images_give_identical_rows": true,
+  "no_files_left_on_machines": true
+ },
+ "passed": true,
+ "parts": [
+  {
+   "start": 0,
+   "end": 2,
+   "status": "succeeded",
+   "message": "Completed.",
+   "output_sha256": "9b701bf0ce62f77cd361c195bd14ea8d5a57157cdf22124c43d61471b211bf92",
+   "manifest": {
+    "version": 1,
+    "template": "image-batch",
+    "task": "classify",
+    "inputs": "5f70dd9147cf454ba3a6291b5dc9f2f17c8c8c86b03fde16fbae779cc9fc843e",
+    "row_start": 0,
+    "model": "MobileNetV3-Large IMAGENET1K_V2",
+    "weights": "5c1a416349c4cf298f2a6a5e2600ed0ee55e604713578f5e74e6bc8bcaef7997",
+    "preprocessing": "fit-256-rgb-png-v1",
+    "precision": "fp32",
+    "batch": 8
+   },
+   "runtime": {
+    "device": "cpu",
+    "name": "processor reference run",
+    "torch": "2.14.1+cu126",
+    "peak_mib": null
+   },
+   "timings": {
+    "load_s": 2.6648,
+    "decode_s": 0.0753,
+    "warmup_s": 0.0872,
+    "model_s": 0.0419,
+    "publish_s": 0.0064
+   },
+   "replay": "identical"
+  },
+  {
+   "start": 2,
+   "end": 4,
+   "status": "succeeded",
+   "message": "Completed.",
+   "output_sha256": "8ae1fec60ded1086598556b7e5317705e200ee028f8c9be4d07f8ad11e4b34b5",
+   "manifest": {
+    "version": 1,
+    "template": "image-batch",
+    "task": "classify",
+    "inputs": "5f70dd9147cf454ba3a6291b5dc9f2f17c8c8c86b03fde16fbae779cc9fc843e",
+    "row_start": 2,
+    "model": "MobileNetV3-Large IMAGENET1K_V2",
+    "weights": "5c1a416349c4cf298f2a6a5e2600ed0ee55e604713578f5e74e6bc8bcaef7997",
+    "preprocessing": "fit-256-rgb-png-v1",
+    "precision": "fp32",
+    "batch": 8
+   },
+   "runtime": {
+    "device": "cpu",
+    "name": "processor reference run",
+    "torch": "2.14.1+cu126",
+    "peak_mib": null
+   },
+   "timings": {
+    "load_s": 2.6648,
+    "decode_s": 0.0753,
+    "warmup_s": 0.0872,
+    "model_s": 0.0418,
+    "publish_s": 0.0066
+   },
+   "replay": "identical"
+  }
+ ],
+ "rows": [
+  {
+   "sha256": "74d254e059f1f09c190ec68ae77c93da1edde70ce9d2c2d2217ac2784ef896d9",
+   "duplicate_of": null,
+   "predictions": [
+    {
+     "class_index": 722,
+     "label": "ping-pong ball",
+     "probability": 0.332651
+    },
+    {
+     "class_index": 712,
+     "label": "Petri dish",
+     "probability": 0.09611
+    },
+    {
+     "class_index": 551,
+     "label": "face powder",
+     "probability": 0.062855
+    },
+    {
+     "class_index": 417,
+     "label": "balloon",
+     "probability": 0.037249
+    },
+    {
+     "class_index": 844,
+     "label": "switch",
+     "probability": 0.030087
+    }
+   ]
+  },
+  {
+   "sha256": "0fca4f7c4320ef69e0d458aea37ee22e598397f74d7737afa1c79e7d8e8fcd0b",
+   "duplicate_of": null,
+   "predictions": [
+    {
+     "class_index": 716,
+     "label": "picket fence",
+     "probability": 0.153431
+    },
+    {
+     "class_index": 644,
+     "label": "matchstick",
+     "probability": 0.028578
+    },
+    {
+     "class_index": 753,
+     "label": "radiator",
+     "probability": 0.022458
+    },
+    {
+     "class_index": 794,
+     "label": "shower curtain",
+     "probability": 0.015665
+    },
+    {
+     "class_index": 677,
+     "label": "nail",
+     "probability": 0.01499
+    }
+   ]
+  },
+  {
+   "sha256": "74d254e059f1f09c190ec68ae77c93da1edde70ce9d2c2d2217ac2784ef896d9",
+   "duplicate_of": 0,
+   "predictions": [
+    {
+     "class_index": 722,
+     "label": "ping-pong ball",
+     "probability": 0.332651
+    },
+    {
+     "class_index": 712,
+     "label": "Petri dish",
+     "probability": 0.09611
+    },
+    {
+     "class_index": 551,
+     "label": "face powder",
+     "probability": 0.062855
+    },
+    {
+     "class_index": 417,
+     "label": "balloon",
+     "probability": 0.037249
+    },
+    {
+     "class_index": 844,
+     "label": "switch",
+     "probability": 0.030087
+    }
+   ]
+  },
+  {
+   "sha256": "8429251cba7520d5c20d362a290290953d9c8def27105364c4bb2a30fe001453",
+   "duplicate_of": null,
+   "predictions": [
+    {
+     "class_index": 549,
+     "label": "envelope",
+     "probability": 0.588647
+    },
+    {
+     "class_index": 916,
+     "label": "web site",
+     "probability": 0.055026
+    },
+    {
+     "class_index": 446,
+     "label": "binder",
+     "probability": 0.034603
+    },
+    {
+     "class_index": 769,
+     "label": "rule",
+     "probability": 0.009078
+    },
+    {
+     "class_index": 419,
+     "label": "Band Aid",
+     "probability": 0.008878
+    }
+   ]
+  }
+ ]
+}

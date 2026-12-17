@@ -201,6 +201,11 @@ def node_for_token(db, raw):
 
 
 def update_inventory(db, node, inventory):
+    mix_limit = inventory.get('guarded_mix')
+    node.labels = {**node.labels, 'guarded_mix': mix_limit if type(mix_limit) in (float,int) and 0 < mix_limit < 100 else None}
+    limit = inventory.get('guarded_embeddings')
+    node.labels = {**node.labels, 'guarded_embeddings': limit if type(limit) in (float, int) and 0 < limit < 100 else None}
+    node.labels = {**node.labels, 'private_files': inventory.get('private_files') is True}
     if inventory.get('fraction_mode') == 'memory-limit + time-slicing':
         node.labels = {**node.labels, 'fraction_mode': inventory['fraction_mode']}
     node.os = (inventory.get('os') or '')[:80] or node.os

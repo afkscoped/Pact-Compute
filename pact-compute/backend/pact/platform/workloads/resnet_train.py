@@ -71,15 +71,19 @@ def main():
     scaler = torch.amp.GradScaler('cuda', enabled=amp)
     step = 0
     ckpt = os.path.join(sdk.workdir(), 'resnet.pt')
+    gen = torch.Generator().manual_seed(1234 + rank)
     resume = sdk.resume_from()
     if resume:
         state = torch.load(resume, map_location=dev)
         (model.module if distributed else model).load_state_dict(state['model'])
         opt.load_state_dict(state['opt'])
         sched.load_state_dict(state['sched'])
+        if state.get('scaler'):
+            scaler.load_state_dict(state['scaler'])
         step = state['step']
+        if not distributed:  # the file holds the random state of rank 0 only
+            sdk.restore_random(torch, state, gen)
         print(f'resumed from step {step}', flush=True)
-    gen = torch.Generator().manual_seed(1234 + rank)
     it = iter(loader) if loader else None
     deadline = sdk.deadline()
     seen, window = 0, time.time()
@@ -113,8 +117,8 @@ def main():
                 sdk.progress(step=step, total=total, epoch=step // steps_per_epoch, loss=round(float(loss.item()), 4),
                              images_per_s=round(rate, 1), lr=round(sched.get_last_lr()[0], 5), fraction=round(step / total, 4))
         if rank == 0 and (sdk.should_checkpoint() or step == total):
-            torch.save({'model': (model.module if distributed else model).state_dict(), 'opt': opt.state_dict(), 'sched': sched.state_dict(),
-                        'step': step}, ckpt)
+            sdk.save(torch, ckpt, {'model': (model.module if distributed else model).state_dict(), 'opt': opt.state_dict(), 'sched': sched.state_dict(),
+                                   'scaler': scaler.state_dict(), 'step': step}, gen)
             sdk.checkpoint(ckpt, step=step)
     if distributed:
         torch.distributed.destroy_process_group()

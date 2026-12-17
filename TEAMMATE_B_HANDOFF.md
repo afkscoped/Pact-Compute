@@ -1,5 +1,14 @@
 # Teammate B handoff · RTX 3060, Tailscale and GPU validation
 
+## Mandatory three-laptop demo gate
+
+Every subsequent handoff must carry this gate forward. Sashank, Nithesh and Sohan each run pact-demo.cmd independently. Follow [DEMO_MASTER_GUIDE.md](DEMO_MASTER_GUIDE.md). Record the revision, UTC interval, hardware, failures and redacted evidence separately per presenter. Shared access is web-only with individual accounts. Keep Nithesh's T07, T10 and T25 validation separate.
+
+- [x] Added isolated local and replay profiles, a shared server profile, private browser join, diagnostics, profile stop and archive reset. Local API smoke on this development machine verified five sign-ins per profile, seven seeded workloads, one proposal and four archive series after restart.
+- [ ] Each presenter verifies admin, producer, consumer and reviewer paths, GPU slicing and clustering, billing, verification, research replay and disconnected use.
+- [ ] Rehearse host transfer with a single writer and original device identities. Validate eligible local file inference under owner limits. GTX 1650 remains monitor-only.
+
+
 Sashank can now contribute physical GPU measurements with his RTX 3060. Keep [the existing Teammate B handoff](HANDOFF_TEAMMATE_B.md) for deployment and KAI work. Use [the EL upgrade plan](EL_UPGRADE_PLAN.md) for acceptance criteria and [the team handoff](TEAM_EL_HANDOFF.md) for ownership. Coordinate shared GPU runs with Nithesh and the PACT host so that everyone uses the same server and commit.
 
 ## 1. Get the code and check CUDA

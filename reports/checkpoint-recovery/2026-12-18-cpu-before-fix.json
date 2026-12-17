@@ -1,0 +1,75 @@
+{
+  "protocol": "T16",
+  "provenance": "measured on a processor with CUDA hidden",
+  "steps": 60,
+  "uninterrupted": {
+    "checkpoints": [
+      1,
+      4,
+      9,
+      14,
+      19,
+      24,
+      29,
+      36,
+      42,
+      46,
+      51,
+      57,
+      60
+    ],
+    "progress": [
+      10,
+      20,
+      30,
+      40,
+      50,
+      60
+    ],
+    "seconds": 6.86,
+    "step": 60,
+    "model_and_optimizer_sha256": "5e0e91365f05fbbbb16186cd75d020a6a4a556ebd9352931b9e48f9ea6433500"
+  },
+  "killed_and_resumed": [
+    {
+      "killed_after_step": 15,
+      "resumed_first_checkpoint": 16,
+      "steps_done_again": 0,
+      "seconds_before_kill": 4.4,
+      "seconds_after_resume": 5.15,
+      "step": 60,
+      "model_and_optimizer_sha256": "9b72edfb54097fd94140e77819a6cf3f2d3071d94372ee22cadc5d35354fb81c"
+    },
+    {
+      "killed_after_step": 33,
+      "resumed_first_checkpoint": 34,
+      "steps_done_again": 0,
+      "seconds_before_kill": 4.5,
+      "seconds_after_resume": 5.0,
+      "step": 60,
+      "model_and_optimizer_sha256": "ab878df2640840c6971c83725c7efcfc1f10aa59536eaa6d50386deebf3a2862"
+    },
+    {
+      "killed_after_step": 56,
+      "resumed_first_checkpoint": 57,
+      "steps_done_again": 0,
+      "seconds_before_kill": 4.72,
+      "seconds_after_resume": 4.93,
+      "step": 60,
+      "model_and_optimizer_sha256": "09cc8d82e4a923eba6dd47635dea81f627235abe92a7affe8d58b8e0f4beeab4"
+    }
+  ],
+  "no_checkpoint": {
+    "steps_done_again": 30,
+    "seconds_for_full_restart": 5.32,
+    "note": "Killed at half way without a checkpoint, all those steps are repeated."
+  },
+  "identical": false,
+  "steps_paid_once": 60,
+  "worker_sha256": "63876fbe71fb4c65209b62162b714dd332ece545249aeb2c0974a7d5f556d338",
+  "python": "3.12.16",
+  "system": "Windows",
+  "at": "2026-12-17T19:51:43Z",
+  "torch": "2.14.1+cu126",
+  "limits": "Three kill points on one laptop processor and a very small model. It says nothing about GPU recovery time."
+}

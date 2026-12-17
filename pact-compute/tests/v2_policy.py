@@ -71,16 +71,50 @@ V2_POLICY = {
     ('POST', '/api/v2/agreements/{agreement_id}/accept'): (AUTHED, ('admin', 'producer')),  # the offer's producer (object-level)
     ('POST', '/api/v2/agreements/{agreement_id}/decline'): (AUTHED, ('admin', 'producer')),
     ('POST', '/api/v2/agreements/{agreement_id}/cancel'): (AUTHED, None),  # the parties or an administrator
+    # useful-work contracts (work_ledger)
+    ('POST', '/api/v2/inputs/cpu'): (AUTHED, None),  # ephemeral CPU preview for browser sessions
+    ('GET', '/api/v2/inputs/options'): (AUTHED, None),  # machines in the caller's pools
+    ('GET', '/api/v2/inputs'): (AUTHED, None),  # own uploads only
+    ('POST', '/api/v2/inputs'): (AUTHED, NOT_AUDITOR),  # project membership decides
+    ('GET', '/api/v2/inputs/{set_id}'): (AUTHED, None),  # the uploader only, administrators included
+    ('GET', '/api/v2/inputs/{set_id}/output'): (AUTHED, None),
+    ('POST', '/api/v2/inputs/{set_id}/submit'): (AUTHED, NOT_AUDITOR),
+    ('POST', '/api/v2/inputs/{set_id}/withdraw'): (AUTHED, NOT_AUDITOR),
+    ('GET', '/api/v2/agent/workloads/{workload_id}/inputs'): (AGENT, None),  # current attempt on a consented machine
+    ('GET', '/api/v2/agent/workloads/{workload_id}/inputs/{row}'): (AGENT, None),
+    ('POST', '/api/v2/agent/workloads/{workload_id}/output'): (AGENT, None),
+    ('GET', '/api/v2/work/contracts'): (AUTHED, None),  # scoped to own projects and own side; reviewers see redacted parties
+    ('GET', '/api/v2/work/contracts/{contract_id}'): (AUTHED, None),
+    ('POST', '/api/v2/work/contracts'): (AUTHED, NOT_AUDITOR),  # project membership decides
+    ('POST', '/api/v2/work/contracts/{contract_id}/sign'): (AUTHED, NOT_AUDITOR),  # only the named party
+    ('POST', '/api/v2/work/contracts/{contract_id}/settle'): (AUTHED, NOT_AUDITOR),
+    ('POST', '/api/v2/work/contracts/{contract_id}/evidence/{evidence_id}/review'): (AUTHED, ('admin', 'operator', 'reviewer')),  # never a party to the contract
+    ('POST', '/api/v2/work/contracts/{contract_id}/refund'): (AUTHED, NOT_AUDITOR),  # provider or reviewer
+    ('POST', '/api/v2/work/contracts/{contract_id}/dispute'): (AUTHED, NOT_AUDITOR),  # a party
+    ('POST', '/api/v2/work/contracts/{contract_id}/resolve'): (AUTHED, ('admin', 'operator', 'reviewer')),  # never a party
+    ('POST', '/api/v2/work/contracts/{contract_id}/cancel'): (AUTHED, NOT_AUDITOR),  # a party or admin
+    ('POST', '/api/v2/work/sandbox/fund'): (AUTHED, ADMIN),
+    ('GET', '/api/v2/work/sandbox'): (AUTHED, None),
+    ('GET', '/api/v2/work/compare'): (AUTHED, None),  # archived register
+    ('GET', '/api/v2/work/gate/{project_id}'): (AUTHED, READ_ALL),
+    ('POST', '/api/v2/work/gate/approve'): (AUTHED, ADMIN),  # two different people
+    ('POST', '/api/v2/work/recover'): (AUTHED, OPS),
+    ('GET', '/api/v2/work/energy'): (AUTHED, READ_ALL),
+    ('GET', '/api/v2/work/providers'): (AUTHED, None),
     # workloads (project membership decides)
     ('GET', '/api/v2/templates'): (AUTHED, None),
+    ('POST', '/api/v2/batch/preview'): (AUTHED, None),
+    ('POST', '/api/v2/batch/submit'): (AUTHED, NOT_AUDITOR),
     ('POST', '/api/v2/workloads'): (AUTHED, NOT_AUDITOR),
     ('POST', '/api/v2/workloads/estimate'): (AUTHED, None),  # read-only quote; project membership decides
     ('GET', '/api/v2/workloads'): (AUTHED, None),
     ('GET', '/api/v2/workloads/{workload_id}'): (AUTHED, None),
+    ('POST', '/api/v2/workloads/{workload_id}/shadow'): (AUTHED, ADMIN),
     ('POST', '/api/v2/workloads/{workload_id}/cancel'): (AUTHED, NOT_AUDITOR),
     ('POST', '/api/v2/workloads/{workload_id}/resume'): (AUTHED, NOT_AUDITOR),
     ('GET', '/api/v2/workloads/{workload_id}/logs'): (AUTHED, None),
     ('GET', '/api/v2/workloads/{workload_id}/metrics'): (AUTHED, None),
+    ('GET', '/api/v2/workloads/{workload_id}/batch-output'): (AUTHED, None),
     ('GET', '/api/v2/workloads/{workload_id}/verify'): (AUTHED, None),
     ('GET', '/api/v2/workloads/{workload_id}/receipts'): (AUTHED, None),
     # fleet
@@ -115,6 +149,15 @@ V2_POLICY = {
     ('POST', '/api/v2/rules'): (AUTHED, ADMIN),
     ('POST', '/api/v2/rules/{rule_id}/status'): (AUTHED, ADMIN),
     ('POST', '/api/v2/rules/check'): (AUTHED, None),
+    ('POST', '/api/v2/lab/rules/trace'): (AUTHED, None),  # pure: text and action come from the caller
+    ('GET', '/api/v2/lab/rules/scenarios'): (AUTHED, None),  # fixed examples
+    ('GET', '/api/v2/lab/rules/runtime'): (AUTHED, READ_ALL),
+    ('GET', '/api/v2/lab/studies/{name}'): (AUTHED, None),  # fixed inputs, no organisation data
+    ('GET', '/api/v2/lab/capabilities'): (AUTHED, READ_ALL),
+    ('GET', '/api/v2/lab/access'): (AUTHED, READ_ALL),
+    ('GET', '/api/v2/lab/workloads/{workload_id}/export.csv'): (AUTHED, None),
+    ('GET', '/api/v2/lab/layers/study'): (AUTHED, None),  # modelled study
+    ('GET', '/api/v2/lab/layers/{workload_id}'): (AUTHED, None),
     ('POST', '/api/v2/rules/explain'): (AUTHED, None),  # read-only: sentence -> pattern, LTLf, DFA (no data read)
     # scheduler internals and GPU reputation, explained (read-only)
     ('GET', '/api/v2/scheduler/queues'): (AUTHED, ('admin', 'operator', 'auditor', 'researcher')),
@@ -142,6 +185,7 @@ V2_POLICY = {
     ('GET', '/api/v2/carbon/receipts/{workload_id}'): (AUTHED, None),  # object-level: workload_or_404
     ('POST', '/api/v2/carbon/plan'): (AUTHED, None),  # what-if, writes nothing
     ('GET', '/api/v2/calibration'): (AUTHED, None),  # how the simulated GPUs were calibrated, same for every tenant
+    ('GET', '/api/v2/results/replay'): (AUTHED, None),
     ('GET', '/api/v2/results/registry'): (AUTHED, None),  # committed research results, same for every tenant
     # cluster and twin
     ('POST', '/api/v2/cluster/build'): (AUTHED, OPS),  # quotas and the Kubernetes switch: admin only (inside)
@@ -157,6 +201,17 @@ V2_POLICY = {
 
 # Valid request bodies, so role checks are reached (FastAPI validates bodies before the handler runs).
 BODIES = {
+    '/api/v2/inputs/cpu': {'name': 'test', 'content': 'YmFk'},
+    '/api/v2/inputs': {'project_id': 'nope', 'request_id': 'b' * 32},
+    '/api/v2/inputs/{set_id}/submit': {'machines': ['nope'], 'consent': True},
+    '/api/v2/work/contracts': {'project_id': 'nope', 'request_id': 'c' * 32},
+    '/api/v2/work/contracts/{contract_id}/sign': {'party': 'buyer', 'digest': '0' * 64},
+    '/api/v2/work/contracts/{contract_id}/evidence/{evidence_id}/review': {'accept': False, 'note': 'probe'},
+    '/api/v2/work/contracts/{contract_id}/refund': {'start': 0, 'end': 1, 'reason': 'probe'},
+    '/api/v2/work/contracts/{contract_id}/dispute': {'start': 0, 'end': 1, 'reason': 'probe'},
+    '/api/v2/work/contracts/{contract_id}/resolve': {'accept': False, 'note': 'probe'},
+    '/api/v2/work/sandbox/fund': {'project_id': 'nope', 'credits': 1, 'request_id': 'd' * 32},
+    '/api/v2/work/gate/approve': {'role': 'nobody'},
     '/api/v2/collusion/watch': {'cast': 'competitive', 'seed': 1},
     '/api/v2/collusion/watch/{watch_id}/step': {'hours': 1},
     '/api/v2/collusion/watch/{watch_id}/control': {'shield': True},
@@ -183,6 +238,8 @@ BODIES = {
     '/api/v2/grants/request': {'project_id': 'nope', 'pool': 'nope', 'hours': 1},
     '/api/v2/grants/{grant_id}/extend': {'hours': 1},
     '/api/v2/grants/{grant_id}/revoke': {'reason': 'probe'},
+    '/api/v2/batch/preview': {'project_id': 'nope', 'pool': 'twin', 'request_id': 'a' * 32},
+    '/api/v2/batch/submit': {'project_id': 'nope', 'pool': 'twin', 'request_id': 'a' * 32},
     '/api/v2/workloads': {'project_id': 'nope', 'template': 'gemm-burn'},
     '/api/v2/workloads/estimate': {'project_id': 'nope', 'template': 'gemm-burn'},
     '/api/v2/nodes/enrollments': {'node_id': 'probe-node', 'name': 'Probe'},
@@ -197,6 +254,7 @@ BODIES = {
     '/api/v2/rules': {'source': 'batch workloads must finish within 4 hours'},
     '/api/v2/rules/{rule_id}/status': {'status': 'disabled'},
     '/api/v2/rules/check': {'action': {}},
+    '/api/v2/lab/rules/trace': {'source': 'no new work on GPUs hotter than 85 C'},
     '/api/v2/rules/explain': {'sources': ['no new work on GPUs hotter than 85 C']},
     '/api/v2/settings/{key}': {},
     '/api/v2/cluster/build': {'node_ids': ['nope'], 'pool': 'probe'},

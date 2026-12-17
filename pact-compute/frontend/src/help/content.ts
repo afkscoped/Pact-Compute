@@ -358,6 +358,30 @@ export const PAGE_HELP: Record<string, PageHelp> = {
     read: 'Rings show progress. Green dots run, amber dots wait. Credits are shown after holds: the amount reserved for work that is still running is not counted as available.',
     data: 'The /api/v2 workloads and projects routes, refreshed by live events.',
   },
+  'Private images': {
+    what: 'Classify your own pictures on real machines that you pick by name. No other machine receives them.',
+    steps: { default: ['Add pictures, or use the sample drawings.', 'Tick the machines that may receive them and read the consent text.', 'Run the job and watch each part.', 'Download the result, then delete the pictures.'] },
+    read: 'Rows stay in upload order. "Not done" means that no checked result has arrived for that row.',
+    data: 'Your own files. A machine owner must first allow private file jobs.',
+  },
+  'Demo walkthrough': {
+    what: 'Trace a request through placement, verification and a sample bill. Classify an image on the host CPU and inspect which regions affect the result.',
+    steps: { default: ['Open a step and use Back to return.', 'Change accepted and refunded rows and check the remaining charge.'] },
+    read: 'Rejected rows release the hold. Refunds reverse previously accepted work.',
+    data: 'CPU predictions are live. The calculator is modelled, the register is archived and the journal belongs to the current workspace.',
+  },
+  'Checks and studies': {
+    what: 'See how rules, checks and sharing decide, and what the five research questions show so far.',
+    steps: { default: ['Open a research question to see its numbers and what is missing.', 'Type a rule and see which words were understood.', 'Compare what each check catches alone.'] },
+    read: 'Counts come before percentages. An interval shows how uncertain a number is.',
+    data: 'Fixed examples, simulations and archived results. No GPU runs and no credits move.',
+  },
+  'Cluster and slicing': {
+    what: 'Divide a generated image batch between workers. Sharing changes the capacity reserved on a virtual device. Each device keeps its own memory.',
+    steps: { default: ['Select a funded project and its pool.', 'Preview simulated workers and inspect the row ranges and holds.', 'Submit only when ready. Open any shard to inspect coverage, verification and billing.', 'Compare admission strategies and replay the separate historical recordings.'] },
+    read: 'Simulated jobs cannot produce real embeddings. Physical workers require owner permission and start independently.',
+    data: 'The batch preview uses the embedded scheduler and project wallet. The admission comparison uses archived Alibaba OpenB requests.',
+  },
   'Request a GPU': {
     what: 'A four-step request: what to run, how much GPU, for how long and on which project, then a review. The live quote on the right updates with every change.',
     steps: { default: ['Pick a workload template.', 'Pick a GPU share (whole, half, quarter or a MIG slice) and how many GPUs.', 'Choose the project and a time limit.', 'Check the live quote: whether it starts now, the most it can cost and the credits available. Then submit.'] },
@@ -415,6 +439,17 @@ export const PAGE_HELP: Record<string, PageHelp> = {
 
 /** Help for each panel, keyed by the panel title (or the `help` key the panel passes). */
 export const PANEL_HELP: Record<string, PanelHelp> = {
+  'Add images': { plain: 'Pictures are redrawn and stored without hidden data such as location.' },
+  'Your image sets': { plain: 'Your uploads. Only you can open them.' },
+  'Choose machines': { plain: 'Each machine shows why it can or cannot take private pictures.' },
+  'Image results': { plain: 'One row per picture, in upload order, with the machine that did the work.' },
+  'Six checks, one by one': { plain: 'Every check has its own result. Missing or old evidence is never shown as a pass.' },
+  'Five research questions': { plain: 'The answer so far for each question of the presentation, and what still has to be measured.' },
+  'Try a rule': { plain: 'Shows which words were understood. Nothing is saved and no rule is switched on.' },
+  'Rules, step by step': { plain: 'Examples that are allowed, refused or undecided, with the state machine behind each rule.' },
+  'What each check adds': { plain: 'The same modelled cases, judged by one check alone and by all checks except that one.' },
+  'Misuse and its innocent twin': { plain: 'Pairs that look alike. Only one of each pair should open a review.' },
+  'Sharing one GPU': { plain: 'A simulation of several jobs taking turns on one card.' },
   // four objectives and results
   'Objective evidence': { plain: 'One objective: what question it answers, how PACT does it, where to see it live, which tests prove it, and the numbers with their source.', read: 'Green labels are measured or real data; yellow are modelled or simulated. The orange box is the honest limit.', terms: ['Provenance', 'Bootstrap'] },
   'Supporting evidence': { plain: 'Further results behind the objectives: energy and carbon, scale on the real KAI scheduler (Teammate B) and runs on a real GPU (Teammate A).', read: 'Each line is one number with its source file; open Reproduce this result for the command.', terms: ['Provenance'] },
@@ -536,6 +571,7 @@ export const PANEL_HELP: Record<string, PanelHelp> = {
   'Add simulated capacity': { plain: 'Adds modelled GPUs for testing and the twin. They never count as real work.', origin: 'modelled' },
   'Workload list': { plain: 'Your workloads (or everyone\'s, for operators) with status, GPU share, progress and cost.' },
   'Submit a workload': { plain: 'Starts a new GPU job in one of your projects.' },
+  'Batch coverage': { plain: 'Each worker owns a different range of rows. Missing or overlapping ranges prevent a complete manifest. Charges cover original jobs only. A signed file reference still needs independent verification.' },
   'Placement and progress': { plain: 'Where the workload runs, why it waits if it does, how far it got and what it cost so far.' },
   'Verification': { plain: 'Evidence that the GPU really did the work: signed progress receipts, timed matrix challenges, GPU process presence, power physics and a usage fingerprint.', read: 'Only verified 10-second intervals are charged; the rest become disputes. Process unknown means the driver or sampling coverage cannot establish presence. Shared means other processes contributed to device measurements; board power is not exact per-process energy.' },
   'Live metrics': { plain: 'Utilisation, temperature and power of the workload\'s first GPU over the last ten minutes.', origin: 'live' },
@@ -553,6 +589,7 @@ export const PANEL_HELP: Record<string, PanelHelp> = {
   'Time-bound grants': { plain: 'Grants of a set amount of GPU for a set time, with their status and time left.' },
   'Grant GPUs': { plain: 'Give (or, for non-administrators, request) a set amount of GPU for a time window.' },
   'Directory': { plain: 'Everyone who can sign in, with role, status, MFA and last sign-in.' },
+  'Project membership': { plain: 'Adds an existing researcher to a project, so they can submit work there and see its jobs.', read: 'The current members and their roles are listed under the project. Adding someone never changes their platform role.' },
   'Add a person': { plain: 'Creates an account with a temporary password.' },
   'Import a class list': { plain: 'Creates many accounts from a CSV file at once.' },
   'GPU usage by project': { plain: 'Allocated, busy, idle and verified GPU-hours with energy, carbon and credits per project.' },
