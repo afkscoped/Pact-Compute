@@ -60,8 +60,8 @@ Each role sees only what it needs (the menu and the pages are limited per role; 
 | `demo-reviewer`, `demo-reviewer-2` | Faculty or TA | Operations and research | Exchange approvals + research pages | Approving agreements |
 
 Notes
-- `demo-producer` is the registered owner of the real GPUs `Lab RTX` and Nithesh's GTX 1650 → platform payouts for
-  jobs on them go to its wallet.
+- `demo-producer` is the registered owner of the real GPUs (`Lab RTX`, Nithesh's GTX 1650) and the simulated machines
+  `dgx-a`, `dgx-b` → it publishes offers for both pools and payouts for jobs on them go to its wallet.
 - `demo-consumer`, `demo-reviewer` belong to a separate buyer organisation → they never see the platform's projects.
 - `sashank`, `nithesh` have temporary passwords → they must change them at first sign-in.
 - Typing the address of a page outside your role → "This page is not part of the … role".
@@ -74,30 +74,112 @@ Notes
 
 **What exists**
 - **Real** → pool `campus`: Sohan's RTX 4050 (`Lab RTX`), Sashank's RTX 3060, Nithesh's GTX 1650 (plus a test machine
-  `Sashank (CPU impostor)` that has no GPU: it exists to show that a fake GPU is caught).
-- **Simulated** → pool `twin`: 12 A100/H100 GPUs on 2 simulated machines, to show a college-size cluster.
+  `Sashank (CPU impostor)` with no GPU: it exists to show that a fake GPU is caught).
+- **Simulated** → pool `twin`: 12 GPUs (8 × A100, 4 × H100) on two machines, `dgx-a` and `dgx-b`. They are
+  **KWOK-style** nodes: machines with no real hardware behind them. With the Kubernetes backend switched on, the
+  platform creates them as KWOK nodes in a real cluster and the real KAI scheduler places work on them. On the demo
+  laptop the platform's own scheduler places the work; nothing else changes.
+- Owner of all of them → `demo-producer`. It earns the payouts, sets prices and publishes offers for both pools.
+
+**Where the simulated GPUs show up (everywhere a GPU or pool can be chosen or watched)**
+
+| Tab | What you see or do |
+|---|---|
+| Control room, GPU fleet, Whole fleet, 3D digital twin | Their tiles: load, temperature, power, trust, labelled "sim" |
+| My GPUs (`demo-producer`) | `dgx-a`, `dgx-b` with their jobs and earnings |
+| Request a GPU | **Pool** dropdown → `twin · 12 simulated (KWOK) GPUs`; **Machine** dropdown → pin `dgx-a` or `dgx-b` |
+| Cluster and slicing | Pool dropdown → split a batch over simulated GPUs |
+| Grants and quotas, Request GPUs | Pool dropdown includes `twin` |
+| Offers and agreements | `demo-producer` picks `twin` as the pool of an offer; students book it |
+| Private images | Listed but greyed out: a simulated GPU cannot read real pictures, so it would invent results |
+| Workloads, Usage and budgets, Scheduler internals | Their jobs, charges and decisions, labelled simulated |
 
 **How a job gets a real or a simulated GPU**
-1. Every project has a queue tied to one pool:
-   - RTX Lab → `campus` (real) → used by `sashank`, `nithesh`
-   - Vision lab, NLP lab → `twin` (simulated) → used by `asha`, `meera`, `ravi`, `priya`
-2. You request a GPU → the scheduler only looks at machines in that pool → picks a free GPU that is big enough.
-3. A real GPU is used only if → it is online → its owner is lending it (stop temperature set; for images, private files
-   allowed) → it is not too hot.
-4. **Private images** always run on real machines you pick by name; simulated machines are never offered.
-5. Each job is labelled by where it actually ran: **real**, **simulated** or **mixed**. The label shows on the job list,
-   the job page and every result.
+1. Every project has a default pool:
+   - RTX Lab (`sashank`, `nithesh`) → `campus` (real)
+   - Vision lab, NLP lab (`asha`, `meera`, `ravi`, `priya`) → `twin` (simulated)
+2. On Request a GPU, keep "Project's default pool" or pick another pool from the dropdown (each entry says real or
+   simulated and how many GPUs).
+3. The scheduler looks only at machines in that pool → picks a free GPU that is big enough.
+4. A real GPU is used only if → it is online → its owner is lending it → it is not too hot.
+5. Each job is labelled where it actually ran: **real**, **simulated** or **mixed**, on the job list, the job page and
+   every result.
+
+**Offering GPU time, with the owner's own rules (real or simulated)**
+1. Sign in as `demo-producer` → **Offers and agreements** → **Offer GPUs**.
+2. **Pool** → pick `twin` (simulated) or `campus` (real). Share `whole`, GPUs `4`, price `2.0`, available for `720` hours.
+3. **Terms and rules** → the example is already filled in:
+   `Spare time on a lab GPU; the owner can take it back when needed. All workloads must finish within 4 hours. Jobs must use 1 GPU.`
+   - "All workloads must finish within 4 hours." → every booking is at most **4 hours**.
+   - "Jobs must use 1 GPU." → every booking takes at most **1 GPU**.
+   - Other sentences stay as notes. Nothing is guessed.
+4. **Publish** → the offer shows "Owner's rules: at most 4 h per booking, at most 1 GPU(s) per booking" and
+   "Free: all 4 GPU(s)".
+5. **Where it shows up after publishing**
+   - Owner (`demo-producer`) → **Offers and agreements** → panel **GPU offers** → the new row: pool, price, GPUs,
+     "until …", the owner's rules, "Free: all N GPU(s)".
+   - Students, researchers and admins → **My compute → Contract agreements** → same **GPU offers** panel, and the offer is in the **Offer** dropdown of **Write an agreement**.
+   - Admin → **Control room → Contract agreements** (same page) and **Integrity** (price changes are audited).
+6. Already live on the demo server → an offer on `twin` at 2.0 credits per GPU-hour, 4 GPUs (its terms do not set a
+   per-booking limit; publish a new one as above to show the rules).
+
+**Using (consuming) an offer, and no double booking**
+1. Any project member can book an offer: students (`priya`), researchers (`asha`, `sashank`, …). Owners publish,
+   admins can do both. You need a project; `demo-consumer` has none (it is the classic exchange's buyer) and is told so.
+2. As `priya` → **Contract agreements** → pick the offer and the project → hours `2` → text, for example:
+   `Jobs must use 1 GPU. Jobs require at least 40 GiB VRAM. Maximum rate is 3 credits per GPU-hour. Total charge must not exceed 20 compute credits. All workloads must finish within 4 hours.`
+3. **Check clauses** → each sentence green or red, and the checks against the offer:
+   - asking for more hours than the owner's limit → red: "The owner allows at most 4 h per booking".
+   - the offer's GPUs already booked in those hours → red: "1 of the offer's 1 GPU(s) are already booked in this
+     window (project vision-lab until 18 Dec 11:00); 0 left". Pick a later start or fewer GPUs.
+4. **Propose** → look:
+   - Student → same page → panel **Your agreements** → the row says "Clauses compiled, awaiting the producer".
+   - Owner → **Offers and agreements** → **Your agreements** → the same row with **Accept** / **Decline**.
+5. Owner → **Accept** → look:
+   - **Your agreements** → "Active: the grant is running"; open it → **Agreement protocol** (Drafted → Compiled →
+     Accepted → Activated) and **Clause compliance** (each clause kept or broken).
+   - **GPU offers** → "Booked: 1 GPU(s) by vision-lab until …; N of M free now".
+   - Student → **Grants and quotas** → panel **Time-bound grants** → a new active grant on that pool.
+6. Student runs work on it → **Request a GPU** → Pool = the offer's pool → **Submit** → look:
+   - **Workloads** → panel **Workload list** → the job, its machine (`dgx-a`/`dgx-b` for `twin`), "simulated" or "real".
+   - Open the job → **Placement and progress**, **Live metrics**, **Verification**, **Metering lines** (charged at the
+     offer's price).
+   - Student → **Overview** → panel **Credits by project** → credits go down.
+   - Owner → **My GPUs** → "earned …" goes up; admin → **Usage and budgets** → **Project credits** and **GPU usage by
+     project**.
+7. Two people cannot hold the same GPUs at the same time:
+   - while one booking holds them, a second proposal for the same hours is refused;
+   - if two were proposed before either was accepted, the owner can accept only the first; the second is refused
+     with who holds the GPUs and until when.
+8. The offer list always shows "Booked: 1 GPU(s) by vision-lab until …; 3 of 4 free now".
+9. Already live on the demo server → `priya` has an active agreement on the `twin` offer, and an embeddings job ran
+   under it.
+
+**How the simulated numbers are made (and why they are believable)**
+
+| Number | Comes from |
+|---|---|
+| Speed of an A100/H100 vs our RTX 3060 (3.6× and 11.8×) | NVIDIA spec sheets: FP32 speed and memory bandwidth, against our **measured** RTX 3060 |
+| Job length | If you give none: the length of a **real Alibaba `openb` job of the same kind** (training, inference, batch) within the template's range, picked the same way every time; the job page shows "length from: Alibaba openb trace …". Then ÷ the GPU's speed (an 18-minute inference job takes about 5 minutes on an A100). If you give a length, yours is used |
+| Load, power, clock, temperature every second | A model **fitted to our own measured runs** on the RTX 4050 and GTX 1650, checked on separate runs (**Why these simulated numbers** shows the errors) |
+| Credits | Verified run time × rate: 1 credit per RTX 3060 hour × the GPU's speed × share (A100 ≈ 3.56 credits/h, H100 ≈ 11.75 credits/h), or the offer's agreed price. So a simulated job's credits follow real Alibaba job lengths |
+| Energy and CO₂ of each job | Modelled power × time × **NESO** grid carbon for that half hour (**Energy and carbon**). Shown next to credits; it does not change the price |
+| Demand and waiting times in the digital twin | The real Alibaba GPU-cluster trace (`openb`) |
+| Carbon | Real NESO grid carbon history |
+
+Not from a dataset → the jobs on the live `twin` pool are the ones people submit (plus two long demo jobs running
+now: `bert-finetune-long-demo` on 2 GPUs, `llm-inference-long-demo` on 1).
 
 **How to read the results**
 
 | | Real GPU job | Simulated GPU job |
 |---|---|---|
-| Work | Really runs on the laptop's GPU (e.g. the image classifier) | No GPU runs it; progress is generated |
-| Temperature, power, utilisation | Measured from the GPU every second | Modelled: fitted to our real GPUs (see **Why these simulated numbers**) |
-| Output | Real results (labels, embeddings) with fingerprints | Placeholder; simulated jobs cannot produce real embeddings |
-| Verification | Real checks: signed receipts, timed GPU challenge, power physics, process check | Same checks on modelled readings; shows how the system decides |
-| Credits | Charged for verified time, paid to the owner | Charged the same way (to show billing at scale) |
-| Say | "This happened on a real GPU." | "This shows the scheduler and billing at college scale; labelled simulation." |
+| Work | Really runs on the laptop's GPU (e.g. the image classifier) | No GPU runs it; progress follows the GPU's speed |
+| Temperature, power, load | Measured every second | Modelled from our measured GPUs |
+| Output | Real results (labels, embeddings) with fingerprints | None; simulated jobs never produce result files |
+| Verification | Real checks: signed receipts, timed GPU challenge, power physics, process check | Same checks on modelled readings |
+| Credits | Charged for verified time, paid to the owner | Charged and paid the same way |
+| Say | "This happened on a real GPU." | "College-scale capacity, labelled simulation, modelled from our real GPUs." |
 
 Large-cluster research results (digital twin, fairness, waiting times) are simulations too, and are labelled so. The
 simulator was checked against our real GPUs (**Why these simulated numbers**), including where it is wrong.
@@ -115,8 +197,9 @@ simulator was checked against our real GPUs (**Why these simulated numbers**), i
 2. **Use sample drawings** → tick `Lab RTX (real GPU)` → tick consent → **Run**.
 3. About 20 s → each picture's label, which machine did it, the duplicate drawing spotted.
 4. Upload one phone photo → same steps (large photos are shrunk automatically).
-5. **Workloads** → open the job → **Placement and progress** → **Heat and pacing** (temperature, batch size, normal /
-   paced / cooldown) → **Verification** → **Metering lines**.
+5. Look → same page → panel **Image results** (label per picture, machine, duplicates) → then **Workloads** → open
+   the job → **Placement and progress** → **Heat and pacing** (temperature, batch size, normal / paced / cooldown) →
+   **Verification** → **Metering lines**. Owner's side → **My GPUs** → the machine's jobs and "earned".
 6. Say → "The owner set a 75 °C stop. Jobs slow down as the card warms and stop at the limit."
 7. Delete the images when done (**Delete images**).
 
@@ -147,11 +230,16 @@ simulator was checked against our real GPUs (**Why these simulated numbers**), i
 2. **Integrity** → open a finding → evidence.
 3. Say → "A GPU that slows itself down because it is hot is marked **inconclusive**, not cheating."
 
-**Step 7: rules and agreements (2 min, optional)**
-1. As `priya` (Consumer) → **Contract agreements** → offer and project are already chosen → the example text is
-   filled in → **Check clauses** → each sentence green (understood) or red (rejected with a reason).
-2. Add "Please be nice with the GPU." → it is rejected: nothing is guessed.
-3. **Propose to the owner** → as `demo-producer` → accept → a grant on `campus` is created.
+**Step 7: offer simulated GPUs and book them (demo-producer, then priya, 4 min)**
+1. As `demo-producer` → **Offers and agreements** → **Offer GPUs** → Pool `twin` → GPUs `1` → keep the example terms →
+   **Publish** → point at "Owner's rules: at most 4 h per booking".
+2. As `priya` → **Contract agreements** → pick that offer → hours `2` → keep the example text → **Check clauses**.
+3. Add "Please be nice with the GPU." → it is rejected: nothing is guessed. Remove it.
+4. Change hours to `6` → red: the owner allows at most 4 h. Back to `2` → **Propose**.
+5. As `demo-producer` → **Accept** → grant created → offer shows "Booked: 1 GPU(s) by vision-lab … 0 of 1 free now".
+6. As `ravi` (NLP lab) → same offer, same hours, 1 GPU → **Check clauses** → red: already booked. Say → "Two people can't hold the same
+   GPU at the same time."
+7. As `priya` → **Request a GPU** → Pool `twin` → submit → **Workloads**: runs on `dgx-a`/`dgx-b`, labelled simulated.
 
 **Step 8: research results (3 min)**
 1. **Lab → Four objectives and results** → open one → click **Reproduce this result** under a number → file,
@@ -162,7 +250,11 @@ simulator was checked against our real GPUs (**Why these simulated numbers**), i
 
 **Step 9: classic exchange (optional, 3 min)**
 1. As `demo-consumer` (Consumer) → **GPU exchange** → an offer → **Request quote** → pick the agreement → **Get quote**
-   (maximum charge, expiry) → **Confirm reservation** (maximum held) → **Bookings** → receipt.
+   (maximum charge, expiry) → **Confirm reservation** (maximum held) → look:
+   - **Bookings** → **Booking history** → the new booking → open it → **Shared usage receipt**.
+   - **Job queue** → the job running on the real GPU → **Credits** → the hold, then the final charge.
+   - Seller side (`demo-producer`) → **Compute capacity** → **Publish capacity** is where classic-exchange slots are
+     published; they then appear to buyers on **GPU exchange** → **Capacity offers**.
 2. Say → "The booking holds the maximum; only the time used is paid."
 
 ## 6. Lending a GPU, and presenting from a teammate's laptop
@@ -209,6 +301,22 @@ simulator was checked against our real GPUs (**Why these simulated numbers**), i
 
 Each row: what it shows → what to do → what to say. The page's own **How to use this page** box has the same steps.
 
+**After an action, where to look**
+
+| You did | Look here next |
+|---|---|
+| Published an offer (owner) | Offers and agreements → **GPU offers**; students see it in Contract agreements → **GPU offers** and the **Offer** dropdown |
+| Proposed an agreement (student) | Contract agreements → **Your agreements** (student and owner) |
+| Accepted it (owner) | **Your agreements** → Active; **GPU offers** → Booked; student's **Grants and quotas → Time-bound grants** |
+| Submitted a job | **Workloads → Workload list** → open it: **Placement and progress**, **Live metrics**, **Verification**, **Metering lines** |
+| Job charged | Student: **Overview → Credits by project**; owner: **My GPUs** "earned"; admin: **Usage and budgets** |
+| Ran private images | Private images → **Image results**; then Workloads for the job |
+| Added a person / put them in a project | People and access → **Directory** / **Project membership**; their own login then shows the project |
+| Granted GPUs (admin) | **Grants and quotas → Time-bound grants**; Control room queue and **Allocation timeline** |
+| Booked on the classic exchange | **Bookings → Booking history** → receipt; **Job queue**; **Credits** (hold, then charge) |
+| Published classic-exchange capacity (owner) | **Compute capacity → Publish capacity**; buyers see it on **GPU exchange → Capacity offers** |
+| Started GPU lending on a laptop | **Whole fleet** / **GPU fleet** → the machine Ready; **Private images → Choose machines** → "Ready for private files" |
+
 ### Top bar
 
 | Item | Means | Do |
@@ -228,7 +336,7 @@ Each row: what it shows → what to do → what to say. The page's own **How to 
 | **Overview** | Running and waiting jobs (with reason), credits per project, spending rate, how long credits last | Read the four numbers → **Request a GPU** | "Everything a student needs on one page." |
 | **Cluster and slicing** | One batch split over several workers; one GPU shared in slices | Pick project → **Preview** → read row ranges and holds → submit | "Split one job over machines, or share one GPU between small jobs." |
 | **Private images** | Classify your own pictures on machines you name | Sample drawings or upload → tick machine → consent → **Run** → read → **Delete images** | "Pictures only go to the machine you name." |
-| **Request a GPU** | 4 steps: what, how much, how long, which project; live quote | Template → share → project → time → read quote → submit | "Honest before you commit." |
+| **Request a GPU** | 4 steps: what, how much, how long, which project; live quote | Template → share → project → pool (real `campus` or simulated `twin`) → time → read quote → submit | "Honest before you commit." |
 | **Workloads** | Every job: status, GPU, progress, charge, real/simulated | Open a job → progress, heat and pacing, live chart, logs, verification, metering | "Where it ran, proof it was real, billing slices." |
 | **Grants and quotas** | Guaranteed GPU per project; time-bound grants | Read the tree; admin approves grants | "Quota guaranteed; borrowing above it." |
 | **Contract agreements** | English terms → checkable clauses against an owner's offer | Check clauses → green/red → propose | "Each sentence becomes a rule that is checked." |
@@ -239,7 +347,7 @@ Each row: what it shows → what to do → what to say. The page's own **How to 
 |---|---|---|---|
 | **My GPUs** | Your machines: online, load, temperature, power, trust, jobs, earnings | Point at temperature and trust | "The owner sees and controls their GPU." |
 | **Whole fleet** | Every GPU, real and simulated | Find the real ones | "Real vs simulated, always labelled." |
-| **Offers and agreements** | Your price offers (pool is pre-selected from your machines) | Show the offer and price | "Owners set their own price." |
+| **Offers and agreements** | Your price offers (pool is pre-selected from your machines) | Pick a pool (real or simulated) → terms with rules → publish → read "Booked … free now" | "Owners set the price and the rules; one booking per GPU at a time." |
 
 ### Control room (admin, operator, auditor)
 
@@ -360,6 +468,8 @@ simulations, labelled as such, checked against real runs.
 | Sohan's GPU takes no jobs after a restart | The limit wasn't set → stop → set the two settings → start (section 1) |
 | "Owner thermal stop" | The card got too hot → the safety feature worked → show it as such |
 | Late challenge while hot → "inconclusive" | Not cheating; checked again later |
+| Simulated GPUs look idle | Nothing is running on them → Request a GPU, Pool `twin`, or check the two long demo jobs on Workloads |
+| "Already booked in this window" | Another booking holds the offer's GPUs → pick a later start or fewer GPUs |
 | A dropdown is empty | You are probably signed in with a role that has no project → the page says which login to use |
 | "This page is not part of the … role" | Use the menu; sign in with the right login |
 | Login refused | Check the workspace chosen at sign-in; 5 wrong passwords lock the account → admin unlocks on People and access |

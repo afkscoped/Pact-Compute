@@ -1,5 +1,6 @@
 // My compute (consumers, researchers, anyone who runs work): a live home and the request-a-GPU wizard.
 import { BatchRequest } from './batch';
+import { NodeSelect, PoolSelect } from './pools';
 import { useEffect, useMemo, useState } from 'react';
 import { ArrowRight, Boxes, Check, Clock3, Coins, Cpu, Gauge, Layers, Plus, Rocket, Terminal } from 'lucide-react';
 import { toast } from 'sonner';
@@ -163,8 +164,8 @@ export function RequestWizard() {
             <strong className="flex items-center gap-2 text-[13px]"><Layers size={14} />{s.title}</strong><p className="mt-1 text-[12px] text-muted">{s.note}</p></button>)}</div>
           <div className="mt-4 grid gap-3 md:grid-cols-2">
             <label>GPUs (gang size)<input type="number" min={1} max={64} value={form.count} onChange={e => set({ count: Math.max(1, Number(e.target.value) || 1) })} /></label>
-            <label>Node ID (optional)<input value={form.node_id} onChange={e => set({ node_id: e.target.value })} placeholder="Any eligible node" /><small>Copy the node ID from GPU fleet. A pinned request waits for that node. Verification runs elsewhere.</small></label>
-            <label>Pool<input value={form.pool} placeholder="the project's default pool" onChange={e => set({ pool: e.target.value })} /><small>Leave empty unless your lead told you a pool name.</small></label>
+            <label>Machine (optional)<NodeSelect value={form.node_id} pool={form.pool} onChange={node_id => set({ node_id })} /><small>Real or simulated. A pinned request waits for that machine. Verification runs elsewhere.</small></label>
+            <label>Pool<PoolSelect value={form.pool} empty="Project's default pool" onChange={pool => set({ pool, node_id: '' })} /><small>campus = real laptop GPUs; twin = simulated A100/H100 (KWOK). Default = your project's pool.</small></label>
           </div>
         </Panel>}
         {step === 2 && <Panel title="For how long, and on whose credits?" subtitle="The time limit caps the cost: credits for the full limit are held and whatever is not used is released.">

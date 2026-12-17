@@ -255,3 +255,33 @@ def test_pricing_audit_flags_undercut_then_recover_signalling(world):
         found = integrity.scan(db, ORG, days=36500, only={'price_signalling'})
         assert any(f['evidence']['pool'] == pool and f['evidence']['producer_member_id'] == world['owner'].id for f in found['findings'])
         assert not found['errors']
+
+
+def test_owner_rules_in_the_offer_terms_limit_each_booking_and_bookings_do_not_overlap(world):
+    """The owner's terms are read with the same compiler: a booking may not be longer, or use more GPUs, than the
+    terms allow. Two projects cannot hold the offer's GPUs in the same hours: the second is refused at proposal, and
+    an agreement proposed before the first was accepted is refused at acceptance."""
+    admin, asha, outsider = world['admin'], world['asha'], world['outsider']
+    terms = 'Simulated A100 time for coursework. All workloads must finish within 4 hours. Jobs must use 1 GPU.'
+    with session(write=True) as db:
+        offer = agreements.create_offer(db, admin, world['sim_pool'], 'whole', 1, 200, 48, terms=terms)
+        view = agreements.offer_view(db, offer)
+        assert view['rules']['max_hours'] == 4 and view['rules']['max_gpus'] == 1
+        assert view['rules']['ignored'] == ['Simulated A100 time for coursework']
+        other = orgtree.create_project(db, admin, orgtree.create_department(db, admin, 'agx' + offer.id[:6], 'Other').id,
+                                       'agx' + offer.id[:6], 'Other lab', quota=0, limit=-1, lead_member_id=outsider.id)
+        offer_id, other_id = offer.id, other.id
+        too_long = agreements.preview(db, asha, offer_id, 'Jobs must use 1 GPU.', 5)
+        assert any(not c['ok'] and 'at most 4 h per booking' in c['message'] for c in too_long['checks'])
+        late = agreements.propose(db, outsider, offer_id, other_id, 'Jobs must use 1 GPU.', 2)  # proposed, not yet accepted
+        first = agreements.propose(db, asha, offer_id, world['vision'], 'Jobs must use 1 GPU.', 2)
+        agreements.accept(db, admin, first.id)
+        late_id = late.id
+    with session(write=True) as db:
+        with pytest.raises(allocation.AllocationError) as refused:
+            agreements.accept(db, admin, late_id)
+        assert refused.value.status == 409 and 'already booked' in str(refused.value)
+        with pytest.raises(allocation.AllocationError) as again:
+            agreements.propose(db, outsider, offer_id, other_id, 'Jobs must use 1 GPU.', 2)
+        assert 'already booked' in str(again.value) or 'already booked' in str(getattr(again.value, 'details', ''))
+        assert agreements.offer_view(db, db.get(Offer, offer_id))['booked'][0]['count'] == 1

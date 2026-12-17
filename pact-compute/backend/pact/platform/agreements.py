@@ -163,7 +163,30 @@ def _pool_gpus(db, org_id, pool):
     return list(db.scalars(select(Gpu).join(Node, Node.id == Gpu.node_id).where(Node.org_id == org_id, Node.pool == pool)))
 
 
-def evaluate(db, offer, clauses, hours, starts_at=None, count=1, now=None):
+def offer_rules(terms):
+    """The limits an owner writes into an offer's terms, read with the agreement compiler: "All workloads must finish
+    within 4 hours." caps each booking's length and "Jobs must use 1 GPU." caps the GPUs per booking. Other sentences
+    stay as plain terms (listed under `ignored`); nothing is guessed."""
+    if not (terms or '').strip():
+        return {'max_hours': None, 'max_gpus': None, 'understood': [], 'ignored': []}
+    clauses, rejected = compile_text(terms)
+    c = _contract(clauses)
+    return {'max_hours': c['deadline_seconds']['value'] / 3600 if 'deadline_seconds' in c else None,
+            'max_gpus': int(c['gpu_count']['value']) if 'gpu_count' in c else None,
+            'understood': [x['text'] for x in clauses if x['kind'] in ('deadline_seconds', 'gpu_count')],
+            'ignored': [r['text'] for r in rejected if r['text']]}
+
+
+HOLDING = ('accepted', 'active')
+
+
+def bookings(db, offer, starts, ends, exclude=None):
+    """Accepted or running agreements on this offer whose window overlaps [starts, ends): the offer's GPUs they hold."""
+    rows = db.scalars(select(Agreement).where(Agreement.offer_id == offer.id, Agreement.state.in_(HOLDING)))
+    return [a for a in rows if a.id != exclude and a.terms['starts_at'] < ends and a.terms['ends_at'] > starts]
+
+
+def evaluate(db, offer, clauses, hours, starts_at=None, count=1, now=None, exclude=None):
     """Check compiled clauses against the offer. Returns (terms, checks); every check names the clause it comes from."""
     now = now or time.time()
     contract = _contract(clauses)
@@ -182,6 +205,19 @@ def evaluate(db, offer, clauses, hours, starts_at=None, count=1, now=None):
     check(None, ends <= offer.available_until + 1e-6,
           f'Window {hours:g} h from {time.strftime("%d %b %H:%M", time.localtime(starts))}; the offer is available until '
           f'{time.strftime("%d %b %H:%M", time.localtime(offer.available_until))}.')
+    rules = offer_rules(offer.terms)
+    if rules['max_hours'] is not None:
+        check(None, hours <= rules['max_hours'] + 1e-9, f'The owner allows at most {rules["max_hours"]:g} h per booking '
+              f'("{rules["understood"][0] if rules["understood"] else "offer terms"}"); you asked for {hours:g} h.')
+    if rules['max_gpus'] is not None:
+        check(None, count <= rules['max_gpus'], f'The owner allows at most {rules["max_gpus"]} GPU(s) per booking; you asked for {count}.')
+    held = bookings(db, offer, starts, ends, exclude)
+    taken = sum(int(a.terms.get('count', 1)) for a in held)
+    if held:
+        who = '; '.join(f'project {db.get(Project, a.project_id).slug if db.get(Project, a.project_id) else "?"} until '
+                        f'{time.strftime("%d %b %H:%M", time.localtime(a.terms["ends_at"]))}' for a in held)
+        check(None, taken + count <= offer.max_count, f'{taken} of the offer\'s {offer.max_count} GPU(s) are already booked in this '
+              f'window ({who}); {max(0, offer.max_count - taken)} left, you asked for {count}. Pick a later start or fewer GPUs.')
     if 'max_rate_cents' in contract:
         c = contract['max_rate_cents']
         ok = offer.rate_cents_hour < c['value'] if c['strict'] else offer.rate_cents_hour <= c['value']
@@ -285,7 +321,11 @@ def offer_view(db, offer):
     return {'id': offer.id, 'producer_member_id': offer.producer_member_id, 'producer': _username(db, offer.producer_member_id),
             'pool': offer.pool, 'profile': offer.profile, 'max_count': offer.max_count, 'rate_credits_hour': offer.rate_cents_hour / 100,
             'available_from': offer.available_from, 'available_until': offer.available_until, 'terms': offer.terms, 'status': offer.status,
-            'gpus': len(_pool_gpus(db, offer.org_id, offer.pool)), 'price_changes': len(offer.prices), 'created_at': offer.created_at}
+            'gpus': len(_pool_gpus(db, offer.org_id, offer.pool)), 'price_changes': len(offer.prices), 'created_at': offer.created_at,
+            'rules': offer_rules(offer.terms),
+            'booked': [{'project': (db.get(Project, a.project_id).slug if db.get(Project, a.project_id) else None), 'count': a.terms.get('count', 1),
+                        'starts_at': a.terms['starts_at'], 'ends_at': a.terms['ends_at']}
+                       for a in bookings(db, offer, time.time(), offer.available_until)]}
 
 
 def _username(db, member_id):
@@ -363,6 +403,10 @@ def accept(db, actor, agreement_id, now=None):
     t = a.terms
     if t['ends_at'] <= now:
         raise AllocationError(409, 'The agreement window has already passed.')
+    _, checks = evaluate(db, offer, a.clauses, t['hours'], t['starts_at'], t['count'], now, exclude=a.id)
+    failed = [c['message'] for c in checks if not c['ok'] and c['clause'] is None and 'already booked' in c['message']]
+    if failed:  # another agreement was accepted first for the same GPUs and hours
+        raise AllocationError(409, failed[0], 'offer_booked')
     grant = create_grant(db, actor, a.project_id, t['pool'], t['profile'], t['count'], max(t['starts_at'], now), t['ends_at'],
                          budget_cents=t.get('budget_cents'), reason=f'Agreement {a.id[:8]} on offer {offer.id[:8]}', now=now)
     a.grant_id = grant.id

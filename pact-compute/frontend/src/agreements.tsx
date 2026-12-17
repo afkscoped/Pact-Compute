@@ -9,7 +9,8 @@ import { cn } from './lib/cn';
 import { act, READ_ALL, send, useV2, type Me } from './v2';
 
 type Offer = { id: string; producer: string | null; producer_member_id: string; pool: string; profile: string; max_count: number; rate_credits_hour: number;
-  available_from: number; available_until: number; terms: string; status: string; gpus: number; price_changes: number };
+  available_from: number; available_until: number; terms: string; status: string; gpus: number; price_changes: number;
+  rules?: { max_hours: number | null; max_gpus: number | null; understood: string[] }; booked?: { project: string | null; count: number; starts_at: number; ends_at: number }[] };
 type Clause = { id: string; engine: string; kind: string; text: string; start: number; end: number; enforced_by: string; value?: unknown;
   params?: Record<string, unknown>; ltlf?: string };
 type Rejected = { text: string; start: number | null; end: number | null; reason: string };
@@ -79,6 +80,8 @@ export function AgreementsPage({ role }: { role: string }) {
             <div className="flex flex-wrap items-center justify-between gap-2"><div><strong className="text-[13px]">{o.max_count} × {o.profile} in {o.pool}</strong>
               <span className="muted"> · {num(o.rate_credits_hour, 2)} credits per GPU-hour · by {o.producer ?? 'unknown'}</span></div><Status value={o.status} /></div>
             <small className="muted">{o.gpus} GPU(s) · until {date(o.available_until)} · {o.price_changes} price(s) set{o.terms ? ` · ${o.terms}` : ''}</small>
+            {(o.rules?.max_hours != null || o.rules?.max_gpus != null) && <small>Owner's rules: {[o.rules?.max_hours != null && `at most ${o.rules.max_hours} h per booking`, o.rules?.max_gpus != null && `at most ${o.rules.max_gpus} GPU(s) per booking`].filter(Boolean).join(', ')}</small>}
+            <small>{o.booked?.length ? `Booked: ${o.booked.map(b => `${b.count} GPU(s) by ${b.project ?? 'a project'} until ${date(b.ends_at)}`).join('; ')}. ${Math.max(0, o.max_count - o.booked.reduce((s, b) => s + b.count, 0))} of ${o.max_count} free now.` : `Free: all ${o.max_count} GPU(s). One booking at a time per GPU.`}</small>
             {o.status === 'open' && (role === 'admin' || o.producer_member_id === me?.id) && <div className="button-row mt-2">
               <Button size="sm" variant="outline" onClick={() => { const v = window.prompt('New price in credits per GPU-hour?', String(o.rate_credits_hour)); if (v) void act('Price changed', () => send('POST', `/offers/${o.id}/price`, { rate_credits_hour: Number(v) }), reload); }}>Change price</Button>
               <Button size="sm" variant="danger" onClick={() => void act('Offer withdrawn', () => send('POST', `/offers/${o.id}/withdraw`), reload)}>Withdraw</Button></div>}
@@ -107,7 +110,7 @@ export function AgreementsPage({ role }: { role: string }) {
 function OfferForm({ onDone, me }: { onDone: () => void; me: Me | null }) {
   const pools = [...new Set((me?.nodes ?? []).map(n => n.pool).filter(Boolean))] as string[];
   const [form, setForm] = useState({ pool: '', profile: 'whole', max_count: 1, rate_credits_hour: 1.5, hours: 72,
-    terms: 'Spare time on a lab GPU. Short jobs preferred; the owner can take it back when needed.' });
+    terms: 'Spare time on a lab GPU; the owner can take it back when needed. All workloads must finish within 4 hours. Jobs must use 1 GPU.' });
   useEffect(() => { if (pools.length && !form.pool) setForm(f => ({ ...f, pool: pools[0] })); }, [pools.join(), form.pool]);
   async function submit(event: FormEvent) {
     event.preventDefault();
@@ -126,7 +129,7 @@ function OfferForm({ onDone, me }: { onDone: () => void; me: Me | null }) {
         <Field label="Credits per GPU-hour"><input type="number" min={0.01} step={0.01} value={form.rate_credits_hour} onChange={e => setForm({ ...form, rate_credits_hour: Number(e.target.value) })} /></Field>
         <Field label="Available for (hours)"><input type="number" min={1} max={4320} value={form.hours} onChange={e => setForm({ ...form, hours: Number(e.target.value) })} /></Field>
       </div>
-      <Field label="Notes for consumers" hint="Optional, shown with the offer."><input value={form.terms} maxLength={400} onChange={e => setForm({ ...form, terms: e.target.value })} /></Field>
+      <Field label="Terms and rules" hint='Shown with the offer. "All workloads must finish within N hours." and "Jobs must use N GPU." become limits on every booking.'><input value={form.terms} maxLength={400} onChange={e => setForm({ ...form, terms: e.target.value })} /></Field>
       {!pools.length && <Notice>You have no machines yet: connect a GPU on My GPUs first. Admins can type an existing pool name such as campus.</Notice>}
       <Button type="submit" variant="primary" disabled={!form.pool}>Publish offer</Button>
     </form>

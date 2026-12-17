@@ -8,6 +8,7 @@ fitted power-vs-utilisation line, SM clock from the fitted clock line and temper
 thermal model, integrated per GPU. Everything produced here is labelled provenance 'simulated' with source
 'calibrated:<fit id>' and never mixes with real measurements in reports.
 """
+import functools
 import random
 import time
 import zlib
@@ -25,12 +26,43 @@ def simulated_only(workload, nodes):
                                             for p in workload.placement)
 
 
+@functools.lru_cache(maxsize=1)
+def _trace_lengths():
+    """Real job lengths (seconds) by kind from the Alibaba openb GPU cluster trace, sorted; empty if it is missing."""
+    from .twin import traces
+    try:
+        jobs = traces.openb_jobs()
+    except OSError:
+        return {}
+    out = {}
+    for j in jobs:
+        out.setdefault(j.kind, []).append(j.duration)
+    return {k: sorted(v) for k, v in out.items()}
+
+
+def trace_length(workload):
+    """Length of a simulated job when the request names none: a real openb job of the same kind (train, inference,
+    batch) inside the template's range, picked by the workload id so it is stable across restarts. Returns
+    (seconds, source) or None without the trace."""
+    template = TEMPLATES.get(workload.template, {})
+    lo, hi = template.get('minutes', (5, 30))
+    lengths = _trace_lengths().get(template.get('kind') or workload.kind or 'batch') or []
+    fit = [s for s in lengths if lo * 60 <= s <= hi * 60]
+    if len(fit) < 20:
+        return None
+    pick = fit[zlib.crc32(workload.id.encode()) % len(fit)]
+    return pick, f'Alibaba openb trace: one of {len(fit)} real {template.get("kind") or workload.kind} jobs of {lo}-{hi} min'
+
+
 def planned_seconds(workload):
+    """Planned work in reference-GPU seconds: the request's own length, else a real job length from the Alibaba openb
+    trace (see trace_length), else the middle of the template's range."""
     params = workload.spec.get('params', {})
     if params.get('sim_seconds'):
         return float(params['sim_seconds'])
     lo, hi = TEMPLATES.get(workload.template, {}).get('minutes', (5, 30))
-    seconds = float(params.get('minutes') or (lo + hi) / 2) * 60
+    traced = None if params.get('minutes') else trace_length(workload)
+    seconds = traced[0] if traced else float(params.get('minutes') or (lo + hi) / 2) * 60
     return min(seconds, workload.spec.get('max_seconds') or seconds)
 
 
@@ -143,7 +175,10 @@ def _advance(w, now):
     """Modelled progress at the GPU's performance factor; True once the planned work is done."""
     total = planned_seconds(w)
     elapsed = (now - w.started_at) * w.spec.get('perf_estimate', 1.0)
-    w.progress = {'fraction': round(min(1.0, elapsed / total), 4), 'simulated': True, 'at': now}
+    params = w.spec.get('params', {})
+    traced = None if params.get('sim_seconds') or params.get('minutes') else trace_length(w)
+    w.progress = {'fraction': round(min(1.0, elapsed / total), 4), 'simulated': True, 'at': now, 'planned_reference_s': round(total),
+                  'length_from': traced[1] if traced else 'the request' if params.get('sim_seconds') or params.get('minutes') else 'the template range'}
     return elapsed >= total
 
 
