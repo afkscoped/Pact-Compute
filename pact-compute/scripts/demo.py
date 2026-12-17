@@ -96,6 +96,28 @@ def platform_client(username, password):
     return client
 
 
+def refresh_exchange_offers():
+    """Every start: if the exchange has no published offer still open for an hour or more, demo-producer publishes three on
+    the local GPU runner (now for 6 hours, tomorrow and the day after 09:00-17:00), so demo-consumer always has GPU time to
+    book. The offers seeded on the first start expire after a few days."""
+    import httpx
+    market = json.loads((STATE / 'market-credentials.json').read_text())
+    client = httpx.Client(base_url=URL, timeout=60, headers={'Origin': URL})
+    client.post('/api/v1/session', json={'username': 'demo-producer', 'password': market['demo-producer'],
+                                         'workspace': 'producer'}).raise_for_status()
+    now = time.time()
+    offers = client.get('/api/v1/market/offers').json()
+    if any(o['status'] == 'published' and o['ends_at'] > now + 3600 for o in offers):
+        return
+    day = time.mktime(time.localtime(now)[:3] + (9, 0, 0, 0, 0, -1))  # today 09:00 local time
+    windows = [('Lab RTX: open now', now + 300, now + 6 * 3600),
+               ('Lab RTX: tomorrow', day + 86400, day + 86400 + 8 * 3600),
+               ('Lab RTX: day after tomorrow', day + 2 * 86400, day + 2 * 86400 + 8 * 3600)]
+    for title, start, end in windows:
+        client.post('/api/v1/market/offers', json={'runner_id': 'native-gpu', 'title': title, 'starts_at': start,
+                                                   'ends_at': end, 'rate_cents': 250}).raise_for_status()
+
+
 def seed_platform(env):
     """Once: the GPU platform demo (department, projects, 12 simulated A100/H100 GPUs, grants, a rule, workloads, a twin run)
     and its researcher accounts, kept in platform-credentials.json for demo-accounts.cmd."""
@@ -111,6 +133,27 @@ def seed_platform(env):
         if line.startswith('user ') and ': temporary password ' in line:
             name, password = line[5:].split(': temporary password ', 1)
             accounts[name.strip()] = password.strip()
+    PLATFORM_ACCOUNTS.write_text(json.dumps(accounts, indent=2))
+
+
+def add_platform_student(env):
+    """Once: a student consumer on the GPU platform (`priya`, in the funded `vision-lab` project), kept with the researchers in
+    platform-credentials.json. The exchange's demo-consumer belongs to another organisation (its buyer lab), and the platform
+    shows each person only their own organisation's GPUs, projects and offers, so it cannot be this student."""
+    if not PLATFORM_ACCOUNTS.exists():
+        return
+    accounts = json.loads(PLATFORM_ACCOUNTS.read_text())
+    if 'priya' in accounts:
+        return
+    admin = platform_client('admin', env['PACT_ADMIN_PASSWORD'])
+    r = admin.get('/projects')
+    r.raise_for_status()
+    project = next(p for p in r.json() if p['slug'] == 'vision-lab')
+    r = admin.post('/users', json={'username': 'priya', 'role': 'consumer', 'full_name': 'Priya Nair (student)',
+                                    'email': 'priya@example.edu'})
+    r.raise_for_status()
+    admin.post(f'/projects/{project["id"]}/members', json={'username': 'priya', 'role': 'member'}).raise_for_status()
+    accounts['priya'] = r.json()['temporary_password']
     PLATFORM_ACCOUNTS.write_text(json.dumps(accounts, indent=2))
 
 
@@ -220,6 +263,14 @@ def main():
         else:
             raise RuntimeError('API did not become ready.')
         seed_platform(env)
+        try:
+            refresh_exchange_offers()
+        except Exception as error:  # demo-producer can still publish an offer on the Capacity page
+            print(f'Fresh exchange offers could not be published: {error}')
+        try:
+            add_platform_student(env)
+        except Exception as error:  # the demo still starts; an admin can add a student on the People page
+            print(f'The GPU platform student account could not be created: {error}')
         python = agent_python()
         if args.no_gpu or not python:
             print('The real GPU is not joined to the GPU platform (needs -NoGpu off and a CUDA PyTorch environment: '
