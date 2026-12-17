@@ -91,7 +91,7 @@ const demoAccounts = [
 ] as const;
 
 function Login({ signIn }: { signIn: (user: User) => void }) {
-  const localDemo = location.origin === 'http://127.0.0.1:8767';
+  const localDemo = ['http://127.0.0.1:8767', 'http://127.0.0.1:8771', 'http://127.0.0.1:8773'].includes(location.origin);
   const [creating, setCreating] = useState(false);
   const [joining, setJoining] = useState(false);
   const [code, setCode] = useState('');

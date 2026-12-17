@@ -1871,7 +1871,13 @@ def results_registry(_p: P):
     Research results from committed files, the same for every tenant; no database session."""
     from . import evidence
     from .work_tariff import example
-    return {**evidence.registry(), 'tariff_example': example()}
+    from .slice_study import study
+    result = {**evidence.registry(), 'tariff_example': example()}
+    try:
+        result['slicing'] = study()
+    except (ValueError, OSError, KeyError, StopIteration):
+        result['missing'] = [*result['missing'], {'source': 'slicing', 'reason': 'OpenB inputs missing or invalid'}]
+    return result
 
 
 # ---------------------------------------------------------------- Integrity scan

@@ -14,7 +14,32 @@ type Entry = {
   id: string; objective: string; objective_title: string; claim: string; value: number; unit: string; ci95: [number, number] | null;
   n: number | null; provenance: Provenance; source: string; sha256: string; command: string; note: string | null;
 };
-type Registry = { tariff_example?: { accepted: number; refunded: number; held_mc: number; released_mc: number; net_mc: number;
+type Slices = {
+  sha256: string;
+  snapshots: {strategy: string; quantum: number; placed: number; requested: number; reserved: number; excess: number}[];
+  chronological: {strategy: string; submitted: number; excluded: number; finished: number; running: number; waiting: number;
+    large_ever_blocked: number; queues: Record<string, { starts: number; p95_s: number | null }> }[];
+};
+function SliceStudy({study}: {study: Slices}) {
+  return <details className="rounded-lg border border-border p-4">
+    <summary>GPU slicing · simulated OpenB admission</summary>
+    <p>Three virtual A100s reset after every eight requests. Smaller increments can reduce rounding waste. These snapshots measure admission only.</p>
+    <div className="overflow-x-auto"><table><caption>First 800 eligible requests · units in milli-GPU</caption>
+      <thead><tr><th>Strategy</th><th>Increment</th><th>Placed</th><th>Requested</th><th>Reserved</th><th>Excess</th></tr></thead>
+      <tbody>{study.snapshots.map(s => <tr key={s.strategy+s.quantum}><td>{s.strategy}</td><td>{s.quantum}</td>
+        <td><meter min={0} max={800} value={s.placed} aria-label="Jobs placed" /> {s.placed}</td>
+        <td>{s.requested}</td><td>{s.reserved}</td><td>{s.excess}</td></tr>)}</tbody></table></div>
+    <h4>Next 80 rows · chronological replay</h4>
+    <p>Alternating synthetic queues, first-fit arrival order with backfill. Duration uses deletion minus creation. Nonpositive spans are excluded.
+      Each card reserves 4096 MiB. Assumed working memory is 4096 MiB plus 64 MiB per requested milli-GPU. Cutoff is the last arrival.</p>
+    {study.chronological.map(s => <div key={s.strategy} className="my-2"><strong>{s.strategy}</strong> · {s.submitted} submitted, {s.excluded} excluded,
+      {' '}{s.finished} finished, {s.running} running, {s.waiting} waiting. {s.large_ever_blocked} requests of at least 75% blocked at least once.
+      {Object.entries(s.queues).map(([q,v]) => <p key={q}>Queue {q} · {v.starts} starts · p95 wait {v.p95_s == null ? 'unavailable' : v.p95_s + ' s'}</p>)}</div>)}
+    <code className="break-all">python -m pact.platform.slice_study · SHA-256 {study.sha256}</code>
+  </details>;
+}
+
+type Registry = { slicing?: Slices; tariff_example?: { accepted: number; refunded: number; held_mc: number; released_mc: number; net_mc: number;
   journal: {kind: string; project: number; producer: number; platform: number}[] }; entries: Entry[]; missing: { source: string; reason: string }[]; objectives: Record<string, string> };
 
 type Objective = {
@@ -101,6 +126,7 @@ export function EvidencePage() {
   const entries = data?.entries ?? [];
   return <Page title="Four objectives and results" subtitle="Each objective: the question it answers, how PACT does it, a live demo, the numbers that back it and their limits.">
     <ArchiveReplay />
+    {data?.slicing && <SliceStudy study={data.slicing} />}
     {data?.tariff_example && <details className="rounded-lg border border-border p-4">
       <summary>Work billing example · simulated, no wallet postings</summary>
       <p>120 requested rows at 0.10 credits each. Ten rejected and twenty missing. The provider receives 80% and the platform keeps the remainder.</p>

@@ -30,6 +30,8 @@ A checked item means the named artifact or observation exists. An unchecked item
 
 - [x] Offline implementation - Non-posting accepted-row tariff. Work tariff replay uses integer millicents and a versioned quote, deduplicates ranges and linked refund rows, and reports unbalanced inputs as errors. The results page shows the 120-row fixture and verification shows eligibility. Test with pytest tests/test_work_tariff.py. T01-T04 and T26 remain open for persistent signed contracts, fault injection and concurrent posting. Live wallet settlement remains time-based.
 
+- [x] Offline implementation - T21 OpenB placement comparison. Results shows digest-checked admission snapshots and a disjoint chronological simulation with modelled memory. Run tests/test_slice_study.py. Physical slicing and throughput validation remain pending. Retest all three demo modes on each laptop.
+
 ## 1. Test register first
 
 ### 1.1 Freeze the reference before changes
