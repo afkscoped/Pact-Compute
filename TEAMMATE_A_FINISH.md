@@ -1,5 +1,7 @@
 # Teammate A (Nithesh): start here
 
+> **17 December 2026: read [TEAMMATE_A_HANDOFF.md](TEAMMATE_A_HANDOFF.md) first.** Everything below is merged into `main`; where this file says to switch to `sasha/batch-3-round-2` or never to push to `main`, that handoff file wins.
+
 ## 0. DO THIS FIRST (17 December 2026): save your work and connect your GPU to the demo
 
 **This section replaces everything below for now.** The owner runs the team demo on their laptop (the "hub"): PACT in
