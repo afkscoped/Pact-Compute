@@ -118,7 +118,8 @@ Sidebar **Lab** → **GPU exchange** (`#/market`):
 
 ### 7. Integrity and audit (admin, 1 min)
 * **Integrity** (`#/platform/integrity`): collusion and price-signalling findings, each with evidence.
-* CLI (optional, in a PowerShell window):
+* CLI (optional, in a PowerShell window). **The command line is for administrators only**: other roles are refused at
+  `login` and do everything in the web console (they may still make read-only tokens for dashboards).
   ```powershell
   cd "C:\Users\raddo\Documents\main el 5th sem\pact-compute"
   $env:PYTHONPATH='backend'
@@ -168,6 +169,8 @@ agent running. Allow 30–45 minutes the first time, and do it before the evalua
    tailscale serve --bg 8767
    tailscale serve status        # shows the address, https://<this-laptop>.<tailnet>.ts.net
    ```
+   The launcher reads this laptop's tailnet address at start and lets browsers on it make changes too. If Tailscale was
+   not connected when the demo started, restart the demo, or set `$env:PACT_EXTRA_ORIGINS='https://<this-laptop>.<tailnet>.ts.net'` first.
 3. Create his join token: sign in as `admin` → **Machines → Whole fleet** → *Enroll a real GPU*: node name
    `nithesh-gtx1650`, pool `campus`, owner `demo-producer` → **Create enrollment token**. Send him the token and the
    https address privately (a direct message, never a group chat or git). The token works once.
@@ -197,4 +200,4 @@ agent running. Allow 30–45 minutes the first time, and do it before the evalua
 | `enroll` says the token is invalid | Tokens work once; create a new one |
 | Node stays *burn-in* | He runs `benchmark`, then keeps `run` going |
 | "duplicate GPU" on the fleet | Another agent of his is enrolled for the same GPU; retire the old node under Whole fleet |
-| Not tried yet | This route (demo on 127.0.0.1 behind `tailscale serve`) was not tested end to end on 17 December 2026; the agent's requests are not blocked by the console's cross-site check, but do a dry run the evening before |
+| Tested 17 Dec 2026 | A's GTX 1650 joined over `tailscale serve` and a gemm-burn on it was VERIFIED. Browsers on the ts.net address can make changes when the launcher found the tailnet address (or `PACT_EXTRA_ORIGINS` is set); otherwise they can only view |

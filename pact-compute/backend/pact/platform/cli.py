@@ -164,7 +164,11 @@ def cmd_login(a):
     if r.status_code != 200:
         raise Fail(f'Sign-in failed: {r.json().get("detail")}')
     role = r.json()['role']
-    scopes = ['read', 'workloads:write', 'allocations:write'] + (['admin'] if role == 'admin' and a.admin else [])
+    if role != 'admin':
+        web.post('/api/v2/auth/logout')
+        raise Fail(f'The pact command line is for administrators. Signed in as {username} ({role}): use the web console at '
+                   f'{server} to submit work, check verification reports and download receipts.')
+    scopes = ['read', 'workloads:write', 'allocations:write'] + (['admin'] if a.admin else [])
     token = web.post('/api/v2/me/tokens', json={'name': f'cli-{socket.gethostname()}', 'scopes': scopes, 'days': a.days})
     if token.status_code != 200:
         raise Fail(f'Could not create a CLI token: {token.text}')
