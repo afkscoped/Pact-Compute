@@ -663,12 +663,14 @@ def _schedule(db, org_id, now, cfg):
             set_json(w, 'verification', 'last_preemption', why)
     freeing = {p['gpu_id'] for victim in decision.preemptions for p in (db.get(Workload, victim).placement or [])}
     placed = 0
+    deferred = set()
     for wid, placement in decision.placements.items():
         w = workloads[wid]
         if freeing & {gid for gid, _ in placement}:
             # KAI semantics: evict first, bind when the victims have released the GPUs (after their checkpoint).
             w.pending_reason = {'code': 'WAITING_FOR_RECLAIM', 'message': 'Capacity is being reclaimed from over-quota work; '
                                 'this workload starts as soon as those workloads have checkpointed and stopped.'}
+            deferred.add(wid)
             continue
         queue_name = next(r.queue for r in pending if r.id == wid)
         per = catalog.profile_units(None, w.spec.get('profile', 'whole'))
@@ -696,6 +698,14 @@ def _schedule(db, org_id, now, cfg):
             w.pending_reason = why
             if why['code'] == 'SHIELD_BLOCKED':
                 _count_block(db, why)
+    from . import cyclelog
+    names = {wid: w.name for wid, w in workloads.items()}
+    names.update({vid: v.name for vid in decision.preemptions if (v := db.get(Workload, vid))})
+    actions = [{**a, 'name': names.get(a['workload']),
+                **({'deferred': True, 'message': a['message'] + ' It binds once the reclaimed work has checkpointed and stopped.'}
+                   if a['kind'] in ('allocate', 'backfill') and a['workload'] in deferred else {})} for a in decision.actions]
+    cyclelog.record(org_id, now, actions, {'placed': placed, 'preempted': len(decision.preemptions), 'waiting': len(decision.pending),
+                                           'strategy': cfg['strategy']})
     return {'placed': placed, 'preempted': len(decision.preemptions)}
 
 

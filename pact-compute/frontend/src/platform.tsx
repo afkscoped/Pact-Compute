@@ -14,6 +14,7 @@ import { timeline, type AuthEvent } from './people';
 import { meterRows, meterSummary, type MeterLine } from './metering';
 import { Check, Copy } from 'lucide-react';
 import { AgreementsPage } from './agreements';
+import { ReputationPage, SchedulerPage } from './governance';
 
 function LiveIndicator() {
   const status = useLiveStatus();
@@ -756,5 +757,7 @@ function platformPage(page: string, id: string | undefined, role: string) {
   if (page === 'integrity') return <IntegrityPage />;
   if (page === 'agreements') return <AgreementsPage role={role} />;
   if (page === 'twin') return <TwinPage role={role} />;
+  if (page === 'scheduler') return <SchedulerPage />;
+  if (page === 'reputation') return <ReputationPage />;
   return <FleetPage role={role} />;
 }
