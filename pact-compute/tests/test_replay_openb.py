@@ -143,8 +143,8 @@ def test_a_pod_evicted_before_it_had_a_node_explains_the_failed_job(tiny):
 def test_kais_reasons_for_evictions_are_grouped():
     assert replay.eviction_reasons(['1|Pod a/b was preempted and rescheduled due to bin packing (resource consolidation) procedure',
                                     '7|(combined from similar events): Pod a/c was preempted and rescheduled due to bin packing (resource consolidation) procedure',
-                                    '2|Pod a/d was preempted by higher priority workload a/e', '|something new']) == {
-        'bin packing (consolidation)': 8, 'higher priority work of the same project': 2, 'other': 1}
+                                    '2|Pod a/d was preempted by higher priority workload a/e', '3|Pod a/f was preempted by workload b/g.', '|something new']) == {
+        'bin packing (consolidation)': 8, 'GPU taken back for another project\'s share': 3, 'higher priority work of the same project': 2, 'other': 1}
 
 
 def test_without_final_states_a_job_that_held_its_gpu_long_enough_is_completed(tiny):
@@ -211,3 +211,29 @@ def test_a_busy_server_does_not_end_the_run(monkeypatch):
     answers[:] = [Answer(500), Answer(200)]
     with pytest.raises(RuntimeError, match='500'):  # a write is never repeated blindly
         api.call('POST', '/departments')
+
+
+def test_a_reconnected_watch_does_not_end_the_pods_that_are_still_there(tiny):
+    # Found in the 100-node run: after a reconnect kubectl sends the existing pods as lists the watch cannot read, and
+    # an earlier version wrote them all down as deleted, stamped with the moment of the reconnect (second 1060).
+    plan, submitted, lines, final = tiny
+    del final['id-a']
+    lines = [x for x in lines if '\tDELETED|a1' not in x]
+    i = next(k for k, x in enumerate(lines) if '|e1|' in x)
+    marks = [line(1060, 'DELETED', u, w, 'n1') for u, w in (('a1', 'a'), ('b2', 'b'), ('c1', 'c'), ('d1', 'd'), ('d2', 'd'))]
+    lines[i:i] = [line(1066, 'MODIFIED', 'd1', 'd', 'n1'), *marks, line(1067, 'MODIFIED', 'c1', 'c', 'n1', 'g1'), line(1068, 'ADDED', 'b3', 'b')]
+    final['id-a'] = {'status': 'succeeded', 'finished_at': 1061.0}
+    pods = replay.read_pods(lines)
+    out = replay.analyse(plan, submitted, pods, final, T0, T0 + 100)
+    by = {r['name']: r for r in out['jobs']}
+    assert by['a']['finished'] == 120.0 and by['a']['outcome'] == 'completed'  # PACT ended it: gone during the gap
+    assert by['b']['outcome'] == 'waiting' and by['b']['evictions'] == 2  # it has a new pod, so the old one is gone
+    assert by['c']['outcome'] == by['d']['outcome'] == 'running_at_end' and by['c']['evictions'] == by['d']['evictions'] == 0
+    assert out['summary']['totals_agree']
+
+
+def test_the_watch_lists_the_pods_itself_after_a_reconnect():
+    alive = {'u1': 'u1|id-a|w-a|t|n1||Running', 'u2': 'u2|id-b|w-b|t|n1||Running'}
+    listed = ['u2|id-b|w-b|t|n1||Running', 'u3|id-c|w-c|t|||Pending']
+    assert replay.after_reconnect(alive, listed) == ['DELETED|u1|id-a|w-a|t|n1||Running', 'ADDED|' + listed[0], 'ADDED|' + listed[1]]
+    assert sorted(alive) == ['u2', 'u3']
