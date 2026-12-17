@@ -203,6 +203,18 @@ def check_reveal(seed_hex, n, root_hex, rows, reveals):
     return True, f'{len(rows)} random rows of a {n}x{n} product match the commitment.'
 
 
+THERMAL_FLAGS = ('hw_slowdown', 'hw_thermal_slowdown', 'sw_thermal_slowdown', 'hw_power_brake')
+
+
+def thermal_excuse(metrics):
+    """A late challenge answer from a GPU that was slowing itself down to stay cool says nothing about honesty.
+    Such a challenge is inconclusive: no reputation change either way, and the GPU is challenged again later."""
+    flags = [f for f in ((metrics or {}).get('throttle') or []) if f in THERMAL_FLAGS]
+    if flags:
+        return f'The GPU was slowing itself down to stay cool ({", ".join(flags)}), so this late answer is inconclusive, not a failure.'
+    return None
+
+
 # ---------------------------------------------------------------- L1: passport
 
 def passport_check(catalog_id, measured):

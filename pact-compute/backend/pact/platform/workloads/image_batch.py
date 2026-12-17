@@ -10,7 +10,7 @@ import sys
 import time
 from pathlib import Path
 
-from . import sdk
+from . import sdk, thermal
 
 
 def main():
@@ -66,12 +66,24 @@ def main():
         if tensors:
             run(torch.stack(tensors[:1]))  # warm-up, timed apart from the batch
         lap('warmup_s')
-        for i in range(0, len(tensors), size):
+        pacing, i = {}, 0
+        while i < len(tensors):
             if sdk.stop_requested():
                 print('Stopped before the batch was complete.', file=sys.stderr)
                 return 4
-            values.extend(run(torch.stack(tensors[i:i + size])))
-            sdk.progress(images=len(values), total=len(items), fraction=round(len(values) / max(1, len(items)), 4))
+            free = round(torch.cuda.mem_get_info()[0] / 1048576) if dev.type == 'cuda' else None
+
+            def show(step):
+                pacing.update(step)
+                sdk.progress(images=len(values), total=len(items), fraction=round(len(values) / max(1, len(items)), 4),
+                             thermal_state=step['state'], temp_c=step['temp_c'], limit_c=step['limit_c'],
+                             batch_size=step['batch'], pause_s=step['pause_s'], pacing=step['why'])
+            step = thermal.next_batch(size, free, show) if dev.type == 'cuda' else {'batch': size}
+            values.extend(run(torch.stack(tensors[i:i + step['batch']])))
+            i += step['batch']
+            sdk.progress(images=len(values), total=len(items), fraction=round(len(values) / max(1, len(items)), 4),
+                         **({'thermal_state': pacing['state'], 'temp_c': pacing['temp_c'], 'limit_c': pacing['limit_c'],
+                             'batch_size': pacing['batch'], 'pause_s': pacing['pause_s'], 'pacing': pacing['why']} if pacing else {}))
     lap('model_s')
     summary = []
     for item, row in zip(kept, values, strict=True):

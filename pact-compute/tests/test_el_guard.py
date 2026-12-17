@@ -106,8 +106,35 @@ def test_software_thermal_flag_counts_near_the_limit(temp, stops):
     assert bool(guard.reason([0], 11)) is stops
 
 
-@pytest.mark.parametrize('allow,limit,restricted', [(True, '75', False), (True, '70', False), (True, '80', True),
+@pytest.mark.parametrize('allow,limit,restricted', [(True, '70', False), (True, '65', False), (True, '75', True),
                                                     (True, None, True), (False, '70', True)])
 def test_gtx_1650_needs_owner_opt_in_and_a_low_limit(allow, limit, restricted):
     from pact.platform.agent.guard import monitor_only
     assert monitor_only([dict(name='NVIDIA GeForce GTX 1650')], limit, allow_1650=allow) is restricted
+
+
+def test_thermal_pacing_slows_down_before_the_stop():
+    from pact.platform.workloads.thermal import plan
+    assert plan(50, 70, 8)['state'] == 'normal' and plan(50, 70, 8)['batch'] == 8
+    warm = plan(62, 70, 8)
+    assert warm['state'] == 'paced' and warm['batch'] < 8 and warm['pause_s'] > 0
+    assert plan(66, 70, 8)['batch'] < warm['batch']
+    assert plan(67, 70, 8) == {**plan(67, 70, 8), 'state': 'cooldown', 'batch': 0}
+    assert plan(None, 70, 8)['batch'] == 1  # temperature unknown: smallest batch
+    assert plan(40, 70, 8, free_mib=200)['batch'] == 1  # little free memory caps the batch
+    assert plan(40, None, 8)['state'] == 'normal'
+
+
+def test_cooldown_waits_then_resumes(monkeypatch):
+    from pact.platform.workloads import thermal
+    temps, slept, seen = iter([68, 68, 55]), [], []
+    monkeypatch.setenv('PACT_OWNER_TEMP_C', '70')
+    monkeypatch.setattr(thermal, 'read_temp', lambda: next(temps))
+    step = thermal.next_batch(8, None, seen.append, sleep=slept.append, now=lambda: 0)
+    assert [s['state'] for s in seen] == ['cooldown', 'cooldown', 'normal'] and step['batch'] == 8 and slept == [2.0, 2.0]
+
+
+def test_throttling_makes_a_late_challenge_inconclusive_not_fraud():
+    from pact.platform.verification import thermal_excuse
+    assert thermal_excuse({'throttle': ['sw_power_cap', 'hw_thermal_slowdown']})
+    assert thermal_excuse({'throttle': ['sw_power_cap']}) is None and thermal_excuse(None) is None

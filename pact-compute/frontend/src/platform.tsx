@@ -221,7 +221,7 @@ export function WorkloadsPage({ role }: { role: string }) {
             <td>{w.project}<small>{w.member}</small></td>
             <td><Status value={w.status} />{w.pending_reason && <small title={w.pending_reason.message}>{w.pending_reason.code}</small>}</td>
             <td>{w.count} × {w.profile}{w.over_quota && <small>borrowed (preemptible)</small>}</td>
-            <td>{w.progress?.fraction != null ? <><Meter value={w.progress.fraction} warn={2} /> {pct(w.progress.fraction)}</> : '—'}</td>
+            <td>{w.progress?.fraction != null ? <><Meter value={w.progress.fraction} warn={2} /> {pct(w.progress.fraction)}</> : '—'}{w.progress?.thermal_state && w.progress.thermal_state !== 'normal' ? <small className="block">{String(w.progress.thermal_state)}{w.progress.temp_c != null ? `, ${num(Number(w.progress.temp_c), 0)} °C` : ''}</small> : null}</td>
             <td>{hours(w.runtime_s)}</td>
             <td className="text-right tabular-nums">{credits(w.charged_cents)}</td>
           </tr>)}</tbody></table></TableScroll>}
@@ -353,6 +353,11 @@ export function WorkloadDetail({ id, role }: { id: string; role: string }) {
           <div><dt>Request</dt><dd>{w.count} × {w.profile} ({num(w.units, 2)} GPU units) · {w.preemptible ? 'preemptible' : 'not preemptible'}{w.over_quota ? ' · running on borrowed capacity' : ''}</dd></div>
           <div><dt>Placed on</dt><dd>{w.placement.length ? w.placement.map(p => p.gpu_id).join(', ') : '—'}{w.backend === 'kubernetes' ? ' (KAI Scheduler)' : ''}</dd></div>
           <div><dt>Progress</dt><dd>{w.progress?.fraction != null ? pct(w.progress.fraction) : '—'}{w.progress?.metric ? ` · ${w.progress.metric} ${num(w.progress.value, 3)}` : ''}</dd></div>
+          {w.progress?.thermal_state != null && <div><dt>Heat and pacing</dt><dd>
+            <Status value={String(w.progress.thermal_state)} /> {w.progress.temp_c != null ? `${num(Number(w.progress.temp_c), 0)} °C` : 'temperature unknown'}
+            {w.progress.limit_c != null ? ` of a ${num(Number(w.progress.limit_c), 0)} °C stop` : ''} · batch {String(w.progress.batch_size)}
+            <small className="block muted">{String(w.progress.pacing ?? '')} Normal: full speed. Paced: smaller batches and pauses as the card warms. Cooldown: waiting for it to cool before the next batch.</small>
+          </dd></div>}
           <div><dt>Runtime</dt><dd>{hours(w.runtime_s)} · attempt {w.attempts}</dd></div>
           <div><dt>Credits</dt><dd>held {credits(w.hold_cents)} · charged {credits(w.charged_cents)}{w.disputed_cents ? ` · disputed ${credits(w.disputed_cents)}` : ''}</dd></div>
         </dl>
