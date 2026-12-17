@@ -9,8 +9,12 @@ violation caused by something other than the scheduler (an agent, a bug, a manua
 Each rule is one pattern with typed parameters. A rule written in plain English is matched against the pattern
 grammar below; anything that does not match is rejected rather than guessed.
 """
+import math
 import re
+import time
 from dataclasses import dataclass
+
+FRESH_S = 30  # oldest sensor reading a safety rule may rely on
 
 PATTERNS = {
     'max_units_window': {
@@ -189,8 +193,11 @@ def check(rules, action):
             if actual != p['value']:
                 verdict = ['q0 ok', f"--place({w.get('id')}, {g.get('id')})-->", f"q1 VIOLATED: {p['where']} is {actual}, rule requires {p['value']}"]
         elif rule.pattern == 'temperature_guard' and action['type'] == 'place':
-            temp = g.get('temp_c')
-            if temp is not None and temp > p['max_temp']:
+            temp, age = g.get('temp_c'), g.get('temp_age_s') or 0
+            if temp is None or not math.isfinite(temp) or age > FRESH_S:  # a missing sensor is not a cool GPU
+                return _found(rule, g, ['q0 ok', f"--place({w.get('id')}, {g.get('id')}, " + ('no temperature reading' if temp is None else f'last reading {age:.0f} s old') + ')-->',
+                                        f'? UNKNOWN: waiting for a temperature reading from the last {FRESH_S} s'], 'unknown')
+            if temp > p['max_temp']:
                 verdict = ['q0 ok', f"--place({w.get('id')}, {g.get('id')} at {temp:.0f} C)-->", f"q1 VIOLATED: above {p['max_temp']:g} C"]
         elif rule.pattern == 'reputation_floor' and action['type'] == 'place' and _applies(w.get('kind'), p['kind']):
             rep = g.get('reputation', 1.0)
@@ -209,31 +216,54 @@ def check(rules, action):
             if w.get('units', 0) > p['units'] + 1e-9:
                 verdict = ['q0 ok', f"--admit({w.get('id')}, {w.get('units'):g} GPU)-->", f"q1 VIOLATED: cap {p['units']:g} GPU per workload"]
         if verdict:
-            return {'rule': rule.id, 'pattern': rule.pattern, 'ltlf': rule.ltlf, 'text': rule.text, 'counterexample': verdict,
-                    'message': f'Blocked by rule "{rule.text}": {verdict[-1].split(": ", 1)[-1]}', 'gpu_id': g.get('id')}
+            return _found(rule, g, verdict, 'denied')
     return None
+
+
+def _found(rule, gpu, run, verdict):
+    return {'rule': rule.id, 'pattern': rule.pattern, 'ltlf': rule.ltlf, 'text': rule.text, 'counterexample': run, 'verdict': verdict,
+            'message': f'{"Waiting on" if verdict == "unknown" else "Blocked by"} rule "{rule.text}": {run[-1].split(": ", 1)[-1]}', 'gpu_id': gpu.get('id')}
 
 
 class RuntimeMonitor:
     """Independent runtime verification over the event stream for the bounded-response rules (max_runtime,
-    borrow_bound) and the invariants. Feed events in time order; violations accumulate."""
+    borrow_bound) and the invariants. Feed events in time order; violations accumulate. `clock` turns an event time into the
+    local hour, by default with this computer's time zone as the scheduler does. `state` continues after a restart."""
 
-    def __init__(self, rules):
+    def __init__(self, rules, clock=None, state=None):
         self.rules = rules
-        self.running = {}  # workload id -> (start, kind)
-        self.over_since = {}  # project -> time it went above the borrow threshold
+        self.clock = clock or (lambda at: time.localtime(at).tm_hour)
+        state = state or {}
+        self.running = {k: tuple(v) for k, v in state.get('running', {}).items()}  # workload id -> (start, kind, member, units)
+        self.expired = set(state.get('expired', ()))  # (rule, workload) already reported as too long
+        self.over_since = dict(state.get('over_since', {}))  # project -> time it went above the borrow threshold
         self.violations = []
+        self.unknown = []  # guards that had no usable evidence: neither a pass nor a violation
+
+    def state(self):
+        return {'running': {k: list(v) for k, v in self.running.items()}, 'expired': sorted(self.expired), 'over_since': dict(self.over_since)}
 
     def event(self, name, at, **data):
+        # Deadlines first: an end that arrives after the limit must not remove the job before it is judged.
+        for rule in self.rules:
+            if rule.pattern != 'max_runtime':
+                continue
+            for wid, (start, wkind, _, _) in list(self.running.items()):
+                if f'{rule.id}/{wid}' not in self.expired and _applies(wkind, rule.params['kind']) and at - start > rule.params['hours'] * 3600:
+                    self._violate(rule, at, f'workload {wid} ran longer than {rule.params["hours"]:g} h',
+                                  ['q0 idle', f'--start({wid})--> q1 running(0)', f'... {(at - start) / 3600:.2f} h without end --> q2 VIOLATED'])
+                    self.expired.add(f'{rule.id}/{wid}')  # reported once per rule; the job still holds its GPU
         if name == 'start':
-            self.running[data['id']] = (at, data.get('kind', 'any'))
+            w = data.get('workload') or {}
+            held = sum(units for wid, (_, _, member, units) in self.running.items() if wid != data['id'] and member and member == w.get('member'))
+            self.running[data['id']] = (at, data.get('kind', 'any'), w.get('member'), w.get('units', 0))
             for rule in self.rules:
                 if rule.pattern != 'max_runtime':
-                    shielded = check([rule], {'type': 'place' if 'gpu' in data else 'admit', 'hour': int(at // 3600 % 24),
-                                              'workload': data.get('workload', {'id': data['id'], 'kind': data.get('kind')}),
-                                              'gpu': data.get('gpu'), 'held_by_member': data.get('held_by_member', 0)})
+                    action = {'hour': self.clock(at), 'workload': data.get('workload', {'id': data['id'], 'kind': data.get('kind')}),
+                              'gpu': data.get('gpu'), 'held_by_member': data.get('held_by_member', held)}
+                    shielded = check([rule], {**action, 'type': 'admit'}) or ('gpu' in data and check([rule], {**action, 'type': 'place'}))
                     if shielded:
-                        self.violations.append({'at': at, **shielded})
+                        (self.unknown if shielded['verdict'] == 'unknown' else self.violations).append({'at': at, **shielded})
         elif name == 'end':
             self.running.pop(data['id'], None)
         elif name == 'usage':  # project usage sample: project, used, quota
@@ -251,14 +281,6 @@ class RuntimeMonitor:
                         self.over_since[project] = at
                 else:
                     self.over_since.pop(project, None)
-        for rule in self.rules:
-            if rule.pattern != 'max_runtime':
-                continue
-            for wid, (start, wkind) in list(self.running.items()):
-                if _applies(wkind, rule.params['kind']) and at - start > rule.params['hours'] * 3600:
-                    self._violate(rule, at, f'workload {wid} ran longer than {rule.params["hours"]:g} h',
-                                  ['q0 idle', f'--start({wid})--> q1 running(0)', f'... {(at - start) / 3600:.2f} h without end --> q2 VIOLATED'])
-                    self.running.pop(wid)
 
     def _violate(self, rule, at, message, trace):
         self.violations.append({'at': at, 'rule': rule.id, 'pattern': rule.pattern, 'ltlf': rule.ltlf, 'text': rule.text,

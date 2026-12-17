@@ -586,7 +586,7 @@ def build_state(db, org_id, now):
         latest = inventory.HUB.latest(g.id)
         metrics = latest[1] if latest else (g.last_metrics or {})
         gstates.append(GpuState(g.id, g.node_id, node.pool, g.catalog_id, g.sharing, g.vram_mib, inventory.schedulable(node, g, now) and g.id not in blocked,
-                                labels={'site': node.site, 'temp_c': metrics.get('temp_c'), 'reputation': verification.reputation(g.rep_alpha, g.rep_beta),
+                                labels={'site': node.site, 'temp_c': metrics.get('temp_c'), 'temp_at': latest[0] if latest else metrics.get('at'), 'reputation': verification.reputation(g.rep_alpha, g.rep_beta),
                                         'provenance': node.provenance, 'mig_allowed': list(g.mig_layout or [])}))
     running, pending = [], []
     cluster_cfg = settings.get(db, org_id, 'cluster')
@@ -747,7 +747,7 @@ def _schedule(db, org_id, now, cfg):
                                      'workload': {'id': w.id, 'member': member.username if member else None, 'role': member.role if member else None,
                                                   'project': projects.get(w.project_id), 'kind': w.kind, 'units': req.units},
                                      'gpu': {'id': gpu.id, 'node_id': gpu.node_id, 'pool': gpu.pool, 'site': gpu.labels.get('site'),
-                                             'temp_c': gpu.labels.get('temp_c'), 'reputation': gpu.labels.get('reputation', 1.0)}})
+                                             'temp_c': gpu.labels.get('temp_c'), 'temp_age_s': now - (gpu.labels.get('temp_at') or now), 'reputation': gpu.labels.get('reputation', 1.0)}})
             if v:
                 return {**v, 'gpu_id': gpu.id}
         return None
@@ -866,7 +866,7 @@ def apply_passport(db, node, passports):
         if not gpu:
             continue
         result = verification.passport_check(gpu.catalog_id, item)
-        gpu.passport = {**item, 'check': result}
+        gpu.passport = {**item, 'check': result, 'received_at': time.time()}
         if result['status'] == 'retest':
             retest = True
         if item.get('measured') and result.get('perf_factor'):

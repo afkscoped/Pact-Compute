@@ -427,7 +427,7 @@ def admission(db, review):
         from .. import verification
         violation = shield.check(allocation.active_rules(db, w.org_id), {
             'type': 'place', 'hour': time.localtime().tm_hour, 'workload': {'id': w.id, 'kind': w.kind, 'units': 1},
-            'gpu': {'id': gpu.id if gpu else node_name, 'node_id': node_name, 'temp_c': metrics.get('temp_c'),
+            'gpu': {'id': gpu.id if gpu else node_name, 'node_id': node_name, 'temp_c': metrics.get('temp_c'), 'temp_age_s': time.time() - (metrics.get('at') or time.time()),
                     'reputation': verification.reputation(gpu.rep_alpha, gpu.rep_beta) if gpu else 1.0}})
         return answer(violation is None, violation and violation['message'])
     labels = (obj.get('metadata') or {}).get('labels') or {}

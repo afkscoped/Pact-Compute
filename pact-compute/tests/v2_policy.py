@@ -148,6 +148,11 @@ V2_POLICY = {
     ('POST', '/api/v2/rules'): (AUTHED, ADMIN),
     ('POST', '/api/v2/rules/{rule_id}/status'): (AUTHED, ADMIN),
     ('POST', '/api/v2/rules/check'): (AUTHED, None),
+    ('POST', '/api/v2/lab/rules/trace'): (AUTHED, None),  # pure: text and action come from the caller
+    ('GET', '/api/v2/lab/rules/scenarios'): (AUTHED, None),  # fixed examples
+    ('GET', '/api/v2/lab/rules/runtime'): (AUTHED, READ_ALL),
+    ('GET', '/api/v2/lab/layers/study'): (AUTHED, None),  # modelled study
+    ('GET', '/api/v2/lab/layers/{workload_id}'): (AUTHED, None),
     ('POST', '/api/v2/rules/explain'): (AUTHED, None),  # read-only: sentence -> pattern, LTLf, DFA (no data read)
     # scheduler internals and GPU reputation, explained (read-only)
     ('GET', '/api/v2/scheduler/queues'): (AUTHED, ('admin', 'operator', 'auditor', 'researcher')),
@@ -243,6 +248,7 @@ BODIES = {
     '/api/v2/rules': {'source': 'batch workloads must finish within 4 hours'},
     '/api/v2/rules/{rule_id}/status': {'status': 'disabled'},
     '/api/v2/rules/check': {'action': {}},
+    '/api/v2/lab/rules/trace': {'source': 'no new work on GPUs hotter than 85 C'},
     '/api/v2/rules/explain': {'sources': ['no new work on GPUs hotter than 85 C']},
     '/api/v2/settings/{key}': {},
     '/api/v2/cluster/build': {'node_ids': ['nope'], 'pool': 'probe'},
