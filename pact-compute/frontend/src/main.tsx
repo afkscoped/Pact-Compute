@@ -17,7 +17,7 @@ import { cn } from './lib/cn';
 import { describeNotice } from './live';
 import { useLiveStatus, useNotices } from './v2';
 import { StatusDot } from './ui/kit';
-import { homeFor, matchNav, mayOpen, navFor, resolveRoute, workspaceFor, workspacesFor, type NavDef, type WorkspaceId } from './workspaces';
+import { homeFor, homeOf, matchNav, mayOpen, navFor, resolveRoute, workspaceFor, workspacesFor, type NavDef, type WorkspaceId } from './workspaces';
 import '@xyflow/react/dist/style.css';
 import './generated/tailwind.css';
 
@@ -333,7 +333,7 @@ function Shell({ user, logout }: { user: User; logout: () => Promise<void> }) {
     setWorkspace(id);
     try { localStorage.setItem('pact-workspace', id); } catch { /* storage unavailable */ }
     const target = workspacesFor(user.role).find(w => w.id === id);
-    if (target && workspaceFor(visibleRoute, user.role, id) !== id) location.hash = target.home;
+    if (target && workspaceFor(visibleRoute, user.role, id) !== id) location.hash = homeOf(target, user.role);
   }
   useEffect(() => { if (activeWorkspace !== workspace) setWorkspace(activeWorkspace); }, [activeWorkspace, workspace]);
   const refresh = () => requestRefresh(value => value + 1);

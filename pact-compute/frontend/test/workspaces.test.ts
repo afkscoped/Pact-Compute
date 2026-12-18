@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { homeFor, matchNav, navFor, resolveRoute, workspaceFor, workspacesFor, WORKSPACES } from '../src/workspaces.ts';
+import { homeFor, homeOf, matchNav, mayOpen, navFor, resolveRoute, workspaceFor, workspacesFor, WORKSPACES } from '../src/workspaces.ts';
 
 const ROLES = ['admin', 'operator', 'auditor', 'researcher', 'consumer', 'submitter', 'producer', 'reviewer'];
 
@@ -58,4 +58,14 @@ test('each role opens only the pages it needs', async () => {
   assert.equal(mayOpen('/platform/people', 'researcher'), false);
   assert.equal(mayOpen('/platform/people', 'admin'), true);
   assert.equal(mayOpen('/bookings/abc', 'consumer'), true, 'detail pages under an allowed list');
+});
+
+test('every workspace button opens a page the role may open', () => {
+  for (const role of ['admin', 'operator', 'auditor', 'researcher', 'consumer', 'submitter', 'producer', 'reviewer'])
+    for (const w of workspacesFor(role)) {
+      const home = homeOf(w, role);
+      assert.ok(mayOpen(home, role), `${role} → ${w.id} opens ${home}`);
+      assert.equal(workspaceFor(home, role, w.id), w.id, `${role} → ${w.id} stays in ${w.id}`);
+    }
+  assert.equal(homeOf(WORKSPACES.find(w => w.id === 'lab')!, 'consumer'), '/explain');
 });
