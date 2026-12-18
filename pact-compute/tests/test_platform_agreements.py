@@ -324,11 +324,11 @@ def test_proposals_that_no_longer_fit_are_declined_when_the_owner_accepts_anothe
     with session(write=True) as db:
         pool = 'agfit' + world['sim_pool'][-6:]
         inventory.create_simulated_node(db, admin, pool, pool, 'a100-80-pcie', count=1)
-        offer = agreements.create_offer(db, admin, pool, 'whole', 1, 200, 48, now=now)
+        offer = agreements.create_offer(db, admin, pool, 'whole', 1, 200, 480, now=now)
         other = orgtree.create_project(db, admin, orgtree.create_department(db, admin, 'agy' + offer.id[:6], 'Other').id,
                                        'agy' + offer.id[:6], 'Other lab', quota=0, limit=-1, lead_member_id=outsider.id)
-        early = agreements.propose(db, asha, offer.id, world['vision'], 'Jobs must use 1 GPU.', 2, starts_at=now + 60, now=now)
-        late = agreements.propose(db, outsider, offer.id, other.id, 'Jobs must use 1 GPU.', 2, starts_at=now + 4 * 3600, now=now)
+        early = agreements.propose(db, asha, offer.id, world['vision'], 'Jobs must use 1 GPU.', 2, starts_at=now + 4 * 86400, now=now)
+        late = agreements.propose(db, outsider, offer.id, other.id, 'Jobs must use 1 GPU.', 2, starts_at=now + 5 * 86400, now=now)
         # an old-style overlapping proposal, written as it could be before this rule
         legacy = agreements.Agreement(org_id=ORG, offer_id=offer.id, project_id=other.id, consumer_member_id=outsider.id,
                                       producer_member_id=offer.producer_member_id, source='Jobs must use 1 GPU.', clauses=early.clauses,
@@ -341,7 +341,9 @@ def test_proposals_that_no_longer_fit_are_declined_when_the_owner_accepts_anothe
     with session(write=True) as db:
         agreements.accept(db, admin, ids[0], now=now + 1)
         states = [db.get(Agreement, i).state for i in ids]
-        assert states == ['active', 'compiled', 'declined'] or states == ['accepted', 'compiled', 'declined'], states
+        assert states == ['accepted', 'compiled', 'declined'], states
+        for i in ids[:2]:  # days ahead and cancelled, so later tests' controller cycles see no change from here
+            agreements.cancel(db, admin, i, 'test done', now=now + 2)
 
 
 def test_a_clause_longer_than_the_owner_allows_or_the_booking_is_refused(world):
