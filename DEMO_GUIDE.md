@@ -147,7 +147,7 @@ Notes
      Accepted → Activated) and **Clause compliance** (each clause kept or broken).
    - **GPU offers** → "Booked: 1 GPU(s) by vision-lab until …; N of M free now".
    - Student → **Grants and quotas** → panel **Time-bound grants** → a new active grant on that pool.
-6. Student runs work on it → **Request a GPU** → Pool = the offer's pool → **Submit** → look:
+6. Student runs work on it → **Request a GPU** → template → **Next: Size** → Pool = the offer's pool → **Next: Time and project** → project → **Next: Review** → **Submit workload** → look:
    - **Workloads** → panel **Workload list** → the job, its machine (`dgx-a`/`dgx-b` for `twin`), "simulated" or "real".
    - Open the job → **Placement and progress**, **Live metrics**, **Verification**, **Metering lines** (charged at the
      offer's price).
@@ -221,7 +221,7 @@ How to read each step:
 5. **Go to** My compute → tab **Workloads** → panel **Workload list** → click the newest job.
    **See** → panel **Placement and progress** (row **Heat and pacing**: temperature, batch size, normal / paced /
    cooldown) → panel **Verification** → panel **Metering lines**.
-6. **Do** → back on **Private images** → panel **Your image sets** → **Delete images**.
+6. **Do** → back on **Private images** → panel **Your image sets** → click the set ("4 images, …") → **Delete images**.
 7. **Say** → "The owner set a 75 °C stop. Jobs slow down as the card warms and stop at the limit."
 
 **Step 2b: a job on Sashank's or Nithesh's GPU (3 min)**
@@ -234,9 +234,10 @@ panel **Nodes and GPUs** → `sashank-rtx3060` or `nithesh-gtx1650` shows **Read
 3. Any other job on their GPU → **Go to** My compute → tab **Request a GPU**:
    - panel **What do you want to run?** → **GEMM burn-in benchmark** (short GPU load test) or **LLM inference service
      with load generator**;
-   - panel **How much GPU?** → whole, 1 GPU → **Pool** `campus · … real GPUs` → **Machine** → pick
+   - **Next: Size** → panel **How much GPU?** → whole, 1 GPU → **Pool** `campus · … real GPUs` → **Machine** → pick
      `Sashank RTX 3060 · campus · real · …` or `nithesh-gtx1650 · campus · real · …`;
-   - panel **For how long, and on whose credits?** → `0.25` hours, project RTX Lab → read **Live quote** → **Submit**.
+   - **Next: Time and project** → panel **For how long, and on whose credits?** → `0.25` hours, project RTX Lab → read
+     **Live quote** → **Next: Review** → **Submit workload**.
 4. **See** → My compute → tab **Workloads** → open the job → **Placement and progress** (placed on that machine;
    on the GTX 1650 the row **Heat and pacing** shows normal / paced / cooldown) → **Live metrics** (its real
    temperature, power, load) → **Verification** → **Metering lines**.
@@ -311,16 +312,18 @@ panel **Nodes and GPUs** → `sashank-rtx3060` or `nithesh-gtx1650` shows **Read
    until …)". (Before the owner accepts, it says "awaiting the owner": first come, first served.) **Say** → "Two
    people can't hold the same GPU at the same time."
 9. **Login** `priya` → **Go to** My compute → tab **Grants and quotas** → panel **Time-bound grants** → the new grant.
-   Then tab **Request a GPU** → **Pool** `twin` → submit → tab **Workloads** → panel **Workload list** → the job on
+   Then tab **Request a GPU** → template → **Next: Size** → **Pool** `twin` → **Next** → project vision-lab → **Next: Review** → **Submit workload** → tab **Workloads** → panel **Workload list** → the job on
    `dgx-a`/`dgx-b`, labelled simulated; open it → **Metering lines** at the agreed price (10-second slices).
-10. **See** who pays and who earns → `priya` → Lab → tab **Credits** → vision-lab charged per slice; `demo-producer` →
+10. **See** who pays and who earns → `priya` → My compute → tab **Workloads** → column **Charged**, or open the job → **Credits** "held · charged" (vision-lab
+   project credits, per slice; Lab → Credits is the separate classic-exchange wallet); `demo-producer` →
    My machines → tab **My GPUs** → "earned" goes up by the same amount. Nothing is charged for time not run.
 
 **Step 8: research results (3 min)** (`admin`, or any researcher such as `asha`)
 1. **Go to** Lab → tab **Four objectives and results** → open an objective → under a number click
    **Reproduce this result** → see **Command**, **Seeds**, **Data** (file and fingerprint).
-2. **Go to** Lab → tab **3D digital twin** → **Mode** → **Replay a twin run** → **Play** → click a GPU → panel
-   **Selected GPU** (gold diamond = real GPU).
+2. **Go to** Lab → tab **3D digital twin** → **Mode** → **Replay a twin run** → **Twin run** = the first in the list → **Play** → click a GPU → panel
+   **Selected GPU** (gold diamond = real GPU). If it says "This run has no replay" (a server restart stops a run in progress),
+   start a new one: Lab → tab **Digital twin** → **Simulate** (takes ~5 s), then pick it here.
 3. **Go to** Lab → tab **Live collusion watch** → let it run (it is preloaded) → panel **Market controls** →
    **Switch B to competitive** (the alert clears) → **Show a false alarm** → panel **Detectors side by side**.
 4. **Go to** Lab → tab **Energy and carbon** → panel **Carbon-aware vs carbon-agnostic, evaluated** → "about 4.65 %
@@ -344,7 +347,7 @@ panel **Nodes and GPUs** → `sashank-rtx3060` or `nithesh-gtx1650` shows **Read
    → **Confirm reservation** (the maximum is held).
 2. **See** → Lab → tab **Bookings** → panel **Booking history** → open the booking → **Shared usage receipt**; tab
    **Job queue** → the job on the real GPU; tab **Credits** → the hold, then the final charge.
-3. Seller side → **Login** `demo-producer` → Lab → tab **Compute capacity** → panel **Publish capacity** (where
+3. Seller side → **Login** `demo-producer` → Lab → tab **GPU exchange** → button **Publish capacity** → panel **Publish capacity** → **Publish offer** (where
    classic-exchange slots are published; buyers then see them in **Capacity offers**).
    Earnings → `demo-producer` → Lab → tab **Credits** → panel **Workspace treasury** (classic-exchange charges are paid
    to the producer organisation's treasury; GPU-platform jobs pay the machine owner, on My machines → My GPUs).
@@ -368,7 +371,7 @@ Each row: what it shows → what to do → what to say. The page's own **How to 
 | Added a person / put them in a project | People and access → **Directory** / **Project membership**; their own login then shows the project |
 | Granted GPUs (admin) | **Grants and quotas → Time-bound grants**; Control room queue and **Allocation timeline** |
 | Booked on the classic exchange | **Bookings → Booking history** → receipt; **Job queue**; **Credits** (hold, then charge) |
-| Published classic-exchange capacity (owner) | **Compute capacity → Publish capacity**; buyers see it on **GPU exchange → Capacity offers** |
+| Published classic-exchange capacity (owner) | **GPU exchange → Publish capacity**; buyers see it on **GPU exchange → Capacity offers** |
 | Started GPU lending on a laptop | **Whole fleet** / **GPU fleet** → the machine Ready; **Private images → Choose machines** → "Ready for private files" |
 
 ### Top bar
@@ -407,7 +410,7 @@ Each row: what it shows → what to do → what to say. The page's own **How to 
 
 | Tab | Shows | Do | Say |
 |---|---|---|---|
-| **Control room** | Whole platform: GPU tiles, queue with reasons, alerts, budgets at risk | Scan the top numbers → click a tile | "Every GPU and every waiting job, with the reason." |
+| **Control room** | Whole platform: GPU tiles, queue with reasons, alerts, budgets at risk | Scan the top numbers → click a busy (coloured) tile in **Fleet map** | "Every GPU and every waiting job, with the reason." |
 | **Allocation timeline** | Who has which GPU when | Pick 24 h → hover a bar | "The red line is now." |
 | **GPU fleet** | Live state of every GPU | Check real nodes are Ready | "Trust = verification record; Perf = speed vs RTX 3060." |
 | **Cluster builder** | Pools, sharing modes, project quotas | Read a preview; don't apply in the demo | "Before/after shown; all or nothing." |
