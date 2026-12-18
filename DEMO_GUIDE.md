@@ -346,6 +346,9 @@ panel **Nodes and GPUs** → `sashank-rtx3060` or `nithesh-gtx1650` shows **Read
    **Job queue** → the job on the real GPU; tab **Credits** → the hold, then the final charge.
 3. Seller side → **Login** `demo-producer` → Lab → tab **Compute capacity** → panel **Publish capacity** (where
    classic-exchange slots are published; buyers then see them in **Capacity offers**).
+   Earnings → `demo-producer` → Lab → tab **Credits** → panel **Workspace treasury** (classic-exchange charges are paid
+   to the producer organisation's treasury; GPU-platform jobs pay the machine owner, on My machines → My GPUs).
+   Example: a 10 s image batch at 2.50/GPU-h held 0.07, charged 0.01, released the rest.
 4. **Say** → "The booking holds the maximum; only the time used is paid."
 
 ## 6. Every tab explained
