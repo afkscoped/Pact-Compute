@@ -106,17 +106,17 @@ Notes
    every result.
 
 **Offering GPU time, with the owner's own rules (real or simulated)**
-1. Sign in as `demo-producer` → **Offers and agreements** → **Offer GPUs**.
+1. **Login** `demo-producer` (Producer) → sidebar **My machines** → tab **Offers and agreements** → panel **Offer GPUs**.
 2. **Pool** → pick `twin` (simulated) or `campus` (real). Share `whole`, GPUs `4`, price `2.0`, available for `720` hours.
 3. **Terms and rules** → the example is already filled in:
    `Spare time on a lab GPU; the owner can take it back when needed. All workloads must finish within 4 hours. Jobs must use 1 GPU.`
    - "All workloads must finish within 4 hours." → every booking is at most **4 hours**.
    - "Jobs must use 1 GPU." → every booking takes at most **1 GPU**.
    - Other sentences stay as notes. Nothing is guessed.
-4. **Publish** → the offer shows "Owner's rules: at most 4 h per booking, at most 1 GPU(s) per booking" and
+4. **Publish offer** → the offer shows "Owner's rules: at most 4 h per booking, at most 1 GPU(s) per booking" and
    "Free: all 4 GPU(s)".
 5. **Where it shows up after publishing**
-   - Owner (`demo-producer`) → **Offers and agreements** → panel **GPU offers** → the new row: pool, price, GPUs,
+   - Owner (`demo-producer`) → My machines → **Offers and agreements** → panel **GPU offers** → the new row: pool, price, GPUs,
      "until …", the owner's rules, "Free: all N GPU(s)".
    - Students, researchers and admins → **My compute → Contract agreements** → same **GPU offers** panel, and the offer is in the **Offer** dropdown of **Write an agreement**.
    - Admin → **Control room → Contract agreements** (same page) and **Integrity** (price changes are audited).
@@ -126,16 +126,16 @@ Notes
 **Using (consuming) an offer, and no double booking**
 1. Any project member can book an offer: students (`priya`), researchers (`asha`, `sashank`, …). Owners publish,
    admins can do both. You need a project; `demo-consumer` has none (it is the classic exchange's buyer) and is told so.
-2. As `priya` → **Contract agreements** → pick the offer and the project → hours `2` → text, for example:
+2. **Login** `priya` (Consumer) → sidebar **My compute** → tab **Contract agreements** → panel **Write an agreement** → pick the offer and the project → hours `2` → text, for example:
    `Jobs must use 1 GPU. Jobs require at least 40 GiB VRAM. Maximum rate is 3 credits per GPU-hour. Total charge must not exceed 20 compute credits. All workloads must finish within 4 hours.`
 3. **Check clauses** → each sentence green or red, and the checks against the offer:
    - asking for more hours than the owner's limit → red: "The owner allows at most 4 h per booking".
    - the offer's GPUs already booked in those hours → red: "1 of the offer's 1 GPU(s) are already booked in this
      window (project vision-lab until 18 Dec 11:00); 0 left". Pick a later start or fewer GPUs.
-4. **Propose** → look:
+4. **Propose to the owner** → look:
    - Student → same page → panel **Your agreements** → the row says "Clauses compiled, awaiting the producer".
-   - Owner → **Offers and agreements** → **Your agreements** → the same row with **Accept** / **Decline**.
-5. Owner → **Accept** → look:
+   - Owner → **Offers and agreements** → **Your agreements** → the same row → **Open** → **Accept** / **Decline**.
+5. Owner → **Open** → **Accept** → look:
    - **Your agreements** → "Active: the grant is running"; open it → **Agreement protocol** (Drafted → Compiled →
      Accepted → Activated) and **Clause compliance** (each clause kept or broken).
    - **GPU offers** → "Booked: 1 GPU(s) by vision-lab until …; N of M free now".
@@ -186,76 +186,118 @@ simulator was checked against our real GPUs (**Why these simulated numbers**), i
 
 ## 5. The demo, step by step (about 20 minutes)
 
-**Step 1: the fleet (admin, 3 min)**
-1. Sign in as `admin` → **Control room**.
-2. Point at the GPU tiles → three real laptops (gold or "real" label) + simulated GPUs.
-3. **GPU fleet** → temperature, power, trust, speed of each real GPU.
-4. Say → "Three real laptops over a private network; the rest is clearly labelled simulation."
+How to read each step:
+- **Login** → who to sign in as (and the Workspace to pick on the sign-in form).
+- **Go to** → sidebar workspace (the four big buttons at the top of the left sidebar: My compute, My machines,
+  Control room, Lab) → tab (the link in the sidebar list) → panel (the box on the page, by its title).
+- **Do** → the buttons and fields, in order. **See** → what appears and where. **Say** → one line for the teacher.
 
-**Step 2: a real job on a real GPU (sashank or nithesh, 4 min)**
-1. Sign in as `sashank` → **My compute → Private images**.
-2. **Use sample drawings** → tick `Lab RTX (real GPU)` → tick consent → **Run**.
-3. About 20 s → each picture's label, which machine did it, the duplicate drawing spotted.
-4. Upload one phone photo → same steps (large photos are shrunk automatically).
-5. Look → same page → panel **Image results** (label per picture, machine, duplicates) → then **Workloads** → open
-   the job → **Placement and progress** → **Heat and pacing** (temperature, batch size, normal / paced / cooldown) →
-   **Verification** → **Metering lines**. Owner's side → **My GPUs** → the machine's jobs and "earned".
-6. Say → "The owner set a 75 °C stop. Jobs slow down as the card warms and stop at the limit."
-7. Delete the images when done (**Delete images**).
+**Step 1: the fleet (3 min)**
+1. **Login** `admin` (Operations and research) → opens on **Control room** by itself.
+2. **Go to** Control room → tab **Control room** → the GPU tiles at the top.
+   **See** → three real laptops marked "real" + simulated `dgx-a`, `dgx-b` marked "sim". Click a tile → its load,
+   temperature, power.
+3. **Go to** Control room → tab **GPU fleet** → panel **Nodes and GPUs**.
+   **See** → each machine: real or simulated, Ready/Offline, temperature, power, trust, speed (Perf).
+4. **Say** → "Three real laptops over a private network; the rest is clearly labelled simulation."
+
+**Step 2: a real job on a real GPU (4 min)**
+1. **Login** `sashank` (Operations and research).
+2. **Go to** My compute → tab **Private images** → panel **Add images**.
+   **Do** → **Use sample drawings** (or choose a phone photo in **Images**).
+3. **Go to** same page → panel **Choose machines**.
+   **Do** → tick `Lab RTX` (simulated `dgx-a`/`dgx-b` are listed but greyed out, with the reason) → tick the consent box →
+   **Run on 1 machine**.
+4. **See** (about 20 s) → same page → panel **Image results**: label per picture, which machine, duplicates found.
+5. **Go to** My compute → tab **Workloads** → panel **Workload list** → click the newest job.
+   **See** → panel **Placement and progress** (row **Heat and pacing**: temperature, batch size, normal / paced /
+   cooldown) → panel **Verification** → panel **Metering lines**.
+6. **Do** → back on **Private images** → panel **Your image sets** → **Delete images**.
+7. **Say** → "The owner set a 75 °C stop. Jobs slow down as the card warms and stop at the limit."
 
 **Step 3: who can do what (2 min)**
-1. As `sashank` → no Control room, no People and access in the menu.
-2. As `admin` → **People and access** → **Add a person** (fill username, role) → **Project membership**.
-3. Say → "Everyone has their own login and role; only the admin manages people."
+1. **Login** `sashank` → **See** → the sidebar has My compute and Lab only: no Control room, no People and access.
+2. **Login** `admin` → **Go to** Control room → tab **People and access**.
+   - panel **Directory** → every account, its role and status.
+   - panel **Add a person** → username (e.g. `student1`), full name, role → **Create** → a one-time password appears.
+   - panel **Project membership** → pick the project and the person → **Add project member**.
+3. **Say** → "Everyone has their own login and role; only the admin manages people."
 
 **Step 4: fair sharing (3 min)**
-1. **Request a GPU** (as `asha`) → pick a template → a share → the project → a time limit → read the live quote:
-   "Starts now / Will queue / Cannot run here" and the maximum cost.
-2. **Scheduler internals** → **Next action** → read each "Why": borrow idle GPUs → take one back → preempt by priority.
-3. **Quotas and grants** → "Quota is guaranteed; above it you borrow idle GPUs that can be taken back."
+1. **Login** `asha` (Operations and research).
+2. **Go to** My compute → tab **Request a GPU**.
+   **Do** → panel **What do you want to run?** → pick a template → panel **How much GPU?** → share and GPUs → panel
+   **For how long, and on whose credits?** → hours, project, **Pool** (`twin` = simulated, `campus` = real).
+   **See** → panel **Live quote** on the right: "Starts now / Will queue / Cannot run here", the maximum cost.
+3. **Go to** Lab → tab **Scheduler internals** → panel **Step through a scheduling cycle**.
+   (As `admin` the same tab is under Control room.)
+   **Do** → **Load demo scenario** → **Next action** (one step at a time) or **Run the whole cycle** → **Next cycle**.
+   **See** → each action's "why": cycle 1 borrows idle GPUs → cycle 2 takes one back → cycle 3 preempts by priority.
+4. **Go to** My compute → tab **Grants and quotas** → panel **Quota tree**.
+   **Say** → "Quota is guaranteed; above it you borrow idle GPUs that can be taken back."
 
 **Step 5: credits, who pays and who earns (3 min)**
-1. As `admin` → **Usage and budgets** → GPU hours allocated vs busy vs verified → credits charged.
+1. **Login** `admin` → **Go to** Control room → tab **Usage and budgets**.
+   **See** → panel **GPU usage by project** (hours allocated vs busy vs verified, energy) → panel **Project credits**
+   (balance, burn per hour, when it runs out) → panel **Open disputes** → panel **Ledger check** (charges = payouts).
 2. Explain the rule:
-   - 1 credit = 1 hour of an RTX 3060 laptop GPU, adjusted for the GPU's speed and the job type.
+   - 1 credit = 1 hour of an RTX 3060 laptop GPU, × the GPU's speed and share (A100 ≈ 3.56/h, H100 ≈ 11.75/h).
    - Each job is metered in **10-second slices of real run time** → only **verified** slices are charged → the rest
-     goes to a **dispute** for a person to decide.
+     goes to a **dispute** for a person to decide (**Charge (work was real)** or **Waive** in **Open disputes**).
    - Every charge → an equal **payout** to the GPU's owner, so the totals always balance.
    - A 20-second job costs about 0.005 credits → shows as 0.00. Longer jobs show real charges.
-   - Example: a 91-minute simulated training job was charged for 580 s, because only those were verified.
-3. As `demo-producer` (Producer) → **My GPUs** → what their GPUs earned.
+3. **Login** `demo-producer` (Producer) → **Go to** My machines → tab **My GPUs**.
+   **See** → each machine (real and simulated) with "earned …".
 
 **Step 6: trust and cheating (2 min)**
-1. **GPU reputation** → pick a GPU → read the formula → move the cheat rate → see how fast a cheater is caught.
-2. **Integrity** → open a finding → evidence.
-3. Say → "A GPU that slows itself down because it is hot is marked **inconclusive**, not cheating."
+1. **Login** `admin` → **Go to** Control room → tab **GPU reputation** (also under Lab).
+   **Do** → panel **GPUs** → click a GPU (two simulated ones are preloaded: one honest, one cheating) → panel
+   **Reputation and check rate, with the numbers** → read the formula → panel **Chance of catching a cheater** → move
+   the **Cheat rate** slider.
+2. **Go to** Lab → tab **Integrity** → panel **Findings** → open one → its evidence.
+3. **Say** → "A GPU that slows itself down because it is hot is marked **inconclusive**, not cheating."
 
-**Step 7: offer simulated GPUs and book them (demo-producer, then priya, 4 min)**
-1. As `demo-producer` → **Offers and agreements** → **Offer GPUs** → Pool `twin` → GPUs `1` → keep the example terms →
-   **Publish** → point at "Owner's rules: at most 4 h per booking".
-2. As `priya` → **Contract agreements** → pick that offer → hours `2` → keep the example text → **Check clauses**.
-3. Add "Please be nice with the GPU." → it is rejected: nothing is guessed. Remove it.
-4. Change hours to `6` → red: the owner allows at most 4 h. Back to `2` → **Propose**.
-5. As `demo-producer` → **Accept** → grant created → offer shows "Booked: 1 GPU(s) by vision-lab … 0 of 1 free now".
-6. As `ravi` (NLP lab) → same offer, same hours, 1 GPU → **Check clauses** → red: already booked. Say → "Two people can't hold the same
-   GPU at the same time."
-7. As `priya` → **Request a GPU** → Pool `twin` → submit → **Workloads**: runs on `dgx-a`/`dgx-b`, labelled simulated.
+**Step 7: offer simulated GPUs and book them (4 min)**
+1. **Login** `demo-producer` (Producer) → **Go to** My machines → tab **Offers and agreements** → panel **Offer GPUs**.
+   **Do** → **Pool** `twin` → share `whole` → GPUs `1` → keep the price, hours and the example **Terms and rules** →
+   **Publish offer**.
+   **See** → same page → panel **GPU offers** → the new row: "Owner's rules: at most 4 h per booking" and "Free: all 1".
+2. **Login** `priya` (Consumer) → **Go to** My compute → tab **Contract agreements** → panel **Write an agreement**.
+   **Do** → **Offer** = the new `twin` offer → **Project** `vision-lab` → hours `2` → keep the example text →
+   **Check clauses**. **See** → each sentence green, the checks against the offer.
+3. **Do** → add "Please be nice with the GPU." → **Check clauses** → that sentence is red ("nothing is guessed") →
+   remove it.
+4. **Do** → hours `6` → **Check clauses** → red: "The owner allows at most 4 h per booking" → hours back to `2` →
+   **Propose to the owner**. **See** → panel **Your agreements** → "Clauses compiled, awaiting the producer".
+5. **Login** `demo-producer` → **Go to** My machines → tab **Offers and agreements** → panel **Your agreements** →
+   **Open** on the row → **Accept**. **See** → "Active: the grant is running"; panel **GPU offers** → "Booked: 1 GPU(s) by vision-lab …
+   0 of 1 free now".
+6. **Login** `ravi` (Operations and research) → **Go to** My compute → tab **Contract agreements** → panel **Write an
+   agreement** → same offer, hours `2` → **Check clauses** → red: "already booked in this window (project vision-lab
+   until …)". **Say** → "Two people can't hold the same GPU at the same time."
+7. **Login** `priya` → **Go to** My compute → tab **Grants and quotas** → panel **Time-bound grants** → the new grant.
+   Then tab **Request a GPU** → **Pool** `twin` → submit → tab **Workloads** → panel **Workload list** → the job on
+   `dgx-a`/`dgx-b`, labelled simulated; open it → **Metering lines** at the agreed price.
 
-**Step 8: research results (3 min)**
-1. **Lab → Four objectives and results** → open one → click **Reproduce this result** under a number → file,
-   fingerprint and the command that made it.
-2. **3D digital twin** → Replay → Play → click a GPU (gold diamond = real GPU).
-3. **Live collusion watch** → let it run → **Switch B to competitive** (alert clears) → **Show a false alarm**.
-4. **Energy and carbon** → "about 4.65 % less CO₂, but deadline misses double; we report both."
+**Step 8: research results (3 min)** (`admin`, or any researcher such as `asha`)
+1. **Go to** Lab → tab **Four objectives and results** → open an objective → under a number click
+   **Reproduce this result** → see **Command**, **Seeds**, **Data** (file and fingerprint).
+2. **Go to** Lab → tab **3D digital twin** → **Mode** → **Replay a twin run** → **Play** → click a GPU → panel
+   **Selected GPU** (gold diamond = real GPU).
+3. **Go to** Lab → tab **Live collusion watch** → let it run (it is preloaded) → panel **Market controls** →
+   **Switch B to competitive** (the alert clears) → **Show a false alarm** → panel **Detectors side by side**.
+4. **Go to** Lab → tab **Energy and carbon** → panel **Carbon-aware vs carbon-agnostic, evaluated** → "about 4.65 %
+   less CO₂, but deadline misses double; we report both." Optional: panel **Deferral what-if** → **Plan this job**.
 
 **Step 9: classic exchange (optional, 3 min)**
-1. As `demo-consumer` (Consumer) → **GPU exchange** → an offer → **Request quote** → pick the agreement → **Get quote**
-   (maximum charge, expiry) → **Confirm reservation** (maximum held) → look:
-   - **Bookings** → **Booking history** → the new booking → open it → **Shared usage receipt**.
-   - **Job queue** → the job running on the real GPU → **Credits** → the hold, then the final charge.
-   - Seller side (`demo-producer`) → **Compute capacity** → **Publish capacity** is where classic-exchange slots are
-     published; they then appear to buyers on **GPU exchange** → **Capacity offers**.
-2. Say → "The booking holds the maximum; only the time used is paid."
+1. **Login** `demo-consumer` (Consumer) → **Go to** Lab → tab **GPU exchange** → panel **Capacity offers** → pick an
+   offer → **Request quote** → panel **Request quote**: pick the agreement → **Get quote** (maximum charge and expiry)
+   → **Confirm reservation** (the maximum is held).
+2. **See** → Lab → tab **Bookings** → panel **Booking history** → open the booking → **Shared usage receipt**; tab
+   **Job queue** → the job on the real GPU; tab **Credits** → the hold, then the final charge.
+3. Seller side → **Login** `demo-producer` → Lab → tab **Compute capacity** → panel **Publish capacity** (where
+   classic-exchange slots are published; buyers then see them in **Capacity offers**).
+4. **Say** → "The booking holds the maximum; only the time used is paid."
 
 ## 6. Lending a GPU, and presenting from a teammate's laptop
 
