@@ -335,6 +335,9 @@ def main():
         raise SystemExit('Connect Tailscale before starting a shared host.')
     base = os.environ if PROFILE == 'faculty-demo' else {k: v for k, v in os.environ.items()
         if not k.startswith('PACT_') or k in ('PACT_DEMO_PROFILE', 'PACT_OWNER_TEMP_C')}
+    kube = Path.home() / '.pact' / 'pact-dev.kubeconfig'  # the local KWOK cluster (deploy/k8s/dev-cluster.ps1), if made
+    if 'KUBECONFIG' not in base and kube.exists():
+        base = {**base, 'KUBECONFIG': str(kube)}
     env = {**base, 'PACT_EXTRA_ORIGINS': extra, 'PYTHONPATH': str(ROOT / 'backend'), 'PYTHONUTF8': '1',
            'PACT_STATE_DIR': str(STATE), 'PACT_DATABASE_URL': 'sqlite:///' + (STATE / 'demo.db').as_posix(),
            'PACT_DB_TLS': '0', 'PACT_URL': URL, 'PACT_SECURE_COOKIE': '0',

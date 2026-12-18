@@ -403,6 +403,11 @@ export const PAGE_HELP: Record<string, PageHelp> = {
     steps: { default: ['Pick the window: 24 hours, 3 days or 7 days.', 'Hover a bar for the project, person, share and times.', 'Approve, extend or revoke grants under Quotas and grants.'] },
     read: 'The red line is now. Solid bars are active grants, lighter ones scheduled, amber ones requested and waiting for approval.',
   },
+  'Command console': {
+    what: 'The pact command line inside the website, for administrators: type a command, press Run and read its output, without opening PowerShell.',
+    steps: { default: ['Click a quick command (for example fleet or jobs --all), or type one in Command and press Run.', 'For any other command, find it under All commands, click it, fill in the words in CAPITALS (for example a job id) and press Run.', 'Help for it shows the options of the command in the box.'] },
+    read: 'Output is newest first, with ok or the exit code. Each command runs on the server as you, with a token that lasts 15 minutes and is revoked straight after. login, logout, top, monitor, --server and logs -f are refused here. The audit chain records which commands ran.',
+  },
   'Cluster builder': {
     what: 'Turns machines into a pool people can request GPUs from: which nodes are in it, how each GPU is shared, and how much each project may use.',
     steps: {
@@ -574,6 +579,10 @@ export const PANEL_HELP: Record<string, PanelHelp> = {
   'Batch coverage': { plain: 'Each worker owns a different range of rows. Missing or overlapping ranges prevent a complete manifest. Charges cover original jobs only. A signed file reference still needs independent verification.' },
   'Placement and progress': { plain: 'Where the workload runs, why it waits if it does, how far it got and what it cost so far.' },
   'Verification': { plain: 'Evidence that the GPU really did the work: signed progress receipts, timed matrix challenges, GPU process presence, power physics and a usage fingerprint.', read: 'Only verified 10-second intervals are charged; the rest become disputes. Process unknown means the driver or sampling coverage cannot establish presence. Shared means other processes contributed to device measurements; board power is not exact per-process energy.' },
+  'Run a command': { plain: 'Type a pact command (as in a terminal, with or without the word pact) and press Run, or click a quick command.', read: 'The command runs on the server as you. Words in CAPITALS in a command\'s help are what you fill in, for example a job id.' },
+  'KWOK and the KAI scheduler': { plain: 'One-click demo of the Kubernetes pool: check the cluster, run a job that NVIDIA\'s KAI Scheduler places on the simulated KWOK node, then see it placed.', read: 'Press 1, 2 and 3 in order. Step 1 should say mode hybrid and kubernetes pools kwok. In step 3 the job sits on kwok-a. Its page on Workloads says "(KAI Scheduler)".', origin: 'live' },
+  'Output': { plain: 'What each command printed, newest first, with ok or its exit code.', read: 'Click edit to put a command back in the box. The output is not saved; the audit chain records which commands ran.' },
+  'All commands': { plain: 'Every pact command with its options, from the command line\'s own help. Click one to put it in the box.', read: 'Options in [square brackets] are optional; words in CAPITALS are values you fill in.' },
   'Live metrics': { plain: 'Utilisation, temperature and power of the workload\'s first GPU over the last ten minutes.', origin: 'live', read: 'Time runs left to right. A high, flat utilisation line means the GPU is doing the work; a temperature line that climbs towards the owner\'s stop is when the job starts pacing itself (smaller batches, pauses), and at the stop the job ends. Power should rise with utilisation: busy at near-idle power would be suspicious.' },
   'Metering lines': { plain: 'The 10-second slices this workload was billed in: how busy the GPU was, whether the slice passed verification, what it cost and how much energy it used.', read: 'Read the billing flag separately from verification. A billable fraction can round down to zero posted cents. Exceptions and disputes require review.', terms: ['Credits'], origin: 'live' },
   'Logs': { plain: 'The last lines the workload printed, streamed by the agent.' },

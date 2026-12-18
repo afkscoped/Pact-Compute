@@ -27,6 +27,7 @@ V2_POLICY = {
     ('POST', '/api/v2/me/mfa/confirm'): (AUTHED, None),
     ('GET', '/api/v2/me/tokens'): (AUTHED, None),
     ('POST', '/api/v2/me/tokens'): (AUTHED, None),
+    ('POST', '/api/v2/console'): (AUTHED, ADMIN),
     ('DELETE', '/api/v2/me/tokens/{token_id}'): (AUTHED, None),
     ('POST', '/api/v2/me/ssh-keys'): (AUTHED, None),
     # identity administration
@@ -224,6 +225,7 @@ BODIES = {
     '/api/v2/me/password': {'current': 'not-my-password', 'new': 'another-long-password-1'},
     '/api/v2/me/mfa/confirm': {'code': '000000'},
     '/api/v2/me/tokens': {'name': 'probe', 'scopes': ['read']},
+    '/api/v2/console': {'line': 'login'},  # refused before anything runs
     '/api/v2/me/ssh-keys': {'name': 'probe', 'public_key': 'ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIProbeKeyProbeKeyProbeKey probe'},
     '/api/v2/users': {'username': 'probe-user', 'role': 'consumer'},
     '/api/v2/users/import': {'csv': 'username,role\nprobe-import,consumer\n'},

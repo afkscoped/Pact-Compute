@@ -2021,3 +2021,62 @@ def collusion_offers(p: P, days: float = Query(30, gt=0, le=365)):
     from . import collusion
     with session() as db:
         return {'pools': collusion.offer_stream(db, p.org_id, time.time() - days * 86400)}
+
+
+# ---------------------------------------------------------------- web command console (admins)
+
+CONSOLE_REFUSED = {'login': 'You are already signed in here.', 'logout': 'Sign out with the name chip at the top right.',
+                   'top': 'top refreshes forever; use fleet here, or run top in a terminal.',
+                   'monitor': 'monitor runs until stopped; use fleet or jobs here.'}
+
+
+class ConsoleBody(BaseModel):
+    line: str = Field(min_length=1, max_length=500)
+
+
+@router.post('/console')
+def console_run(body: ConsoleBody, request: Request, p: P):
+    """Run one `pact` command for a signed-in administrator and return its output. The command runs as a separate
+    process with a 15-minute token of the administrator's own (revoked afterwards) against this server only: no shell,
+    no --server, no login or follow modes. Each command line is recorded in the audit chain; the output is not."""
+    import os
+    import shlex
+    import subprocess
+    import sys
+    import tempfile
+    need(p, 'admin')
+    if p.via != 'session':
+        raise HTTPException(403, 'The command console is for the web console only; API tokens use the pact command line.')
+    try:
+        argv = shlex.split(body.line.strip())
+    except ValueError as error:
+        raise HTTPException(400, f'Could not read the command: {error}.')
+    if argv and argv[0] == 'pact':
+        argv = argv[1:]
+    if not argv:
+        return {'line': body.line, 'exit_code': 0, 'output': 'Type a command, for example: fleet'}
+    if argv[0] in CONSOLE_REFUSED:
+        raise HTTPException(400, CONSOLE_REFUSED[argv[0]])
+    if any(a == '--server' or a.startswith('--server=') for a in argv):
+        raise HTTPException(400, 'The console always talks to this server; --server is not allowed here.')
+    if argv[0] == 'logs' and any(a in ('-f', '--follow') for a in argv):
+        raise HTTPException(400, 'Following a log never ends; run logs without -f here, or open the job page for the live log.')
+    with session(write=True) as db:
+        made = identity.create_token(db, p, 'web-console', ['read', 'workloads:write', 'allocations:write', 'admin'], days=15 / 1440)
+        audit_chain.append(db, p.org_id, p, 'console.run', 'console', made['id'], command=' '.join(argv)[:500])
+    server = str(request.base_url).rstrip('/')
+    try:
+        with tempfile.TemporaryDirectory(prefix='pact-console-') as home:
+            env = {k: v for k, v in os.environ.items() if not k.startswith('PACT_TOKEN')}
+            env.update(PACT_CLI_HOME=home, PACT_SERVER=server, PACT_TOKEN=made['token'], PYTHONIOENCODING='utf-8', COLUMNS='160')
+            env['PYTHONPATH'] = os.pathsep.join(filter(None, [str(__import__('pathlib').Path(__file__).resolve().parents[2]), env.get('PYTHONPATH')]))
+            try:
+                run = subprocess.run([sys.executable, '-m', 'pact.platform.cli', *argv], env=env, capture_output=True, text=True,
+                                     encoding='utf-8', errors='replace', timeout=90, stdin=subprocess.DEVNULL)
+                code, output = run.returncode, (run.stdout + run.stderr)
+            except subprocess.TimeoutExpired as error:
+                code, output = 124, ((error.stdout or '') if isinstance(error.stdout, str) else '') + '\nStopped after 90 seconds.'
+    finally:
+        with session(write=True) as db:
+            identity.revoke_token(db, p, made['id'])
+    return {'line': 'pact ' + ' '.join(argv), 'exit_code': code, 'output': output[-200_000:]}
