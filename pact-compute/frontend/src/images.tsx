@@ -110,9 +110,14 @@ function OneSet({ id, options, changed }: { id: string; options: Options | null;
     </Panel>}
     <Panel title="Image results" subtitle={`${data.covered} of ${data.count} images done.`}>
       {data.parts.map(p => <p key={p.job}><a className="underline" href={'#/platform/workloads/' + p.job}>{p.machine ?? 'Unknown machine'}, rows {p.start + 1} to {p.end}</a> <Status value={p.status} /> {credits(p.charged_cents)} credits. Second check: {p.replay.replace('_', ' ')}. {p.message}</p>)}
-      <TableScroll label="Image results"><table><caption>In the order you uploaded them</caption><thead><tr><th>Row</th><th>File</th><th>Best match</th><th>Machine</th></tr></thead>
-        <tbody>{data.rows.map(r => <tr key={r.row}><td>{r.row + 1}</td><td>{r.name ?? 'Deleted'}{r.duplicate_of != null && ` (same picture as row ${r.duplicate_of + 1})`}</td>
-          <td>{r.missing ? 'Not done' : r.error ? r.error : r.predictions?.length ? `${r.predictions[0].label}, ${(r.predictions[0].probability * 100).toFixed(1)}%` : 'Features ready'}</td><td>{r.machine ?? ''}</td></tr>)}</tbody></table></TableScroll>
+      <TableScroll label="Image results"><table><caption>In the order you uploaded them</caption><thead><tr><th>Row</th><th>Picture</th><th>File</th><th>What the model sees (top 3)</th><th>Machine</th></tr></thead>
+        <tbody>{data.rows.map(r => <tr key={r.row}><td>{r.row + 1}</td>
+          <td>{data.state === 'ready' && r.name ? <img src={`/api/v2/inputs/${id}/files/${r.row}`} alt={`Uploaded picture ${r.row + 1}: ${r.name}`} width={72} height={72} loading="lazy"
+            className="rounded-md border border-border object-cover" /> : <span className="muted">Deleted</span>}</td>
+          <td>{r.name ?? 'Deleted'}{r.duplicate_of != null && ` (same picture as row ${r.duplicate_of + 1})`}</td>
+          <td>{r.missing ? 'Not done' : r.error ? r.error : r.predictions?.length ? <ol className="m-0 list-none p-0">{r.predictions.slice(0, 3).map((x, n) =>
+            <li key={n} className={n ? 'text-muted' : 'font-semibold'}>{x.label} <span className="tabular-nums">{(x.probability * 100).toFixed(1)}%</span>
+              <span aria-hidden className="ml-2 inline-block h-1.5 rounded bg-primary align-middle" style={{ width: `${Math.max(2, x.probability * 80)}px`, opacity: n ? 0.5 : 1 }} /></li>)}</ol> : 'Features ready'}</td><td>{r.machine ?? ''}</td></tr>)}</tbody></table></TableScroll>
       <div className="flex flex-wrap gap-2">
         {data.complete && <a className="button" href={`/api/v2/inputs/${id}/output`} download>Download result</a>}
         {data.state === 'ready' && <button className="button secondary" onClick={() => { if (window.confirm('Delete these images now and stop unfinished jobs?')) void act('The images are deleted.', () => send('POST', `/inputs/${id}/withdraw`), after); }}>Delete images</button>}

@@ -79,6 +79,7 @@ V2_POLICY = {
     ('POST', '/api/v2/inputs'): (AUTHED, NOT_AUDITOR),  # project membership decides
     ('GET', '/api/v2/inputs/{set_id}'): (AUTHED, None),  # the uploader only, administrators included
     ('GET', '/api/v2/inputs/{set_id}/output'): (AUTHED, None),
+    ('GET', '/api/v2/inputs/{set_id}/files/{row}'): (AUTHED, None),  # the uploader only
     ('POST', '/api/v2/inputs/{set_id}/submit'): (AUTHED, NOT_AUDITOR),
     ('POST', '/api/v2/inputs/{set_id}/withdraw'): (AUTHED, NOT_AUDITOR),
     ('GET', '/api/v2/agent/workloads/{workload_id}/inputs'): (AGENT, None),  # current attempt on a consented machine

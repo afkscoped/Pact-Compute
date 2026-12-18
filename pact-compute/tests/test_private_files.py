@@ -163,6 +163,20 @@ def test_only_the_uploader_sees_the_images(world, tmp_path):
     assert world.owner.get(f'/api/v2/inputs/{made["id"]}').json()['rows'][0]['name'] == 'secret-name.png'
 
 
+def test_the_uploader_can_see_each_stored_image_beside_its_result(world):
+    made = upload(world.owner, world.project, [('a.png', picture()), ('b.png', picture((20, 160, 40)))]).json()
+    got = world.owner.get(f'/api/v2/inputs/{made["id"]}/files/1')
+    assert got.status_code == 200 and got.headers['content-type'] == 'image/png' and 'no-store' in got.headers['cache-control']
+    image = Image.open(io.BytesIO(got.content))
+    assert image.size == (256, 256) and image.getpixel((128, 128)) == (20, 160, 40)
+    assert hashlib.sha256(got.content).hexdigest() == world.owner.get(f'/api/v2/inputs/{made["id"]}').json()['rows'][1]['sha256']
+    assert world.owner.get(f'/api/v2/inputs/{made["id"]}/files/7').status_code == 404
+    for other in (world.colleague, world.stranger, world.admin):
+        assert other.get(f'/api/v2/inputs/{made["id"]}/files/0').status_code == 404
+    assert world.owner.post(f'/api/v2/inputs/{made["id"]}/withdraw').status_code == 200
+    assert world.owner.get(f'/api/v2/inputs/{made["id"]}/files/0').status_code == 410
+
+
 def test_consent_and_owner_permission_come_first(world, tmp_path):
     off = Machine(world.machine, security.ORG_ID, world.pool, tmp_path / 'off', private=False)
     on = Machine(world.machine, security.ORG_ID, world.pool, tmp_path / 'on')

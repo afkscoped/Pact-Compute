@@ -216,7 +216,8 @@ How to read each step:
 3. **Go to** same page → panel **Choose machines**.
    **Do** → tick `Lab RTX` (simulated `dgx-a`/`dgx-b` are listed but greyed out, with the reason) → tick the consent box →
    **Run on 1 machine**.
-4. **See** (about 20 s) → same page → panel **Image results**: label per picture, which machine, duplicates found.
+4. **See** (about 20 s) → same page → panel **Image results**: each picture beside the model's top 3 labels with
+   percentages, which machine did it, duplicates found → **Download result** (signed JSON).
 5. **Go to** My compute → tab **Workloads** → panel **Workload list** → click the newest job.
    **See** → panel **Placement and progress** (row **Heat and pacing**: temperature, batch size, normal / paced /
    cooldown) → panel **Verification** → panel **Metering lines**.
@@ -296,17 +297,24 @@ panel **Nodes and GPUs** → `sashank-rtx3060` or `nithesh-gtx1650` shows **Read
    **Check clauses**. **See** → each sentence green, the checks against the offer.
 3. **Do** → add "Please be nice with the GPU." → **Check clauses** → that sentence is red ("nothing is guessed") →
    remove it.
-4. **Do** → hours `6` → **Check clauses** → red: "The owner allows at most 4 h per booking" → hours back to `2` →
-   **Propose to the owner**. **See** → panel **Your agreements** → "Clauses compiled, awaiting the producer".
-5. **Login** `demo-producer` → **Go to** My machines → tab **Offers and agreements** → panel **Your agreements** →
+4. **Do** → hours `6` → **Check clauses** → red: "The owner allows at most 4 h per booking" → hours back to `2`.
+5. **Do** → in the text change "within 2 hours" to "within 100 hours" → **Check clauses** → red: the clause lets a job
+   run 100 h, but the owner allows at most 4 h → change it back to "within 2 hours" → **Check clauses** (all green).
+6. **Do** → **Propose to the owner** (the button shows "Sending…" and works once). **See** → panel **Your agreements** →
+   one row, "Compiled" (awaiting the owner). Proposing again for the same hours → refused: "Your project already has
+   an agreement on this offer for these hours".
+7. **Login** `demo-producer` → **Go to** My machines → tab **Offers and agreements** → panel **Your agreements** →
    **Open** on the row → **Accept**. **See** → "Active: the grant is running"; panel **GPU offers** → "Booked: 1 GPU(s) by vision-lab …
    0 of 1 free now".
-6. **Login** `ravi` (Operations and research) → **Go to** My compute → tab **Contract agreements** → panel **Write an
+8. **Login** `ravi` (Operations and research) → **Go to** My compute → tab **Contract agreements** → panel **Write an
    agreement** → same offer, hours `2` → **Check clauses** → red: "already booked in this window (project vision-lab
-   until …)". **Say** → "Two people can't hold the same GPU at the same time."
-7. **Login** `priya` → **Go to** My compute → tab **Grants and quotas** → panel **Time-bound grants** → the new grant.
+   until …)". (Before the owner accepts, it says "awaiting the owner": first come, first served.) **Say** → "Two
+   people can't hold the same GPU at the same time."
+9. **Login** `priya` → **Go to** My compute → tab **Grants and quotas** → panel **Time-bound grants** → the new grant.
    Then tab **Request a GPU** → **Pool** `twin` → submit → tab **Workloads** → panel **Workload list** → the job on
-   `dgx-a`/`dgx-b`, labelled simulated; open it → **Metering lines** at the agreed price.
+   `dgx-a`/`dgx-b`, labelled simulated; open it → **Metering lines** at the agreed price (10-second slices).
+10. **See** who pays and who earns → `priya` → Lab → tab **Credits** → vision-lab charged per slice; `demo-producer` →
+   My machines → tab **My GPUs** → "earned" goes up by the same amount. Nothing is charged for time not run.
 
 **Step 8: research results (3 min)** (`admin`, or any researcher such as `asha`)
 1. **Go to** Lab → tab **Four objectives and results** → open an objective → under a number click
@@ -331,8 +339,8 @@ panel **Nodes and GPUs** → `sashank-rtx3060` or `nithesh-gtx1650` shows **Read
 8. Don't cancel a `kwok` job while it is still waiting in KAI (it can start later without PACT knowing).
 
 **Step 9: classic exchange (optional, 3 min)**
-1. **Login** `demo-consumer` (Consumer) → **Go to** Lab → tab **GPU exchange** → panel **Capacity offers** → pick an
-   offer → **Request quote** → panel **Request quote**: pick the agreement → **Get quote** (maximum charge and expiry)
+1. **Login** `demo-consumer` (Consumer) → **Go to** Lab → tab **GPU exchange** → panel **Capacity offers** → the
+   offer "Lab RTX: open now until …" (it starts at once; dated slots start at 09:00) → **Request quote** → panel **Request quote**: pick the agreement → **Get quote** (maximum charge and expiry)
    → **Confirm reservation** (the maximum is held).
 2. **See** → Lab → tab **Bookings** → panel **Booking history** → open the booking → **Shared usage receipt**; tab
    **Job queue** → the job on the real GPU; tab **Credits** → the hold, then the final charge.

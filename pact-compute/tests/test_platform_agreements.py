@@ -175,6 +175,27 @@ def test_agreement_lifecycle_enforcement_pinned_price_and_audit(world):
         rows = metering.meter(db, db.get(Workload, wid), t0 + 60, samples_for=allocation._samples_for(db))
         assert rows and all(r.status == 'verified' and r.rate_cents_hour == 200 for r in rows)
         allocation.agent_sync(db, node, {'workloads': [{'id': wid, 'fence': fence, 'state': 'succeeded'}]}, t0 + 65)
+    with session() as db:  # credits follow the work done: verified slices x the agreed price, project -> GPU owner
+        from pact.db import LedgerEntry, Wallet
+        from pact.platform.models import MeterInterval
+        from pact.platform import settings
+        w = db.get(Workload, wid)
+        slices = db.scalars(select(MeterInterval).where(MeterInterval.workload_id == wid, MeterInterval.charged.is_(True))).all()
+        assert slices and all(r.rate_cents_hour == 200 and r.cost_millicents == round(200 * (r.end - r.start) / 3600 * 1000) for r in slices)
+        expected = sum(r.cost_millicents for r in slices) // 1000
+        assert w.charged_cents == expected > 0
+        entries = db.scalars(select(LedgerEntry).where(LedgerEntry.ref_id == wid)).all()
+        charges = [e for e in entries if e.kind == 'charge']
+        assert sum(e.amount for e in charges) == -expected
+        project_wallet = metering.project_wallet(db, ORG, world['vision'])
+        assert {e.wallet_id for e in charges} == {project_wallet.id}  # the job's own project pays, nobody else
+        owner_wallet = db.scalar(select(Wallet).where(Wallet.org_id == ORG, Wallet.member_id == world['owner'].id))
+        share = settings.get(db, ORG, 'rate_card')['producer_share']
+        to_owner = sum(e.amount for e in entries if e.kind == 'payout' and e.wallet_id == owner_wallet.id)
+        assert to_owner == int(expected * share)  # the GPU owner is paid for exactly the work charged
+        assert sum(e.amount for e in entries if e.kind == 'payout') == expected
+        assert sum(e.held_delta for e in entries) == 0  # the hold is released when the job ends
+        assert metering.reconcile(db, ORG)['ok']
     with session(write=True) as db:
         agreements.admit_budget(db, gid, 200)  # the finished job's hold was released, so only its charge still counts
         with pytest.raises(allocation.AllocationError):
@@ -273,15 +294,68 @@ def test_owner_rules_in_the_offer_terms_limit_each_booking_and_bookings_do_not_o
         offer_id, other_id = offer.id, other.id
         too_long = agreements.preview(db, asha, offer_id, 'Jobs must use 1 GPU.', 5)
         assert any(not c['ok'] and 'at most 4 h per booking' in c['message'] for c in too_long['checks'])
-        late = agreements.propose(db, outsider, offer_id, other_id, 'Jobs must use 1 GPU.', 2)  # proposed, not yet accepted
-        first = agreements.propose(db, asha, offer_id, world['vision'], 'Jobs must use 1 GPU.', 2)
-        agreements.accept(db, admin, first.id)
-        late_id = late.id
+        first = agreements.propose(db, asha, offer_id, world['vision'], 'Jobs must use 1 GPU.', 2)  # awaiting the owner
+        first_id = first.id
     with session(write=True) as db:
-        with pytest.raises(allocation.AllocationError) as refused:
-            agreements.accept(db, admin, late_id)
-        assert refused.value.status == 409 and 'already booked' in str(refused.value)
+        # A second project's proposal for the same GPU and hours is refused while the first awaits the owner,
+        with pytest.raises(allocation.AllocationError) as waiting:
+            agreements.propose(db, outsider, offer_id, other_id, 'Jobs must use 1 GPU.', 2)
+        assert waiting.value.status == 409 and 'awaiting the owner' in str(waiting.value)
+    with session(write=True) as db:
+        # and so is the same project's second proposal (a double click): one agreement per project and hours.
+        with pytest.raises(allocation.AllocationError) as twice:
+            agreements.propose(db, asha, offer_id, world['vision'], 'Jobs must use 1 GPU.', 2)
+        assert twice.value.status == 409 and 'already has an agreement on this offer' in str(twice.value)
+        assert len(agreements.preview(db, asha, offer_id, 'Jobs must use 1 GPU.', 2, project_id=world['vision'])['checks']) > 0
+        agreements.accept(db, admin, first_id)
+    with session(write=True) as db:
         with pytest.raises(allocation.AllocationError) as again:
             agreements.propose(db, outsider, offer_id, other_id, 'Jobs must use 1 GPU.', 2)
-        assert 'already booked' in str(again.value) or 'already booked' in str(getattr(again.value, 'details', ''))
+        assert 'already booked' in str(again.value)
         assert agreements.offer_view(db, db.get(Offer, offer_id))['booked'][0]['count'] == 1
+        assert len(db.scalars(select(Agreement).where(Agreement.offer_id == offer_id)).all()) == 1
+
+
+def test_proposals_that_no_longer_fit_are_declined_when_the_owner_accepts_another(world):
+    """Two proposals for different hours both fit; a later booking that overlaps both is refused, and accepting one
+    leaves the other untouched. Proposals made before this rule (overlapping) are declined when one is accepted."""
+    admin, asha, outsider = world['admin'], world['asha'], world['outsider']
+    now = time.time()
+    with session(write=True) as db:
+        pool = 'agfit' + world['sim_pool'][-6:]
+        inventory.create_simulated_node(db, admin, pool, pool, 'a100-80-pcie', count=1)
+        offer = agreements.create_offer(db, admin, pool, 'whole', 1, 200, 48, now=now)
+        other = orgtree.create_project(db, admin, orgtree.create_department(db, admin, 'agy' + offer.id[:6], 'Other').id,
+                                       'agy' + offer.id[:6], 'Other lab', quota=0, limit=-1, lead_member_id=outsider.id)
+        early = agreements.propose(db, asha, offer.id, world['vision'], 'Jobs must use 1 GPU.', 2, starts_at=now + 60, now=now)
+        late = agreements.propose(db, outsider, offer.id, other.id, 'Jobs must use 1 GPU.', 2, starts_at=now + 4 * 3600, now=now)
+        # an old-style overlapping proposal, written as it could be before this rule
+        legacy = agreements.Agreement(org_id=ORG, offer_id=offer.id, project_id=other.id, consumer_member_id=outsider.id,
+                                      producer_member_id=offer.producer_member_id, source='Jobs must use 1 GPU.', clauses=early.clauses,
+                                      terms={**early.terms}, terms_digest='x', state='initial', trace=[], created_at=now)
+        db.add(legacy)
+        db.flush()
+        agreements._transition(legacy, 'Drafted', now)
+        agreements._transition(legacy, 'Compiled', now)
+        ids = early.id, late.id, legacy.id
+    with session(write=True) as db:
+        agreements.accept(db, admin, ids[0], now=now + 1)
+        states = [db.get(Agreement, i).state for i in ids]
+        assert states == ['active', 'compiled', 'declined'] or states == ['accepted', 'compiled', 'declined'], states
+
+
+def test_a_clause_longer_than_the_owner_allows_or_the_booking_is_refused(world):
+    admin, asha = world['admin'], world['asha']
+    with session(write=True) as db:
+        offer = agreements.create_offer(db, admin, world['sim_pool'], 'whole', 1, 200, 480,
+                                        terms='All workloads must finish within 4 hours. Jobs must use 1 GPU.')
+        over_owner = agreements.preview(db, asha, offer.id, 'Jobs must use 1 GPU. Jobs must finish within 100 hours.', 4)
+        assert not over_owner['ok'] and any('owner allows at most 4 h' in c['message'] and not c['ok'] for c in over_owner['checks'])
+        open_offer = agreements.create_offer(db, admin, world['sim_pool'], 'whole', 1, 200, 480, starts_at=time.time() + 10 * 86400)
+        over_booking = agreements.preview(db, asha, open_offer.id, 'Jobs must finish within 100 hours.', 4)
+        assert not over_booking['ok'] and any('longer than the 4 h you are booking' in c['message'] for c in over_booking['checks'])
+        fine = agreements.preview(db, asha, offer.id, 'Jobs must use 1 GPU. Jobs must finish within 3 hours.', 4)
+        assert fine['ok'], fine['checks']
+        with pytest.raises(allocation.AllocationError) as refused:
+            agreements.propose(db, asha, offer.id, world['vision'], 'Jobs must use 1 GPU. Jobs must finish within 100 hours.', 4)
+        assert refused.value.status == 409
