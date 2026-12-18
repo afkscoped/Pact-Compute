@@ -113,6 +113,13 @@ export function mayOpen(route: string, role: string): boolean {
   return !anyone || workspacesFor(role).some(w => !!matchNav(navFor(w, role), route));
 }
 
+/** Where a workspace opens for a role: its home page if the role may open it, else the first page the role is listed for
+ *  (Lab home is for research roles; a consumer's Lab opens on Explainable AI). */
+export function homeOf(workspace: WorkspaceDef, role: string): string {
+  const items = navFor(workspace, role);
+  return items.some(item => item.path === workspace.home) ? workspace.home : (items[0]?.path ?? homeFor(role));
+}
+
 export function navFor(workspace: WorkspaceDef, role: string): NavDef[] {
   return workspace.items.filter(item => (!item.roles || item.roles.includes(role)) && !(item.hide ?? []).includes(role));
 }
