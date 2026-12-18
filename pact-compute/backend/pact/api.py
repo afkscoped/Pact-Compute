@@ -184,9 +184,9 @@ def register(body: Registration, request: Request, response: Response):
 @app.post('/api/v1/session')
 def login(body: Credentials, request: Request, response: Response):
     limit_auth_attempts(request, login_attempts, 12, 'Too many sign-in attempts. Try again in a minute.')
-    permitted = {'producer': ('producer',), 'consumer': ('consumer', 'submitter'),
-                 'operations': ('admin', 'operator', 'reviewer', 'researcher', 'auditor')}
     failure = None
+    # The Workspace chosen on the form is only a hint: the account's role decides what it sees, so a right password
+    # with the wrong choice signs in to the account's own workspace instead of failing (it confused demo users).
     # The same checks as /api/v2/auth/login (failed-attempt lock, suspension, MFA): both issue the cookie /api/v2 accepts.
     with session(write=True) as db:
         try:
@@ -195,8 +195,6 @@ def login(body: Credentials, request: Request, response: Response):
         except identity.AuthError as error:
             failure = error  # commit the failure counter and sign-in event, then report
         else:
-            if body.workspace and member.role not in permitted[body.workspace]:
-                raise HTTPException(403, 'This account is assigned to a different workspace.')  # rolls back the new session
             result = user_view(db, member)
     if failure:
         raise failure

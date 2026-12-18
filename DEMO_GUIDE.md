@@ -14,17 +14,19 @@ Contents: 1 Before you start · 2 The idea · 3 Logins · 4 Real vs simulated GP
 1. Sohan's laptop: plugged in → Tailscale connected → server running.
 2. Check the server is up: open `http://127.0.0.1:8767` (on Sohan's laptop) or `https://sohlappy77.taila1eba6.ts.net`
    (any team laptop on Tailscale).
-3. If it is not running, open PowerShell in `pact-compute` → set the GPU limit → start:
+3. If it is not running: Docker Desktop on (for KWOK) → open PowerShell in `pact-compute` → set the GPU limit and the
+   cluster address → start:
 
    ```powershell
-   $env:PACT_OWNER_TEMP_C = '75'; $env:PACT_ALLOW_PRIVATE_FILES = '1'
+   $env:PACT_OWNER_TEMP_C = '75'; $env:PACT_ALLOW_PRIVATE_FILES = '1'; $env:KUBECONFIG = "$HOME\.pact\pact-dev.kubeconfig"
    ```
 
    ```powershell
    .\.venv\Scripts\python.exe scripts\demo.py --no-browser
    ```
 
-   Without the first line, Sohan's RTX 4050 accepts no jobs (safety rule). Stop with
+   Without the first line, Sohan's RTX 4050 accepts no jobs (safety rule), and pool `kwok` cannot reach Kubernetes.
+   Check KWOK after starting: `kubectl get nodes` (with the same `KUBECONFIG`) lists `kwok-a`. Stop with
    `.\.venv\Scripts\python.exe scripts\demo.py --stop`. Data and accounts are kept.
 4. Passwords: double-click `demo-accounts.cmd`, or open `pact-compute\.local\faculty-demo\PASSWORDS.md` on Sohan's
    laptop. **Never on the projector, never in a chat.**
@@ -75,6 +77,9 @@ Notes
 **What exists**
 - **Real** → pool `campus`: Sohan's RTX 4050 (`Lab RTX`), Sashank's RTX 3060, Nithesh's GTX 1650 (plus a test machine
   `Sashank (CPU impostor)` with no GPU: it exists to show that a fake GPU is caught).
+- **Simulated, run by real Kubernetes** → pool `kwok`: 8 × A100 on `kwok-a`, a **KWOK node in a real Kubernetes
+  cluster** (k3s in Docker on Sohan's laptop). The real **KAI Scheduler** (NVIDIA's GPU scheduler, as in Run:ai)
+  places each job as a pod; PACT does the billing, verification and readings as for any simulated GPU.
 - **Simulated** → pool `twin`: 12 GPUs (8 × A100, 4 × H100) on two machines, `dgx-a` and `dgx-b`. They are
   **KWOK-style** nodes: machines with no real hardware behind them. With the Kubernetes backend switched on, the
   platform creates them as KWOK nodes in a real cluster and the real KAI scheduler places work on them. On the demo
@@ -187,7 +192,8 @@ simulator was checked against our real GPUs (**Why these simulated numbers**), i
 ## 5. The demo, step by step (about 20 minutes)
 
 How to read each step:
-- **Login** → who to sign in as (and the Workspace to pick on the sign-in form).
+- **Login** → who to sign in as. The Workspace on the sign-in form is only a hint: a wrong choice still opens the
+  account's own workspace.
 - **Go to** → sidebar workspace (the four big buttons at the top of the left sidebar: My compute, My machines,
   Control room, Lab) → tab (the link in the sidebar list) → panel (the box on the page, by its title).
 - **Do** → the buttons and fields, in order. **See** → what appears and where. **Say** → one line for the teacher.
@@ -214,6 +220,27 @@ How to read each step:
    cooldown) → panel **Verification** → panel **Metering lines**.
 6. **Do** → back on **Private images** → panel **Your image sets** → **Delete images**.
 7. **Say** → "The owner set a 75 °C stop. Jobs slow down as the card warms and stop at the limit."
+
+**Step 2b: a job on Sashank's or Nithesh's GPU (3 min)**
+Before → the owner starts lending on their laptop (section 6) → **Login** `admin` → Control room → tab **GPU fleet** →
+panel **Nodes and GPUs** → `sashank-rtx3060` or `nithesh-gtx1650` shows **Ready** (Offline = not lending right now).
+1. **Login** `sashank` or `nithesh` (Operations and research; project RTX Lab, pool `campus`).
+2. Pictures on their GPU → **Go to** My compute → tab **Private images** → panel **Add images** → **Use sample
+   drawings** → panel **Choose machines** → tick `Sashank RTX 3060` / `nithesh-gtx1650` (needs "Ready for private
+   files") → consent → **Run on 1 machine** → panel **Image results**.
+3. Any other job on their GPU → **Go to** My compute → tab **Request a GPU**:
+   - panel **What do you want to run?** → **GEMM burn-in benchmark** (short GPU load test) or **LLM inference service
+     with load generator**;
+   - panel **How much GPU?** → whole, 1 GPU → **Pool** `campus · … real GPUs` → **Machine** → pick
+     `Sashank RTX 3060 · campus · real · …` or `nithesh-gtx1650 · campus · real · …`;
+   - panel **For how long, and on whose credits?** → `0.25` hours, project RTX Lab → read **Live quote** → **Submit**.
+4. **See** → My compute → tab **Workloads** → open the job → **Placement and progress** (placed on that machine;
+   on the GTX 1650 the row **Heat and pacing** shows normal / paced / cooldown) → **Live metrics** (its real
+   temperature, power, load) → **Verification** → **Metering lines**.
+5. Owner's view → **Login** `demo-producer` → My machines → tab **My GPUs** → that machine's jobs and "earned".
+6. **Say** → "Same website, a different person's laptop over the private network; the work and the readings are real."
+7. If it stays waiting → open the job: the reason says why (machine offline, too hot, owner using it). The GTX 1650
+   takes work only when Nithesh starts with the 70 °C limit (section 6).
 
 **Step 3: who can do what (2 min)**
 1. **Login** `sashank` → **See** → the sidebar has My compute and Lab only: no Control room, no People and access.
@@ -288,6 +315,18 @@ How to read each step:
    **Switch B to competitive** (the alert clears) → **Show a false alarm** → panel **Detectors side by side**.
 4. **Go to** Lab → tab **Energy and carbon** → panel **Carbon-aware vs carbon-agnostic, evaluated** → "about 4.65 %
    less CO₂, but deadline misses double; we report both." Optional: panel **Deferral what-if** → **Plan this job**.
+
+**Step 8b: KWOK and the real KAI scheduler (2 min, no typing)**
+1. **Login** `admin` → **Go to** Control room → tab **Command console** → panel **KWOK and the KAI scheduler**.
+2. **Do** → press **1. Cluster status** → **See** in **Output**: "mode hybrid · kubernetes pools kwok · cluster v1.35…".
+3. **Do** → press **2. Run a job on KWOK** → **See**: the job is submitted to pool `kwok`.
+4. **Do** → press **3. See it placed** → **See**: the job on `kwok-a:N`. (One is already running: `kwok-kai-demo`.)
+5. **Go to** Control room → tab **Workloads** → open the job → panel **Placement and progress** → "Placed on kwok-a:N
+   (KAI Scheduler)".
+6. Optional → Control room → tab **Cluster builder** → pool `kwok` → scheduler "Kubernetes (KAI Scheduler)".
+7. **Say** → "The cluster is real Kubernetes with NVIDIA's KAI scheduler; only the GPU nodes are simulated with KWOK.
+   The same pool would run on real GPU nodes."
+8. Don't cancel a `kwok` job while it is still waiting in KAI (it can start later without PACT knowing).
 
 **Step 9: classic exchange (optional, 3 min)**
 1. **Login** `demo-consumer` (Consumer) → **Go to** Lab → tab **GPU exchange** → panel **Capacity offers** → pick an
@@ -428,35 +467,32 @@ Each row: what it shows → what to do → what to say. The page's own **How to 
 | **Exchange overview, GPU exchange, Bookings, Job queue, Agreements, Compute capacity, Credits, Team** | The classic exchange | See step 9 | "Hold the maximum, pay for the time used." |
 | **Learn** | Guides per role and a dictionary | Open your role's guide | |
 
-## 8. Admin command line (CLI)
+## 8. Admin command line (CLI), in the website
 
-- Administrators only → researchers are refused and use the website.
-- On Sohan's laptop → PowerShell in `pact-compute` → sign in once (asks for the admin password):
-
-  ```powershell
-  .\scripts\pact.ps1 login --server http://127.0.0.1:8767 -u admin
-  ```
-
-- Then (make the window wide):
-
-  ```powershell
-  .\scripts\pact.ps1 fleet
-  ```
+- **Where** → **Login** `admin` → Control room → tab **Command console**. Administrators only.
+- **Do** → click a quick command (for example `fleet`), or type one in **Command** → **Run** → read **Output**.
+- Every command → panel **All commands** (click one, fill in the words in CAPITALS, **Run**). **Help for it** shows a
+  command's options.
+- Refused here (use a terminal for these): `login`, `logout`, `top`, `monitor`, `logs -f`, `--server`.
+- It runs on the server as you, with a 15-minute token that is revoked straight after. The audit chain records each
+  command.
+- Same commands in PowerShell, if ever needed: `.\scripts\pact.ps1 login --server http://127.0.0.1:8767 -u admin`,
+  then `.\scripts\pact.ps1 fleet`.
 
 | Command | Does |
 |---|---|
 | `whoami`, `projects` | Who you are; each project's quota, credits, hours left |
-| `fleet`, `top` | Every GPU's state; `top` refreshes live like nvidia-smi |
-| `jobs --all`, `job ID`, `logs ID -f` | Jobs, one job, its live log |
+| `fleet`, `k8s` | Every GPU's state; Kubernetes / KWOK status |
+| `jobs --all`, `job ID`, `logs ID` | Jobs, one job, its log |
 | `submit TEMPLATE --project P --hours H` | Submit, e.g. `submit llm-inference --project rtx-lab --hours 1` |
-| `verify ID` | Re-checks a job's signed receipts on this laptop |
+| `verify ID` | Re-checks a job's signed receipts on the server |
 | `verify node NODE` | Sends a timed proof-of-GPU challenge now |
 | `credits PROJECT`, `usage --days 1` | Credit history; usage per project |
 | `users list`, `audit --verify` | Accounts; checks the tamper-evident audit chain |
 | `integrity --days 1` | Abuse checks |
 
-- Demo moment → after the website tour → `fleet` → `verify` on the RTX 4050 job → "scriptable, and the receipts are
-  re-checked here, not trusted." → `.\scripts\pact.ps1 logout`.
+- Demo moment → Command console → `fleet` → `verify <job id>` on the RTX 4050 job → "scriptable, and the receipts are
+  re-checked here, not trusted."
 
 ## 9. Numbers to quote, honestly
 
@@ -510,11 +546,12 @@ simulations, labelled as such, checked against real runs.
 | Sohan's GPU takes no jobs after a restart | The limit wasn't set → stop → set the two settings → start (section 1) |
 | "Owner thermal stop" | The card got too hot → the safety feature worked → show it as such |
 | Late challenge while hot → "inconclusive" | Not cheating; checked again later |
+| Pool `kwok` jobs stay waiting | Docker Desktop on? Server started with `KUBECONFIG` set (section 1)? `.\scripts\pact.ps1 k8s` shows the last error |
 | Simulated GPUs look idle | Nothing is running on them → Request a GPU, Pool `twin`, or check the two long demo jobs on Workloads |
 | "Already booked in this window" | Another booking holds the offer's GPUs → pick a later start or fewer GPUs |
 | A dropdown is empty | You are probably signed in with a role that has no project → the page says which login to use |
 | "This page is not part of the … role" | Use the menu; sign in with the right login |
-| Login refused | Check the workspace chosen at sign-in; 5 wrong passwords lock the account → admin unlocks on People and access |
+| Login refused | The password is wrong (copy it from `PASSWORDS.md`; no spaces). 5 wrong passwords lock the account for a while → admin unlocks on People and access. The Workspace choice no longer matters |
 | Site down | `reports/sohan/2026-12-18/brief.html` and `cpu-demo.html` → recorded results |
 | Not enough credits | admin → Usage and budgets / Credits → grant credits |
 

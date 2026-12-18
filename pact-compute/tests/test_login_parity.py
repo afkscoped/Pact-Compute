@@ -99,8 +99,8 @@ def test_auditors_sign_in_through_the_form_with_every_check_in_place(admin):
     # The form always sends a workspace, and no workspace used to allow auditors.
     user = new_user(admin, 'audit', 'auditor')
     with TestClient(app) as c:
-        for workspace in ('producer', 'consumer'):
-            assert v1_login(c, user, workspace=workspace).status_code == 403
+        for workspace in ('producer', 'consumer'):  # a wrong choice signs in to the account's own role (18 Dec 2026)
+            assert v1_login(c, user, workspace=workspace).json()['role'] == 'auditor'
         r = v1_login(c, user, workspace='operations')
         assert r.status_code == 200 and r.json()['role'] == 'auditor'
         assert c.get('/api/v2/fleet').status_code == 200
@@ -120,9 +120,10 @@ def test_auditors_sign_in_through_the_form_with_every_check_in_place(admin):
         assert v1_login(c, other, workspace='operations').status_code == 423
 
 
-def test_wrong_workspace_is_refused_without_creating_a_session(admin):
+def test_wrong_workspace_signs_in_to_the_accounts_own_role(admin):
     user = new_user(admin, 'ws')
     with TestClient(app) as c:
-        assert v1_login(c, user, workspace='producer').status_code == 403
-        assert c.get('/api/v1/session').status_code == 401
-        assert v1_login(c, user, workspace='consumer').status_code == 200
+        r = v1_login(c, user, workspace='producer')
+        assert r.status_code == 200 and r.json()['role'] == user.get('role', r.json()['role'])
+        assert c.get('/api/v1/session').status_code == 200
+
