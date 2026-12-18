@@ -75,7 +75,7 @@ export function AgreementsPage({ role }: { role: string }) {
   return <Page title="Contract agreements" subtitle="GPU owners offer capacity at a price; projects write what they need in plain English. Every sentence becomes a checkable clause tied to its words, the owner accepts it into a grant, and an audit explains what was kept.">
     <div className="content-grid">
       <Panel title="GPU offers" subtitle="Open offers from GPU owners. A price change applies to new agreements only; accepted ones keep the price they pinned.">
-        {!offers ? <p className="muted">Loading…</p> : !offers.length ? <Empty title="No offers yet">{producer ? 'Offer one of your pools with the form.' : 'GPU owners have not offered capacity yet.'}</Empty> :
+        {!offers ? <p className="muted">Loading…</p> : !offers.length ? <Empty title="No offers yet">{producer ? 'Offer one of your pools with the form.' : 'None in your organisation. Offers are shared inside the organisation that owns the GPUs (GPU Operations Lab: sign in as priya, asha or ravi to use them). A buyer from another organisation, such as demo-consumer, books GPU time on Lab → GPU exchange.'}</Empty> :
           <div className="stack">{offers.map(o => <Card key={o.id} className="p-3">
             <div className="flex flex-wrap items-center justify-between gap-2"><div><strong className="text-[13px]">{o.max_count} × {o.profile} in {o.pool}</strong>
               <span className="muted"> · {num(o.rate_credits_hour, 2)} credits per GPU-hour · by {o.producer ?? 'unknown'}</span></div><Status value={o.status} /></div>
@@ -150,7 +150,7 @@ function Composer({ offers, me, onDone }: { offers: Offer[]; me: Me | null; onDo
     await act('Agreement sent to the GPU owner', async () => onDone((await send<Row>('POST', '/agreements', form)).id));
   }
   return <Panel title="Write an agreement" subtitle="Write what your project needs, one requirement per sentence. Check it first: each sentence is compiled or rejected with a reason.">
-    {!offers.length ? <Empty title="No open offers">An agreement is written against a GPU owner's offer.</Empty> :
+    {!offers.length ? <Empty title="No open offers">An agreement is written against a GPU owner's offer in your organisation. Offers are shared inside the organisation that owns the GPUs (GPU Operations Lab: priya, asha, ravi). A buyer from another organisation, such as demo-consumer, books on Lab → GPU exchange.</Empty> :
       !projects.length ? <Empty title="You are not in a project">Agreements are written by a project's members. Sign in as a researcher (for example asha or sashank), or ask an administrator to add you to a project on People and access.</Empty> :
       <form className="stack" onSubmit={propose}>
         <div className="grid grid-cols-3 gap-2">
