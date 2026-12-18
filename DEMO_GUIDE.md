@@ -14,17 +14,19 @@ Contents: 1 Before you start · 2 The idea · 3 Logins · 4 Real vs simulated GP
 1. Sohan's laptop: plugged in → Tailscale connected → server running.
 2. Check the server is up: open `http://127.0.0.1:8767` (on Sohan's laptop) or `https://sohlappy77.taila1eba6.ts.net`
    (any team laptop on Tailscale).
-3. If it is not running, open PowerShell in `pact-compute` → set the GPU limit → start:
+3. If it is not running: Docker Desktop on (for KWOK) → open PowerShell in `pact-compute` → set the GPU limit and the
+   cluster address → start:
 
    ```powershell
-   $env:PACT_OWNER_TEMP_C = '75'; $env:PACT_ALLOW_PRIVATE_FILES = '1'
+   $env:PACT_OWNER_TEMP_C = '75'; $env:PACT_ALLOW_PRIVATE_FILES = '1'; $env:KUBECONFIG = "$HOME\.pact\pact-dev.kubeconfig"
    ```
 
    ```powershell
    .\.venv\Scripts\python.exe scripts\demo.py --no-browser
    ```
 
-   Without the first line, Sohan's RTX 4050 accepts no jobs (safety rule). Stop with
+   Without the first line, Sohan's RTX 4050 accepts no jobs (safety rule), and pool `kwok` cannot reach Kubernetes.
+   Check KWOK after starting: `kubectl get nodes` (with the same `KUBECONFIG`) lists `kwok-a`. Stop with
    `.\.venv\Scripts\python.exe scripts\demo.py --stop`. Data and accounts are kept.
 4. Passwords: double-click `demo-accounts.cmd`, or open `pact-compute\.local\faculty-demo\PASSWORDS.md` on Sohan's
    laptop. **Never on the projector, never in a chat.**
@@ -75,6 +77,9 @@ Notes
 **What exists**
 - **Real** → pool `campus`: Sohan's RTX 4050 (`Lab RTX`), Sashank's RTX 3060, Nithesh's GTX 1650 (plus a test machine
   `Sashank (CPU impostor)` with no GPU: it exists to show that a fake GPU is caught).
+- **Simulated, run by real Kubernetes** → pool `kwok`: 8 × A100 on `kwok-a`, a **KWOK node in a real Kubernetes
+  cluster** (k3s in Docker on Sohan's laptop). The real **KAI Scheduler** (NVIDIA's GPU scheduler, as in Run:ai)
+  places each job as a pod; PACT does the billing, verification and readings as for any simulated GPU.
 - **Simulated** → pool `twin`: 12 GPUs (8 × A100, 4 × H100) on two machines, `dgx-a` and `dgx-b`. They are
   **KWOK-style** nodes: machines with no real hardware behind them. With the Kubernetes backend switched on, the
   platform creates them as KWOK nodes in a real cluster and the real KAI scheduler places work on them. On the demo
@@ -288,6 +293,29 @@ How to read each step:
    **Switch B to competitive** (the alert clears) → **Show a false alarm** → panel **Detectors side by side**.
 4. **Go to** Lab → tab **Energy and carbon** → panel **Carbon-aware vs carbon-agnostic, evaluated** → "about 4.65 %
    less CO₂, but deadline misses double; we report both." Optional: panel **Deferral what-if** → **Plan this job**.
+
+**Step 8b: KWOK and the real KAI scheduler (2 min)**
+1. **Login** `ravi` (Operations and research) → **Go to** My compute → tab **Request a GPU** → **Pool**
+   `kwok · 8 simulated (KWOK) GPUs` → template **LLM inference service with load generator**, 1 whole GPU → **Submit**.
+2. **Go to** My compute → tab **Workloads** → panel **Workload list** → the job runs on `kwok-a:N`; open it → panel
+   **Placement and progress** → "Placed on kwok-a:N (KAI Scheduler)". One is already running: `kwok-kai-demo`.
+3. **Login** `admin` → **Go to** Control room → tab **Cluster builder** → pool `kwok` → scheduler "Kubernetes (KAI
+   Scheduler)".
+4. Optional, PowerShell on Sohan's laptop (with `$env:KUBECONFIG` set as in section 1):
+
+   ```powershell
+   kubectl get nodes
+   ```
+
+   ```powershell
+   kubectl get pods -A -l pact.io/workload -o wide
+   ```
+
+   **See** → node `kwok-a`, and the job's pod on it; `kubectl describe pod -n pact-nlp-lab <pod>` → "Successfully
+   assigned … by kai-scheduler". `.\scripts\pact.ps1 k8s` → "mode hybrid · kubernetes pools kwok".
+5. **Say** → "The cluster is real Kubernetes with NVIDIA's KAI scheduler; only the GPU nodes are simulated with KWOK.
+   The same pool would run on real GPU nodes."
+6. Don't cancel a `kwok` job while it is still waiting in KAI (it can start later without PACT knowing).
 
 **Step 9: classic exchange (optional, 3 min)**
 1. **Login** `demo-consumer` (Consumer) → **Go to** Lab → tab **GPU exchange** → panel **Capacity offers** → pick an
@@ -510,6 +538,7 @@ simulations, labelled as such, checked against real runs.
 | Sohan's GPU takes no jobs after a restart | The limit wasn't set → stop → set the two settings → start (section 1) |
 | "Owner thermal stop" | The card got too hot → the safety feature worked → show it as such |
 | Late challenge while hot → "inconclusive" | Not cheating; checked again later |
+| Pool `kwok` jobs stay waiting | Docker Desktop on? Server started with `KUBECONFIG` set (section 1)? `.\scripts\pact.ps1 k8s` shows the last error |
 | Simulated GPUs look idle | Nothing is running on them → Request a GPU, Pool `twin`, or check the two long demo jobs on Workloads |
 | "Already booked in this window" | Another booking holds the offer's GPUs → pick a later start or fewer GPUs |
 | A dropdown is empty | You are probably signed in with a role that has no project → the page says which login to use |
