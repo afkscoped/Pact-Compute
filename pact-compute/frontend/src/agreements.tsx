@@ -140,6 +140,8 @@ function Composer({ offers, me, onDone }: { offers: Offer[]; me: Me | null; onDo
   const projects = (me?.projects ?? []).filter(p => p.role === 'lead' || p.role === 'member' || me?.role === 'admin');
   const [form, setForm] = useState({ offer_id: '', project_id: '', hours: 4, text: EXAMPLE });
   const [preview, setPreview] = useState<Preview | null>(null);
+  const [sending, setSending] = useState(false);
+  const edit = (change: Partial<typeof form>) => { setForm(f => ({ ...f, ...change })); setPreview(null); };  // a new check is needed
   useEffect(() => { if (offers.length && !form.offer_id) setForm(f => ({ ...f, offer_id: offers[0].id })); }, [offers, form.offer_id]);
   useEffect(() => { if (projects.length && !form.project_id) setForm(f => ({ ...f, project_id: projects[0].id })); }, [projects, form.project_id]);
   async function check() {
@@ -147,19 +149,22 @@ function Composer({ offers, me, onDone }: { offers: Offer[]; me: Me | null; onDo
   }
   async function propose(event: FormEvent) {
     event.preventDefault();
-    await act('Agreement sent to the GPU owner', async () => onDone((await send<Row>('POST', '/agreements', form)).id));
+    if (sending) return;  // one proposal per click: a second click while sending would propose twice
+    setSending(true);
+    try { await act('Agreement sent to the GPU owner', async () => { onDone((await send<Row>('POST', '/agreements', form)).id); setPreview(null); }); }
+    finally { setSending(false); }
   }
   return <Panel title="Write an agreement" subtitle="Write what your project needs, one requirement per sentence. Check it first: each sentence is compiled or rejected with a reason.">
     {!offers.length ? <Empty title="No open offers">An agreement is written against a GPU owner's offer in your organisation. Offers are shared inside the organisation that owns the GPUs (GPU Operations Lab: priya, asha, ravi). A buyer from another organisation, such as demo-consumer, books on Lab → GPU exchange.</Empty> :
       !projects.length ? <Empty title="You are not in a project">Agreements are written by a project's members. Sign in as a researcher (for example asha or sashank), or ask an administrator to add you to a project on People and access.</Empty> :
       <form className="stack" onSubmit={propose}>
         <div className="grid grid-cols-3 gap-2">
-          <Field label="Offer"><select value={form.offer_id} onChange={e => setForm({ ...form, offer_id: e.target.value })}>{offers.map(o => <option key={o.id} value={o.id}>{o.pool} · {num(o.rate_credits_hour, 2)}/GPU-h · {o.producer}</option>)}</select></Field>
-          <Field label="Project"><select required value={form.project_id} onChange={e => setForm({ ...form, project_id: e.target.value })}>{projects.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}</select></Field>
-          <Field label="Hours"><input type="number" min={0.25} step={0.25} max={4320} value={form.hours} onChange={e => setForm({ ...form, hours: Number(e.target.value) })} /></Field>
+          <Field label="Offer"><select value={form.offer_id} onChange={e => edit({ offer_id: e.target.value })}>{offers.map(o => <option key={o.id} value={o.id}>{o.pool} · {num(o.rate_credits_hour, 2)}/GPU-h · {o.producer}</option>)}</select></Field>
+          <Field label="Project"><select required value={form.project_id} onChange={e => edit({ project_id: e.target.value })}>{projects.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}</select></Field>
+          <Field label="Hours"><input type="number" min={0.25} step={0.25} max={4320} value={form.hours} onChange={e => edit({ hours: Number(e.target.value) })} /></Field>
         </div>
-        <Field label="Agreement text"><textarea rows={4} value={form.text} onChange={e => { setForm({ ...form, text: e.target.value }); setPreview(null); }} /></Field>
-        <div className="button-row"><Button variant="outline" onClick={() => void check()}>Check clauses</Button><Button type="submit" variant="primary" disabled={!preview?.ok}>Propose to the owner</Button></div>
+        <Field label="Agreement text"><textarea rows={4} value={form.text} onChange={e => edit({ text: e.target.value })} /></Field>
+        <div className="button-row"><Button variant="outline" onClick={() => void check()}>Check clauses</Button><Button type="submit" variant="primary" disabled={!preview?.ok || sending}>{sending ? 'Sending…' : 'Propose to the owner'}</Button></div>
         {preview && <ClausePreview source={form.text} preview={preview} />}
       </form>}
   </Panel>;

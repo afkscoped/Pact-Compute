@@ -139,6 +139,17 @@ def get(db, actor, set_id, lock=False):
     return s
 
 
+def picture(db, actor, set_id, row):
+    """One stored image (the clean 256 x 256 PNG the machines received), for its uploader only, while it is kept."""
+    s = get(db, actor, set_id)
+    item = db.get(InputFile, (s.id, row))
+    if item is None:
+        raise InputError('No such image.', 'not_found', 404)
+    if item.content is None:
+        raise InputError('This image is no longer stored.', 'gone', 410)
+    return item.content
+
+
 # ---------------------------------------------------------------- choosing machines
 
 def machines(db, org_id, pool=None, now=None):

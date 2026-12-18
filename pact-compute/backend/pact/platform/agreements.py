@@ -178,16 +178,20 @@ def offer_rules(terms):
 
 
 HOLDING = ('accepted', 'active')
+WAITING = ('compiled',)  # proposed, awaiting the owner: first come, first served for the same GPUs and hours
 
 
-def bookings(db, offer, starts, ends, exclude=None):
-    """Accepted or running agreements on this offer whose window overlaps [starts, ends): the offer's GPUs they hold."""
-    rows = db.scalars(select(Agreement).where(Agreement.offer_id == offer.id, Agreement.state.in_(HOLDING)))
+def bookings(db, offer, starts, ends, exclude=None, states=HOLDING):
+    """Agreements on this offer in `states` whose window overlaps [starts, ends): the offer's GPUs they hold (accepted or
+    running) or ask for (awaiting the owner, when `states` includes WAITING)."""
+    rows = db.scalars(select(Agreement).where(Agreement.offer_id == offer.id, Agreement.state.in_(states)))
     return [a for a in rows if a.id != exclude and a.terms['starts_at'] < ends and a.terms['ends_at'] > starts]
 
 
-def evaluate(db, offer, clauses, hours, starts_at=None, count=1, now=None, exclude=None):
-    """Check compiled clauses against the offer. Returns (terms, checks); every check names the clause it comes from."""
+def evaluate(db, offer, clauses, hours, starts_at=None, count=1, now=None, exclude=None, project_id=None, waiting=False):
+    """Check compiled clauses against the offer. Returns (terms, checks); every check names the clause it comes from.
+    With `waiting` (a new proposal), agreements still awaiting the owner count as taken too, so two proposals never
+    ask for the same GPUs and hours; with `project_id`, a project's second agreement for overlapping hours is refused."""
     now = now or time.time()
     contract = _contract(clauses)
     count = int(contract['gpu_count']['value']) if 'gpu_count' in contract else int(count)
@@ -211,10 +215,18 @@ def evaluate(db, offer, clauses, hours, starts_at=None, count=1, now=None, exclu
               f'("{rules["understood"][0] if rules["understood"] else "offer terms"}"); you asked for {hours:g} h.')
     if rules['max_gpus'] is not None:
         check(None, count <= rules['max_gpus'], f'The owner allows at most {rules["max_gpus"]} GPU(s) per booking; you asked for {count}.')
-    held = bookings(db, offer, starts, ends, exclude)
+    held = bookings(db, offer, starts, ends, exclude, HOLDING + WAITING if waiting else HOLDING)
+    mine = [a for a in held if project_id and a.project_id == project_id]
+    if mine:
+        a = mine[0]
+        check(None, False, f'Your project already has an agreement on this offer for these hours ({a.id[:8]}, '
+              f'{"awaiting the owner" if a.state in WAITING else a.state}, until '
+              f'{time.strftime("%d %b %H:%M", time.localtime(a.terms["ends_at"]))}). Open it, or cancel it before proposing again.')
+    held = [a for a in held if a not in mine]
     taken = sum(int(a.terms.get('count', 1)) for a in held)
     if held:
-        who = '; '.join(f'project {db.get(Project, a.project_id).slug if db.get(Project, a.project_id) else "?"} until '
+        who = '; '.join(f'project {db.get(Project, a.project_id).slug if db.get(Project, a.project_id) else "?"}'
+                        f'{" (awaiting the owner)" if a.state in WAITING else ""} until '
                         f'{time.strftime("%d %b %H:%M", time.localtime(a.terms["ends_at"]))}' for a in held)
         check(None, taken + count <= offer.max_count, f'{taken} of the offer\'s {offer.max_count} GPU(s) are already booked in this '
               f'window ({who}); {max(0, offer.max_count - taken)} left, you asked for {count}. Pick a later start or fewer GPUs.')
@@ -243,8 +255,12 @@ def evaluate(db, offer, clauses, hours, starts_at=None, count=1, now=None, exclu
               warning=expected > budget)
     for clause in clauses:
         limit = clause.get('params', {}).get('hours') if clause.get('pattern', clause['kind']) == 'max_runtime' else None
-        if limit and limit > hours:
-            check(clause, True, f'Runtime limit {limit:g} h is longer than the {hours:g} h window; the window ends first.', warning=True)
+        if limit and rules['max_hours'] is not None and limit > rules['max_hours'] + 1e-9:
+            check(clause, False, f'"{clause["text"]}" lets a job run {limit:g} h, but the owner allows at most '
+                                 f'{rules["max_hours"]:g} h per booking. Write at most {rules["max_hours"]:g} hours.')
+        elif limit and limit > hours + 1e-9:
+            check(clause, False, f'"{clause["text"]}" lets a job run {limit:g} h, longer than the {hours:g} h you are booking. '
+                                 f'Write at most {hours:g} hours, or book more hours.')
         if clause['enforced_by'] == 'recorded':
             check(clause, True, f'"{clause["text"]}" is recorded in the agreement but the platform does not enforce it yet.', warning=True)
     terms = {'offer_id': offer.id, 'pool': offer.pool, 'profile': offer.profile, 'count': count, 'gpu_units': units,
@@ -336,11 +352,11 @@ def _username(db, member_id):
 
 # ---------------------------------------------------------------- agreements (consumers propose, producers accept)
 
-def preview(db, actor, offer_id, text, hours, starts_at=None, count=1, now=None):
-    """Dry run: compile the text and check it against the offer. Nothing is written."""
+def preview(db, actor, offer_id, text, hours, starts_at=None, count=1, now=None, project_id=None):
+    """Dry run: compile the text and check it against the offer as a new proposal would be. Nothing is written."""
     offer = offer_or_404(db, actor, offer_id)
     clauses, rejected = compile_text(text)
-    terms, checks = evaluate(db, offer, clauses, hours, starts_at, count, now)
+    terms, checks = evaluate(db, offer, clauses, hours, starts_at, count, now, project_id=project_id, waiting=True)
     return {'clauses': clauses, 'rejected': rejected, 'checks': checks, 'terms': terms,
             'ok': not rejected and all(c['ok'] for c in checks)}
 
@@ -352,7 +368,8 @@ def propose(db, actor, offer_id, project_id, text, hours, starts_at=None, count=
         raise AllocationError(404, 'Project not found.')
     if actor.role != 'admin' and orgtree.membership(db, actor.id, project.id) not in ('lead', 'member'):
         raise AllocationError(403, 'You can propose agreements only for your own projects.', 'not_member')
-    result = preview(db, actor, offer_id, text, hours, starts_at, count, now)
+    db.scalar(select(Offer).where(Offer.id == offer_id).with_for_update())  # one proposal at a time per offer (PostgreSQL)
+    result = preview(db, actor, offer_id, text, hours, starts_at, count, now, project_id=project.id)
     if result['rejected']:
         raise AllocationError(400, f'{len(result["rejected"])} sentence(s) could not be compiled. Nothing was guessed; rewrite them in a supported form.',
                               'agreement_rejected', {'rejected': result['rejected'], 'clauses': result['clauses']})
@@ -414,6 +431,12 @@ def accept(db, actor, agreement_id, now=None):
     if grant.status == 'active':
         _transition(a, 'Activated', now, grant_id=grant.id)
     audit_chain.append(db, actor.org_id, actor, 'agreement.accept', 'agreement', a.id, grant_id=grant.id, terms_digest=a.terms_digest)
+    db.flush()
+    for other in bookings(db, offer, t['starts_at'], t['ends_at'], a.id, WAITING):  # proposals these GPUs no longer fit
+        _, rest = evaluate(db, offer, other.clauses, other.terms['hours'], other.terms['starts_at'], other.terms['count'], now, exclude=other.id)
+        if any(not c['ok'] and 'already booked' in c['message'] for c in rest):
+            _transition(other, 'Declined', now, by=actor.username, reason=f'The GPUs were booked by agreement {a.id[:8]} for these hours.')
+            audit_chain.append(db, actor.org_id, actor, 'agreement.decline', 'agreement', other.id, reason='booked by ' + a.id[:8])
     return a
 
 

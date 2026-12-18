@@ -1445,6 +1445,7 @@ class AgreementBody(BaseModel):
     hours: float = Field(gt=0, le=24 * 180)
     starts_at: float | None = None
     count: int = Field(default=1, ge=1, le=64)  # used when the text has no GPU-count clause
+    project_id: str | None = Field(default=None, max_length=80)  # checks a project's own overlapping agreements
 
 
 class ProposeBody(AgreementBody):
@@ -1456,7 +1457,7 @@ def compile_agreement(body: AgreementBody, p: P):
     """Dry run: the compiled clauses with their source spans, the sentences that did not compile, and the checks
     against the offer. Nothing is written."""
     with session() as db:
-        return agreements.preview(db, p, body.offer_id, body.text, body.hours, body.starts_at, body.count)
+        return agreements.preview(db, p, body.offer_id, body.text, body.hours, body.starts_at, body.count, project_id=body.project_id)
 
 
 @router.get('/agreements')

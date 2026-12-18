@@ -91,6 +91,15 @@ def read(set_id: str, p: P):
         return inputs.result(db, p, set_id)
 
 
+@router.get('/inputs/{set_id}/files/{row}')
+def picture(set_id: str, row: int, p: P):
+    """One uploaded image, to show beside its result. The uploader only; never cached."""
+    person(p)
+    with session() as db:
+        content = inputs.picture(db, p, set_id, row)
+    return Response(content, media_type='image/png', headers={'Cache-Control': 'private, no-store', 'X-Content-Type-Options': 'nosniff'})
+
+
 @router.get('/inputs/{set_id}/output')
 def download(set_id: str, p: P):
     """The complete, ordered result as JSON with the manifest of every machine. Refused while rows are missing."""

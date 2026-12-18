@@ -144,22 +144,24 @@ def platform_client(username, password):
 
 
 def refresh_exchange_offers():
-    """Every start: if the exchange has no published offer still open for an hour or more, demo-producer publishes three on
-    the local GPU runner (now for 6 hours, tomorrow and the day after 09:00-17:00), so demo-consumer always has GPU time to
-    book. The offers seeded on the first start expire after a few days."""
+    """Every start: demo-producer keeps the classic exchange bookable on the local GPU runner, so demo-consumer always has
+    GPU time to book: a slot open now (for 6 hours) unless one is bookable now for an hour or more, and a 09:00-17:00 slot
+    for each of the next two days that has none. Titles carry the date, so they stay true on later days."""
     import httpx
     market = json.loads((STATE / 'market-credentials.json').read_text())
     client = httpx.Client(base_url=URL, timeout=60, headers={'Origin': URL})
     client.post('/api/v1/session', json={'username': 'demo-producer', 'password': market['demo-producer'],
                                          'workspace': 'producer'}).raise_for_status()
     now = time.time()
-    offers = client.get('/api/v1/market/offers').json()
-    if any(o['status'] == 'published' and o['ends_at'] > now + 3600 for o in offers):
-        return
+    offers = [o for o in client.get('/api/v1/market/offers').json() if o['status'] == 'published']
     day = time.mktime(time.localtime(now)[:3] + (9, 0, 0, 0, 0, -1))  # today 09:00 local time
-    windows = [('Lab RTX: open now', now + 300, now + 6 * 3600),
-               ('Lab RTX: tomorrow', day + 86400, day + 86400 + 8 * 3600),
-               ('Lab RTX: day after tomorrow', day + 2 * 86400, day + 2 * 86400 + 8 * 3600)]
+    windows = []
+    if not any(o['starts_at'] <= now + 900 and o['ends_at'] >= now + 3600 for o in offers):
+        windows.append((f'Lab RTX: open now until {time.strftime("%H:%M", time.localtime(now + 6 * 3600))}', now + 60, now + 6 * 3600))
+    for n in (1, 2):
+        start = time.mktime(time.localtime(day + n * 86400 + 3 * 3600)[:3] + (9, 0, 0, 0, 0, -1))  # 09:00, also across DST
+        if not any(start <= o['starts_at'] < start + 86400 - 9 * 3600 for o in offers):
+            windows.append((f'Lab RTX: {time.strftime("%d %b", time.localtime(start))} 09:00-17:00', start, start + 8 * 3600))
     for title, start, end in windows:
         client.post('/api/v1/market/offers', json={'runner_id': 'native-gpu', 'title': title, 'starts_at': start,
                                                    'ends_at': end, 'rate_cents': 250}).raise_for_status()
