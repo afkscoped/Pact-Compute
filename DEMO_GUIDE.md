@@ -64,6 +64,9 @@ Notes
 - `demo-producer` is the registered owner of the real GPUs (`Lab RTX`, Nithesh's GTX 1650) and the simulated machines
   `dgx-a`, `dgx-b` → it publishes offers for both pools and payouts for jobs on them go to its wallet.
 - `demo-consumer`, `demo-reviewer` belong to a separate buyer organisation → they never see the platform's projects.
+- Platform GPU offers (published on My machines → Offers and agreements) are seen by logins in the GPU owner's
+  organisation → use `priya`, `asha` or `ravi` to consume them. `demo-consumer` sees the classic exchange's offers
+  instead → Lab → tab **GPU exchange**.
 - `sashank`, `nithesh` have temporary passwords → they must change them at first sign-in.
 - Typing the address of a page outside your role → "This page is not part of the … role".
 
