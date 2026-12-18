@@ -3,9 +3,8 @@
 Updated 18 December 2026. Simple steps, in order. `→` means "then".
 
 Contents: 1 Before you start · 2 The idea · 3 Logins · 4 Real vs simulated GPUs · 5 The demo, step by step ·
-6 Lending a GPU and presenting from a teammate's laptop · 7 Every tab explained · 8 Admin command line ·
-9 Numbers to quote · 10 Methodology and novelty · 11 If something goes wrong ·
-12 Appendix: three-laptop setup and sign-off
+6 Every tab explained · 7 Admin command line · 8 Numbers to quote · 9 Methodology and novelty · 10 If something goes wrong ·
+11 Appendix: three-laptop setup and sign-off
 
 ---
 
@@ -222,7 +221,7 @@ How to read each step:
 7. **Say** → "The owner set a 75 °C stop. Jobs slow down as the card warms and stop at the limit."
 
 **Step 2b: a job on Sashank's or Nithesh's GPU (3 min)**
-Before → the owner starts lending on their laptop (section 6) → **Login** `admin` → Control room → tab **GPU fleet** →
+Before → the owner is running the PACT agent on their laptop → **Login** `admin` → Control room → tab **GPU fleet** →
 panel **Nodes and GPUs** → `sashank-rtx3060` or `nithesh-gtx1650` shows **Ready** (Offline = not lending right now).
 1. **Login** `sashank` or `nithesh` (Operations and research; project RTX Lab, pool `campus`).
 2. Pictures on their GPU → **Go to** My compute → tab **Private images** → panel **Add images** → **Use sample
@@ -240,7 +239,7 @@ panel **Nodes and GPUs** → `sashank-rtx3060` or `nithesh-gtx1650` shows **Read
 5. Owner's view → **Login** `demo-producer` → My machines → tab **My GPUs** → that machine's jobs and "earned".
 6. **Say** → "Same website, a different person's laptop over the private network; the work and the readings are real."
 7. If it stays waiting → open the job: the reason says why (machine offline, too hot, owner using it). The GTX 1650
-   takes work only when Nithesh starts with the 70 °C limit (section 6).
+   takes work only when Nithesh's agent runs with the 70 °C limit.
 
 **Step 3: who can do what (2 min)**
 1. **Login** `sashank` → **See** → the sidebar has My compute and Lab only: no Control room, no People and access.
@@ -338,47 +337,7 @@ panel **Nodes and GPUs** → `sashank-rtx3060` or `nithesh-gtx1650` shows **Read
    classic-exchange slots are published; buyers then see them in **Capacity offers**).
 4. **Say** → "The booking holds the maximum; only the time used is paid."
 
-## 6. Lending a GPU, and presenting from a teammate's laptop
-
-**Presenting from Sashank's or Nithesh's laptop**
-1. Sohan's laptop stays on with the server running (the website always runs there).
-2. On your laptop → Tailscale on → open `https://sohlappy77.taila1eba6.ts.net`.
-3. Sign in with **your own** login (`sashank` / `nithesh`, Operations and research) → change the temporary password.
-4. Follow section 5. Results are the same from any laptop. Admin steps → Sohan signs in on his laptop.
-5. Tailscale or Sohan's laptop fails → open `reports/sohan/2026-12-18/brief.html` from your copy of the repository
-   (recorded results, say so).
-
-**Lending your GPU (only if you agree; stop any time with Ctrl+C)**
-1. Plug in the laptop, put it on a hard surface.
-2. PowerShell in `pact-compute` → stop the old agent (Ctrl+C) → set your limit → start:
-   - Sashank (RTX 3060):
-
-     ```powershell
-     $env:PACT_OWNER_TEMP_C = '75'; $env:PACT_ALLOW_PRIVATE_FILES = '1'
-     ```
-
-   - Nithesh (GTX 1650, limit 70 °C or lower, otherwise it stays monitor-only):
-
-     ```powershell
-     $env:PACT_OWNER_TEMP_C = '70'; $env:PACT_ALLOW_GTX1650 = '1'; $env:PACT_ALLOW_PRIVATE_FILES = '1'
-     ```
-
-   - then, both:
-
-     ```powershell
-     .\scripts\pact-agent.ps1 run --interval 1
-     ```
-
-3. Check → **Private images** shows your machine as "Ready for private files".
-4. First job → sample drawings → watch **Heat and pacing**:
-   - below limit − 10 °C → **normal** (full batches)
-   - from limit − 10 °C → **paced** (smaller batches, pauses)
-   - from limit − 3 °C → **cooldown** (waits up to 90 s)
-   - at the limit → the agent **stops** the job ("Owner thermal stop") → that is the safety feature working.
-5. Leave out `PACT_ALLOW_PRIVATE_FILES` if you don't want other people's photos copied to your laptop while processed.
-6. Stop lending → Ctrl+C → close the window (clears the settings).
-
-## 7. Every tab explained
+## 6. Every tab explained
 
 Each row: what it shows → what to do → what to say. The page's own **How to use this page** box has the same steps.
 
@@ -467,7 +426,7 @@ Each row: what it shows → what to do → what to say. The page's own **How to 
 | **Exchange overview, GPU exchange, Bookings, Job queue, Agreements, Compute capacity, Credits, Team** | The classic exchange | See step 9 | "Hold the maximum, pay for the time used." |
 | **Learn** | Guides per role and a dictionary | Open your role's guide | |
 
-## 8. Admin command line (CLI), in the website
+## 7. Admin command line (CLI), in the website
 
 - **Where** → **Login** `admin` → Control room → tab **Command console**. Administrators only.
 - **Do** → click a quick command (for example `fleet`), or type one in **Command** → **Run** → read **Output**.
@@ -494,7 +453,7 @@ Each row: what it shows → what to do → what to say. The page's own **How to 
 - Demo moment → Command console → `fleet` → `verify <job id>` on the RTX 4050 job → "scriptable, and the receipts are
   re-checked here, not trusted."
 
-## 9. Numbers to quote, honestly
+## 8. Numbers to quote, honestly
 
 All 62 published numbers point to a source file whose fingerprint matches: 4 measured on a real GPU, 6 calibrated,
 8 modelled, 44 simulated. Say which kind each is.
@@ -512,7 +471,7 @@ All 62 published numbers point to a source file whose fingerprint matches: 4 mea
 "Is this real?" → the GPUs, jobs, temperatures, verification and credits are real; the large-cluster results are
 simulations, labelled as such, checked against real runs.
 
-## 10. Methodology and novelty (if asked)
+## 9. Methodology and novelty (if asked)
 
 **What was built**
 - React + TypeScript website → FastAPI server → SQL database (SQLite here, PostgreSQL in the cloud).
@@ -538,11 +497,11 @@ simulations, labelled as such, checked against real runs.
 
 **Not claimed** → real money, proof of collusion in a real market, running arbitrary student code.
 
-## 11. If something goes wrong
+## 10. If something goes wrong
 
 | Problem | Do |
 |---|---|
-| A GPU says "The owner has not switched on private file jobs" | That owner isn't lending → use `Lab RTX`, or ask them to start lending (section 6) |
+| A GPU says "The owner has not switched on private file jobs" | That owner isn't lending → use `Lab RTX`, or ask them to start their agent |
 | Sohan's GPU takes no jobs after a restart | The limit wasn't set → stop → set the two settings → start (section 1) |
 | "Owner thermal stop" | The card got too hot → the safety feature worked → show it as such |
 | Late challenge while hot → "inconclusive" | Not cheating; checked again later |
@@ -557,7 +516,7 @@ simulations, labelled as such, checked against real runs.
 
 ---
 
-## 12. Appendix: three-laptop setup, backup and sign-off (from the former DEMO_MASTER_GUIDE.md; not needed for the demo itself)
+## 11. Appendix: three-laptop setup, backup and sign-off (from the former DEMO_MASTER_GUIDE.md; not needed for the demo itself)
 
 Every presenter uses the same checkout and their own local state. A shared host is optional for the local examination. Never project a credential file, a private address or an enrollment screen.
 
